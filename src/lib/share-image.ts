@@ -153,15 +153,26 @@ export const renderShareImage = async (listing: Listing, photoSrc: string | null
   const footerTop = height - 132;
   ctx.fillStyle = "#262626";
   ctx.fillRect(left, footerTop, textWidth, 2);
+  // Same lockup as the site: eagle mark, then "KUROZEN" heavy and "GEAR" light with wide tracking.
+  const logoHeight = 50;
+  let textLeft = left;
   try {
-    const logo = await loadImage(withBase("/brand/logo-horizontal-white.webp"));
-    const logoHeight = 54;
-    ctx.drawImage(logo, left, footerTop + 38, (logo.naturalWidth / logo.naturalHeight) * logoHeight, logoHeight);
+    const mark = await loadImage(withBase("/brand/mark-white.webp"));
+    const markWidth = (mark.naturalWidth / mark.naturalHeight) * logoHeight;
+    ctx.drawImage(mark, left, footerTop + 40, markWidth, logoHeight);
+    textLeft = left + markWidth + 18;
   } catch {
-    ctx.font = `800 40px ${DISPLAY}`;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(site.name.toLocaleUpperCase("tr"), left, footerTop + 80);
+    // Without the mark the name alone still identifies the shop.
   }
+  const baseline = footerTop + 77;
+  ctx.fillStyle = "#ffffff";
+  ctx.letterSpacing = "6px";
+  ctx.font = `800 30px ${DISPLAY}`;
+  ctx.fillText("KUROZEN", textLeft, baseline);
+  const kurozenWidth = ctx.measureText("KUROZEN").width;
+  ctx.font = `300 30px ${DISPLAY}`;
+  ctx.fillText("GEAR", textLeft + kurozenWidth + 14, baseline);
+  ctx.letterSpacing = "0px";
   ctx.font = `500 28px ${TEXT}`;
   ctx.fillStyle = "#d4d4d4";
   ctx.textAlign = "right";

@@ -71,7 +71,7 @@ await step("Hareketi azalt ayarında logo sabit durur", async () => {
 await step("Slogan ana sayfada, girişte ve footer'da; sürüm footer'da", async () => {
   await go("/");
   if ((await page.getByText("Rule the dark.", { exact: true }).count()) < 2) throw new Error("ana sayfada slogan eksik");
-  await expectVisible(page.getByText(/^Sürüm v\d+\.\d+\.\d+ · demo$/));
+  await expectVisible(page.getByText(/^Sürüm v\d+\.\d+\.\d+$/));
   await go("/giris/");
   if ((await page.getByText("Rule the dark.", { exact: true }).count()) < 2) throw new Error("girişte slogan eksik");
 });

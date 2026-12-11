@@ -41,7 +41,7 @@ export default function AboutPage() {
 
       <div className="grid gap-12 py-12 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
         <div className="flex items-center justify-center rounded-2xl bg-surface p-10 sm:p-16">
-          <Logo kind="stacked" className="w-full max-w-[260px]" />
+          <Logo size="xl" />
         </div>
         <div>
           <ul className="flex flex-col divide-y divide-line border-y border-line">

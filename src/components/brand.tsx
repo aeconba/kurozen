@@ -1,42 +1,71 @@
 import { cn } from "./ui/cn";
 import { withBase } from "@/lib/base-path";
 
-/* eslint-disable @next/next/no-img-element -- static export, logos are pre-sized WebP files */
+/* eslint-disable @next/next/no-img-element -- static export, the mark is a pre-sized WebP file */
 
-type LogoKind = "horizontal" | "stacked" | "mark";
-
-const sizes: Record<LogoKind, { width: number; height: number }> = {
-  horizontal: { width: 900, height: 194 },
-  stacked: { width: 800, height: 794 },
-  mark: { width: 640, height: 515 },
-};
+type Tone = "auto" | "white" | "black";
 
 /**
- * The supplied logo files, unchanged apart from trimming the empty margin.
+ * The supplied eagle mark, unchanged apart from trimming the empty margin.
  * Black artwork in light theme, white artwork in dark theme.
  */
-export const Logo = ({
-  kind = "horizontal",
-  className,
-  alt = "Kurozen Gear",
-  tone = "auto",
-}: {
-  kind?: LogoKind;
-  className?: string;
-  alt?: string;
-  /** "auto" follows the theme; "white"/"black" force one artwork (e.g. on an inverse panel). */
-  tone?: "auto" | "white" | "black";
-}) => {
-  const { width, height } = sizes[kind];
-  const file = kind === "horizontal" ? "logo-horizontal" : kind === "stacked" ? "logo-stacked" : "mark";
+export const Mark = ({ className, alt = "", tone = "auto" }: { className?: string; alt?: string; tone?: Tone }) => {
+  const props = { alt, width: 640, height: 515 };
   if (tone !== "auto") {
-    return <img src={withBase(`/brand/${file}-${tone}.webp`)} alt={alt} width={width} height={height} className={cn("w-auto", className)} />;
+    return <img src={withBase(`/brand/mark-${tone}.webp`)} {...props} className={cn("w-auto shrink-0", className)} />;
   }
-  // Lazy so the browser only downloads the variant that is actually displayed for the current theme.
+  // Lazy so the browser only downloads the variant shown for the current theme.
   return (
     <>
-      <img loading="lazy" src={withBase(`/brand/${file}-black.webp`)} alt={alt} width={width} height={height} className={cn("w-auto dark:hidden", className)} />
-      <img loading="lazy" src={withBase(`/brand/${file}-white.webp`)} alt={alt} width={width} height={height} className={cn("hidden w-auto dark:block", className)} />
+      <img loading="lazy" src={withBase("/brand/mark-black.webp")} {...props} className={cn("w-auto shrink-0 dark:hidden", className)} />
+      <img loading="lazy" src={withBase("/brand/mark-white.webp")} {...props} className={cn("hidden w-auto shrink-0 dark:block", className)} />
     </>
+  );
+};
+
+const sizes = {
+  sm: { mark: "h-6", text: "text-[13px]", gap: "gap-2" },
+  md: { mark: "h-8", text: "text-[15px]", gap: "gap-2.5" },
+  lg: { mark: "h-10", text: "text-lg", gap: "gap-3" },
+  xl: { mark: "h-14", text: "text-2xl", gap: "gap-4" },
+} as const;
+
+/**
+ * Site logo: the eagle mark with the name set in Montserrat beside it,
+ * "KUROZEN" heavy and "GEAR" light, with the wide tracking of the supplied artwork.
+ */
+export const Logo = ({
+  size = "md",
+  className,
+  label = "Kurozen Gear",
+  tone = "auto",
+}: {
+  size?: keyof typeof sizes;
+  className?: string;
+  /** Accessible name; pass "" when a surrounding link already names it. */
+  label?: string;
+  /** "auto" follows the theme; "white"/"black" force one artwork (e.g. on an always-dark panel). */
+  tone?: Tone;
+}) => {
+  const s = sizes[size];
+  return (
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
+      className={cn(
+        "inline-flex shrink-0 items-center",
+        s.gap,
+        tone === "white" && "text-white",
+        tone === "black" && "text-black",
+        className,
+      )}
+    >
+      <Mark tone={tone} className={s.mark} />
+      <span className={cn("whitespace-nowrap font-display uppercase leading-none tracking-[0.2em]", s.text)}>
+        <span className="font-extrabold">Kurozen</span>
+        <span className="ml-[0.45em] font-light">Gear</span>
+      </span>
+    </span>
   );
 };

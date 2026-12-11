@@ -22,7 +22,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { enterAdminDemo, leaveAdminDemo, useAdminDemo, useDb, useHydrated } from "@/lib/client-store";
 import { withBase } from "@/lib/base-path";
-import { Logo } from "../brand";
+import { Logo, Mark } from "../brand";
 import { ThemeToggle } from "../theme-toggle";
 import { Button, ButtonLink, IconButton } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -34,13 +34,13 @@ import { Kbd } from "./admin-ui";
 const AdminGate = () => (
   <div className="grid min-h-dvh lg:grid-cols-2">
     <div className="dark hidden flex-col justify-between bg-canvas p-12 text-fg lg:flex">
-      <Logo kind="horizontal" tone="white" className="h-8" />
-      <Logo kind="mark" tone="white" alt="" className="w-28" />
+      <Logo size="lg" tone="white" className="self-start" />
+      <Mark tone="white" className="w-32 self-start" />
       <p className="text-xs text-subtle">Kurozen Gear · Yönetim paneli (demo)</p>
     </div>
     <div className="flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
-        <Logo className="h-8 lg:hidden" />
+        <Logo size="lg" className="lg:hidden" />
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim paneli (demo)</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           Teklifleri incele, durumlarını değiştir, ilan yayınla ve gelen talepleri takip et. Demo sürümünde gerçek bir
@@ -347,7 +347,7 @@ const MobileDrawer = ({
       {open && (
         <div className="flex h-full flex-col gap-6 p-4">
           <div className="flex items-center justify-between">
-            <Logo className="h-6" />
+            <Logo size="sm" />
             <IconButton label="Menüyü kapat" onClick={onClose}>
               <X className="size-5" aria-hidden />
             </IconButton>
@@ -397,7 +397,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
       <div className="hidden border-r border-line bg-canvas lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col gap-6 p-4">
           <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex items-center gap-2.5 px-2 pt-1">
-            <Logo className="h-6" alt="" />
+            <Logo size="sm" label="" />
             <span className="rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-subtle">
               Yönetim
             </span>

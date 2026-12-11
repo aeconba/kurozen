@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { useDb } from "@/lib/client-store";
 import { queryListings, type ListingQuery, type ListingSort } from "@/lib/domain";
-import { categories, conditionLabel, conditions } from "@/lib/labels";
+import { categories, categoryLabel, conditionLabel, conditions, formatPrice } from "@/lib/labels";
 import type { ListingCategory, ListingCondition } from "@/lib/types";
 import { parsePrice } from "@/lib/validation";
 import { Button, ButtonLink } from "../ui/button";
@@ -74,6 +74,15 @@ export const ListingsExplorer = () => {
     const search = params.toString();
     return search ? `/parca-talebi/?${search}` : "/parca-talebi/";
   })();
+
+  const activeChips = [
+    query.q && { label: `“${query.q}”`, clear: () => update({ q: null }) },
+    query.category && { label: categoryLabel[query.category], clear: () => update({ kategori: null }) },
+    query.condition && { label: `Kondisyon: ${conditionLabel[query.condition]}`, clear: () => update({ durum: null }) },
+    query.minPrice && { label: `En az ${formatPrice(query.minPrice)}`, clear: () => (setPriceDraft((d) => ({ ...d, min: "" })), update({ min: null })) },
+    query.maxPrice && { label: `En çok ${formatPrice(query.maxPrice)}`, clear: () => (setPriceDraft((d) => ({ ...d, max: "" })), update({ max: null })) },
+    query.includeSold && { label: "Satılanlar dahil", clear: () => update({ satilanlar: null }) },
+  ].filter((chip): chip is { label: string; clear: () => void } => Boolean(chip));
 
   const clearAll = () => {
     setPriceDraft({ min: "", max: "" });
@@ -229,16 +238,45 @@ export const ListingsExplorer = () => {
           filtersOpen ? "mt-4 block rounded-xl border border-line p-5 lg:mt-0 lg:rounded-none lg:border-0 lg:p-0" : "hidden",
         )}
       >
-        <div className="lg:sticky lg:top-24">{filters}</div>
+        <div className="lg:sticky lg:top-24 lg:rounded-2xl lg:border lg:border-line lg:p-5">
+          <p className="mb-6 hidden font-display text-sm font-bold lg:block">Filtreler</p>
+          {filters}
+        </div>
       </aside>
 
       <div className="min-w-0 lg:col-start-2">
         <div className="mt-6">
           <CategoryPicker value={query.category} counts={counts} onChange={(value) => update({ kategori: value || null })} />
         </div>
-        <p aria-live="polite" className="mt-6 text-sm text-subtle">
-          {results === null ? "İlanlar yükleniyor…" : `${results.length} ilan`}
-        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <p aria-live="polite" className="mr-2 text-sm">
+            {results === null ? (
+              <span className="text-subtle">İlanlar yükleniyor…</span>
+            ) : (
+              <>
+                <strong className="font-display font-bold tabular-nums">{results.length}</strong>{" "}
+                <span className="text-muted">ilan</span>
+              </>
+            )}
+          </p>
+          {activeChips.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              onClick={chip.clear}
+              aria-label={`Filtreyi kaldır: ${chip.label}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface py-1 pl-3 pr-2 text-xs font-medium transition-colors hover:border-fg"
+            >
+              {chip.label}
+              <X className="size-3.5 text-subtle" aria-hidden />
+            </button>
+          ))}
+          {activeChips.length > 1 && (
+            <button type="button" onClick={clearAll} className="text-xs font-semibold text-muted underline-offset-4 hover:text-fg hover:underline">
+              Tümünü temizle
+            </button>
+          )}
+        </div>
 
         <div className="mt-4">
           {results === null && (

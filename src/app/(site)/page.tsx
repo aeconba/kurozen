@@ -14,7 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
-import { Logo } from "@/components/brand";
+import { Mark } from "@/components/brand";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
 import { Container, SectionHeader } from "@/components/section";
@@ -127,7 +127,7 @@ const Hero = () => (
         </div>
       </div>
       <figure className="flex animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both] flex-col items-center gap-6 border-line py-4 sm:gap-8 lg:border-l lg:py-10 lg:pl-16">
-        <Logo kind="mark" tone="white" alt="" className="w-[52%] max-w-[300px] sm:w-[40%] lg:w-[78%]" />
+        <Mark tone="white" className="w-[52%] max-w-[300px] sm:w-[40%] lg:w-[78%]" />
         <figcaption className="text-center font-display text-2xl font-normal sm:text-3xl">{site.slogan}</figcaption>
       </figure>
     </Container>

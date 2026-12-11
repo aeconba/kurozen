@@ -73,7 +73,7 @@ export const SiteHeader = () => {
     <header className="sticky top-0 z-40 border-b border-line bg-canvas">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" aria-label="Kurozen Gear ana sayfa" className="-ml-1 flex h-10 shrink-0 items-center px-1">
-          <Logo className="h-7 sm:h-8" alt="" />
+          <Logo label="" />
         </Link>
 
         <nav aria-label="Ana menü" className="ml-6 hidden lg:block">

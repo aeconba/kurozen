@@ -45,7 +45,7 @@ const tileText = "mt-2 flex items-baseline justify-between gap-2 px-0.5 text-sm"
 
 /** Category links for the home page; each opens the listings filtered by that category. */
 export const CategoryLinks = () => (
-  <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-9">
+  <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-9">
     {categories.map((category) => (
       <li key={category} className="w-36 shrink-0 snap-start sm:w-auto">
         <Link href={`/ilanlar/?kategori=${category}`} className="group block rounded-xl focus-visible:outline-offset-4">
@@ -71,7 +71,7 @@ export const CategoryPicker = ({
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Kategori</legend>
-      <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
+      <ul className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
         {options.map((option) => {
           const selected = value === option;
           const count = option ? (counts?.[option] ?? 0) : null;

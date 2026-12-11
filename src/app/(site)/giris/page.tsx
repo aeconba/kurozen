@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PhoneLogin } from "@/components/account/phone-login";
-import { Logo } from "@/components/brand";
+import { Mark } from "@/components/brand";
 import { Container } from "@/components/section";
 import { LoadingBlock } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
@@ -40,7 +40,7 @@ export default function LoginPage() {
             </ul>
           </div>
           <div className="flex items-center gap-5 lg:w-fit lg:flex-col lg:gap-5">
-            <Logo kind="mark" tone="white" alt="" className="w-16 sm:w-20 lg:w-28" />
+            <Mark tone="white" className="w-16 sm:w-20 lg:w-28" />
             <p className="font-display text-lg font-normal sm:text-xl">{site.slogan}</p>
           </div>
         </aside>

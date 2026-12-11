@@ -56,7 +56,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.2.0 · demo". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.2.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **İlanlar:** arama, kategori / kondisyon / fiyat filtreleri, satılanları gösterme, sıralama; filtreler adres çubuğuna
@@ -74,6 +74,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     silme. Düzenleyicide canlı kart önizlemesi, "Yayına hazır mı?" listesi, kaydedilmemiş değişiklik çubuğu, ⌘/Ctrl+S.
   - İlgi bildirimleri ve parça talepleri: bekleyen / dönüş yapılan sekmeleri, arama, hızlı iletişim.
   - Her yerden arama (⌘/Ctrl+K ya da /) ve klavye kısayolları (? ile liste; g + o/t/i/s/b/p ile sayfalar, n ile yeni ilan).
+- **Görüntülenme ve favori sayısı:** her ilan için sekme oturumu başına bir görüntülenme ve favori sayısı tutulur. Favori
+  sayısı 0'dan büyükse ilan sayfasında ve kartta herkese görünür; görüntülenmeyi yalnızca yönetici görür (ilan sayfası,
+  yönetimdeki ilan tablosu, düzenleyici). Demo sürümde sayılar yalnızca o tarayıcıdaki olaylardan gelir; tüm
+  ziyaretçileri saymak için sunucu gerekir. Örnek sayı uydurulmaz.
 - **Favoriler:** ilan kartındaki ve detaydaki kalp ile kaydedilir, başlıkta sayısı görünür, `/favoriler/` sayfasında
   listelenir. Hesap gerekmez; yalnızca tarayıcıda tutulur.
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
@@ -99,8 +103,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 | Renkler, yazı tipleri | `src/app/globals.css` |
 | Hakkımızda metni ("Hikâyemiz" yer tutucusu) | `src/app/(site)/hakkimizda/page.tsx` |
 
-**Logolar** `brand/` klasöründeki orijinal dosyalardır. `public/brand/` içindekiler yalnızca boş kenarları kırpılmış,
-yeniden çizilmemiş ya da renkleri değiştirilmemiş kopyalardır. Açık temada siyah, koyu temada beyaz logo gösterilir.
+**Logo:** sitede kartal ikonu (`public/brand/mark-*.webp`, orijinal dosyanın yalnızca boş kenarı kırpılmış kopyası) ve
+yanında Montserrat ile yazılmış "KUROZEN GEAR" kullanılır: KUROZEN kalın (800), GEAR ince (300), geniş harf aralığıyla
+(`src/components/brand.tsx` → `Logo`). Açık temada siyah, koyu temada beyaz gösterilir. Orijinal logo dosyaları `brand/`
+klasöründe durur.
 Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde başka bir vurgu rengi olmadığı için eklenmedi.
 
 ## Demo sınırları
