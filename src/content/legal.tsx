@@ -46,7 +46,8 @@ const kvkk = (
       </li>
       <li>
         <strong>Müşteri işlem bilgileri:</strong> teklif formunda girdiğin cihaz bilgileri, kullanım durumu, beklediğin fiyat,
-        açıklamalar, teklif geçmişi ve yazışmalar; ilan sayfalarından gönderdiğin ilgi bildirimleri.
+        açıklamalar, teklif geçmişi ve yazışmalar; ilan sayfalarından gönderdiğin ilgi bildirimleri; parça talebi
+        formunda yazdığın aradığın parça, bütçe ve notlar.
       </li>
       <li>
         <strong>Görsel kayıtlar:</strong> teklif için yüklediğin cihaz fotoğrafları. Fotoğraflarda yüzünün, adresinin ya da
@@ -65,6 +66,7 @@ const kvkk = (
       <li>Hesabının oluşturulması ve telefon numarası doğrulamasıyla giriş yapılması,</li>
       <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi,</li>
       <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
+      <li>Parça taleplerinde aradığın ürün bulunduğunda seninle iletişime geçilmesi,</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
@@ -134,7 +136,8 @@ const privacy = (
       <li>Giriş için cep telefonu numaran,</li>
       <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
       <li>İlan sayfasında ilgi bildirirken paylaştığın ad, telefon ve mesaj,</li>
-      <li>Tema tercihi gibi sitenin çalışması için gereken teknik tercihler.</li>
+      <li>Parça talebi formunda paylaştığın ad, telefon, aradığın parça, bütçe ve notlar,</li>
+      <li>Tema tercihi ve favori ilanların gibi yalnızca tarayıcında tutulan tercihler.</li>
     </ul>
     <h2>Bilgileri nasıl kullanıyoruz</h2>
     <p>
@@ -177,6 +180,7 @@ const storageRows: Array<[string, string, string, string]> = [
   ["kurozen:storage-notice", "Tarayıcı depolaması (yerel)", "Bilgilendirme kutusunu gördüğünü hatırlar.", "Sen silene kadar"],
   ["kurozen:tei-izin", "Tarayıcı depolaması (yerel)", "İsteğe bağlı ticari ileti tercihini tutar.", "Sen değiştirene kadar"],
   ["kurozen:admin-demo", "Tarayıcı depolaması (yerel)", "Demo yönetim paneli oturumunu tutar.", "Oturum kapatılana kadar"],
+  ["kurozen:favoriler", "Tarayıcı depolaması (yerel)", "Favorilere eklediğin ilanları hatırlar.", "Sen silene kadar"],
 ];
 
 const cookies = (

@@ -9,6 +9,7 @@ import { offersOf } from "@/lib/domain";
 import { formatDate, formatDateTime } from "@/lib/labels";
 import { maskPhone } from "@/lib/validation";
 import { expectedPriceText } from "../offers/offer-summary";
+import { MyPartRequests } from "../requests/my-part-requests";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonLink } from "../ui/button";
 import { Checkbox } from "../ui/field";
@@ -113,6 +114,8 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
           )}
         </div>
       </section>
+
+      <MyPartRequests phone={session.phone} />
 
       <section aria-labelledby="izinler">
         <h2 id="izinler" className="font-display text-2xl font-bold">

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   addInterest,
+  addPartRequest,
+  deletePartRequest,
+  matchingListings,
+  partRequestsOf,
+  setPartRequestHandled,
+  upgradeDb,
   addInternalNote,
   addSellerReply,
   changeOfferStatus,
@@ -14,6 +20,7 @@ import {
   setListingStatus,
   type ListingInput,
 } from "./domain";
+import { seedDb } from "./seed";
 import { emptyOfferFields } from "./validation";
 import type { Db } from "./types";
 
@@ -139,5 +146,46 @@ describe("interests", () => {
     const { db } = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
     const next = addInterest(db, { id: "i1", listingId: "l1", name: "Ali", phone: "5321234567", message: "", now: "2026-12-02T10:00:00.000Z" });
     expect(next.interests[0]).toMatchObject({ listingTitle: "RTX 3070", handled: false });
+  });
+});
+
+describe("part requests", () => {
+  const base = (db: Db) =>
+    addPartRequest(db, {
+      id: "talep_1",
+      part: "  RTX 3060 12 GB ",
+      category: "ekran-karti",
+      maxBudget: 10000,
+      note: "",
+      name: " Ali ",
+      phone: "5321112233",
+      now: "2026-12-01T10:00:00.000Z",
+    });
+
+  it("adds a trimmed, open request at the top", () => {
+    const db = base(emptyDb());
+    expect(db.requests[0]).toMatchObject({ part: "RTX 3060 12 GB", name: "Ali", handled: false, createdAt: "2026-12-01T10:00:00.000Z" });
+  });
+
+  it("marks handled, filters by owner and deletes", () => {
+    let db = base(emptyDb());
+    db = setPartRequestHandled(db, "talep_1", true);
+    expect(db.requests[0]?.handled).toBe(true);
+    expect(partRequestsOf(db, "5321112233")).toHaveLength(1);
+    expect(partRequestsOf(db, "5550001122")).toHaveLength(0);
+    expect(deletePartRequest(db, "talep_1").requests).toHaveLength(0);
+  });
+
+  it("upgrades data saved before requests existed", () => {
+    const old = { ...emptyDb(), requests: undefined } as unknown as Db;
+    expect(upgradeDb(old).requests).toEqual([]);
+  });
+
+  it("matches published listings by category, budget and words", () => {
+    const db = seedDb(new Date("2026-12-10T10:00:00.000Z"));
+    const request = { ...base(emptyDb()).requests[0]!, part: "RTX 3070", maxBudget: 20000 };
+    expect(matchingListings(db, request).map((listing) => listing.id)).toEqual(["ornek-rtx-3070"]);
+    expect(matchingListings(db, { ...request, maxBudget: 10000 })).toHaveLength(0);
+    expect(matchingListings(db, { ...request, part: "RX 7900" })).toHaveLength(0);
   });
 });

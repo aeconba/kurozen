@@ -97,10 +97,27 @@ export type Interest = {
   handled: boolean;
 };
 
+/** "Bu parçayı arıyorum": a visitor asks to be told when a part comes in. */
+export type PartRequest = {
+  id: string;
+  /** What the visitor is looking for, in their own words. */
+  part: string;
+  category: ListingCategory;
+  /** Highest price the visitor would pay, in TRY. */
+  maxBudget: number | null;
+  note: string;
+  name: string;
+  /** 10-digit 5xxxxxxxxx; also links the request to the visitor's account. */
+  phone: string;
+  createdAt: string;
+  handled: boolean;
+};
+
 export type Db = {
   version: 1;
   offerSeq: number;
   listings: Listing[];
   offers: Offer[];
   interests: Interest[];
+  requests: PartRequest[];
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, FileX, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Eye, FileX, Plus, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
@@ -10,6 +10,7 @@ import { categories, categoryLabel, conditionLabel, conditions, listingStatusLab
 import { removePhotos } from "@/lib/photos";
 import type { Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
+import { ShareDialog } from "../listings/share-dialog";
 import { PhotoPicker } from "../offers/photo-picker";
 import { SampleBadge } from "../ui/badge";
 import { Button, ButtonLink, IconButton } from "../ui/button";
@@ -50,6 +51,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const router = useRouter();
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => toDraft(listing));
+  const [shareOpen, setShareOpen] = useState(false);
   const [removed, setRemoved] = useState<Photo[]>([]);
   const [attempted, setAttempted] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -147,9 +149,15 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                 <span className="sr-only">(yeni sekme)</span>
               </a>
             )}
+            {listing && (
+              <IconButton label="Paylaş ve Instagram görseli hazırla" onClick={() => setShareOpen(true)} className="size-11 border border-line-strong">
+                <Share2 className="size-4" aria-hidden />
+              </IconButton>
+            )}
             <Button type="submit">Kaydet</Button>
           </div>
         </div>
+        {listing && <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />}
       </div>
 
       {saveError && (

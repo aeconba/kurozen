@@ -6,7 +6,7 @@ import { Container, PageHeader } from "@/components/section";
 import { ButtonAnchor } from "@/components/ui/button";
 import { BusinessField, Notice } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
-import { site } from "@/lib/site-config";
+import { site, whatsappChat } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
   title: "İletişim",
@@ -57,6 +57,15 @@ export default function ContactPage() {
                 </div>
               </div>
             </li>
+            {site.whatsapp && (
+              <li className="rounded-xl border border-line p-5">
+                <p className="font-display font-bold">WhatsApp</p>
+                <p className="mt-1 text-sm text-muted">Sorularını mesajla iletebilirsin.</p>
+                <ButtonAnchor href={whatsappChat("Merhaba, Kurozen Gear hakkında bilgi almak istiyorum.") ?? "#"} size="sm" className="mt-4">
+                  <MessageCircle className="size-4" aria-hidden /> WhatsApp&rsquo;tan yaz
+                </ButtonAnchor>
+              </li>
+            )}
             <li className="rounded-xl border border-line p-5 text-sm">
               <p className="font-display font-bold">Telefon ve e-posta</p>
               <p className="mt-1 text-muted">

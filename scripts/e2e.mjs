@@ -37,7 +37,7 @@ const expectVisible = async (locator, timeout = 5000) => {
 };
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light", acceptDownloads: true });
 const page = await context.newPage();
 page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push(`${page.url()} → ${message.text()}`);
@@ -215,6 +215,68 @@ await step("Yönetim: ilgi bildirimi listelenir, ilan satıldı yapılır", asyn
   await expectVisible(page.getByText("Satıldı"));
 });
 
+await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfasında görünür", async () => {
+  await go("/ilanlar/");
+  const heart = page.getByRole("button", { name: /favorilere ekle$/ }).first();
+  await heart.click();
+  await expectVisible(page.getByRole("link", { name: "Favorilerim, 1 ilan" }));
+  await go("/favoriler/");
+  await expectVisible(page.getByText("1 favori ilan"));
+  await page.getByRole("button", { name: /favorilerden çıkar$/ }).first().click();
+  await expectVisible(page.getByText("Henüz favorin yok"));
+  await go("/ilan/?id=ornek-rtx-3070");
+  await page.getByRole("button", { name: "Favorilere ekle" }).click();
+  await expectVisible(page.getByRole("button", { name: "Favorilerde" }));
+});
+
+await step("Paylaş: WhatsApp bağlantısı ve Instagram görseli indirilir", async () => {
+  await go("/ilan/?id=ornek-rtx-3070");
+  await page.getByRole("button", { name: "Paylaş", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const wa = await dialog.getByRole("link", { name: /WhatsApp/ }).getAttribute("href");
+  if (!wa?.startsWith("https://wa.me/?text=") || !decodeURIComponent(wa).includes("ornek-rtx-3070")) throw new Error(`WhatsApp bağlantısı hatalı: ${wa}`);
+  await dialog.getByRole("button", { name: "Görseli hazırla" }).click();
+  const link = dialog.getByRole("link", { name: "Görseli indir" });
+  await expectVisible(link, 15000);
+  const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+  const file = await download.path();
+  const { statSync } = await import("node:fs");
+  if (!download.suggestedFilename().endsWith(".png") || statSync(file).size < 20000) throw new Error("görsel boş ya da hatalı");
+  await download.saveAs(path.join(root, "test-results", "paylasim-gorseli.png"));
+  await page.keyboard.press("Escape");
+});
+
+await step("Parça talebi: boş aramadan forma, doğrulama, gönderim", async () => {
+  await go("/ilanlar/?q=RX%207900");
+  await page.getByRole("link", { name: "Bu parçayı arıyorum" }).first().click();
+  await page.waitForURL(/\/parca-talebi\/\?q=RX/);
+  const part = page.getByLabel("Ne arıyorsun?");
+  if ((await part.inputValue()) !== "RX 7900") throw new Error("arama metni forma taşınmadı");
+  if ((await page.getByLabel("Cep telefonu").inputValue()) !== SELLER) throw new Error("telefon doldurulmadı");
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await expectVisible(page.getByText("Adını yaz."));
+  await page.getByLabel("Adın").fill("Talep Sahibi");
+  await page.getByLabel(/^En fazla bütçen/).fill("25000");
+  await page.getByRole("checkbox", { name: /KVKK aydınlatma metnini/ }).check();
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await expectVisible(page.getByRole("heading", { name: "Talebin alındı" }));
+});
+
+await step("Parça talebi: hesapta görünür, yönetimde listelenir ve işaretlenir", async () => {
+  await go("/hesabim/");
+  await expectVisible(page.getByRole("heading", { name: "Parça taleplerim" }));
+  await expectVisible(page.getByText("RX 7900"));
+  await expectVisible(page.getByText("En fazla ₺25.000"));
+  await go("/yonetim/talepler/");
+  await expectVisible(page.getByText("Talep Sahibi"));
+  await page.getByRole("checkbox", { name: /Dönüş yapıldı/ }).first().check();
+  await go("/hesabim/");
+  await expectVisible(page.getByText("Dönüş yapıldı"));
+  await page.getByRole("button", { name: "Geri çek" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Talebi geri çek" }).click();
+  await expectVisible(page.getByText("Parça talebin yok"));
+});
+
 await step("Mobil menü açılır, Escape ile kapanır", async () => {
   await page.setViewportSize({ width: 375, height: 800 });
   await go("/");
@@ -230,7 +292,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/ilgi/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

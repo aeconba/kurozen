@@ -57,6 +57,14 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Yönetim paneli (demo):** teklifleri arama ve durum / tarih filtresi, detay ve fotoğraf galerisi, kabul / ret /
   bilgi isteme, satıcıya mesaj, satıcının görmediği dahili notlar; ilan oluşturma, düzenleme, yayından kaldırma,
   satıldı işaretleme, silme; ilgi bildirimleri.
+- **Favoriler:** ilan kartındaki ve detaydaki kalp ile kaydedilir, başlıkta sayısı görünür, `/favoriler/` sayfasında
+  listelenir. Hesap gerekmez; yalnızca tarayıcıda tutulur.
+- **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
+  menüsü ve Instagram için 1080×1350 gönderi görseli (fotoğraf, fiyat, öne çıkan özellikler, logo) indirme.
+- **Bu parçayı arıyorum:** `/parca-talebi/` formu; ilanlarda sonuç çıkmayınca arama metniyle açılır. Talepler
+  Hesabım'da görünür ve geri çekilebilir; yönetimde "Parça talepleri" sayfasında eşleşen yayındaki ilanlarla listelenir.
+- **WhatsApp:** `site-config.ts` içindeki `whatsapp` alanına numara (`905xxxxxxxxx`) yazılınca ilan detayında ve iletişim
+  sayfasında "WhatsApp'tan yaz" butonları kendiliğinden çıkar. Numara girilmediği için şu an gizli.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.
@@ -99,7 +107,8 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 4. **Fotoğraf depolama.** Nesne depolama (ör. S3, Cloudflare R2, Supabase Storage), sunucu tarafında tür / boyut
    kontrolü ve EXIF (konum) verisinin silinmesi. Tarayıcı fotoğrafları zaten yeniden kodluyor; sunucuda da yapılmalı.
 5. **İlan sayfaları için SEO.** İlanları sunucuda ya da derleme sırasında `/ilan/[slug]/` olarak üretmek; sitemap'e
-   eklemek.
+   eklemek. Bu, WhatsApp/Instagram'da paylaşılan ilan bağlantısının önizlemesinde ilanın kendi fotoğrafının
+   görünmesi için de gerekli.
 6. **Bildirimler.** Yeni teklif ve ilgi bildirimlerinde yöneticiye, durum değişikliklerinde satıcıya SMS / e-posta.
 7. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı.
 8. **Alan adı ve SSL.** kurozen.tr için HTTPS; `.htaccess` içindeki https yönlendirmesi açılabilir.

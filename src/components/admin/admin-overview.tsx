@@ -25,6 +25,7 @@ export const AdminOverview = () => {
     { label: "Bilgi beklenen", value: db.offers.filter((o) => o.status === "bilgi-bekleniyor").length, href: "/yonetim/teklifler/?durum=bilgi-bekleniyor" },
     { label: "Yayındaki ilan", value: db.listings.filter((l) => l.status === "yayinda").length, href: "/yonetim/ilanlar/?durum=yayinda" },
     { label: "Yeni ilgi bildirimi", value: db.interests.filter((i) => !i.handled).length, href: "/yonetim/ilgi/" },
+    { label: "Bekleyen parça talebi", value: db.requests.filter((r) => !r.handled).length, href: "/yonetim/talepler/" },
   ];
   const recent = [...db.offers].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 5);
 
@@ -39,7 +40,7 @@ export const AdminOverview = () => {
     <>
       <AdminPageHeader title="Genel bakış" description="Tekliflerin ve ilanların özeti." />
 
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map((stat) => (
           <li key={stat.label}>
             <Link href={stat.href} className="group flex flex-col rounded-xl border border-line p-5 transition-colors hover:border-line-strong hover:bg-surface">
@@ -96,7 +97,7 @@ export const AdminOverview = () => {
 
       <Dialog open={confirmReset} onClose={() => setConfirmReset(false)} title="Demo verilerini sıfırla" size="sm">
         <p className="text-sm leading-relaxed text-muted">
-          {db.offers.length} teklif, {db.listings.length} ilan, {db.interests.length} ilgi bildirimi ve yüklenen tüm fotoğraflar
+          {db.offers.length} teklif, {db.listings.length} ilan, {db.interests.length} ilgi bildirimi, {db.requests.length} parça talebi ve yüklenen tüm fotoğraflar
           bu tarayıcıdan silinecek; yerine örnek veriler yüklenecek. Bu işlem geri alınamaz.
         </p>
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

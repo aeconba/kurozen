@@ -11,6 +11,7 @@ const columns = [
     links: [
       { href: "/ilanlar/", label: "İlanlar" },
       { href: "/sistemini-sat/", label: "Sistemini sat" },
+      { href: "/parca-talebi/", label: "Bu parçayı arıyorum" },
       { href: "/#nasil-isler", label: "Nasıl işler" },
       { href: "/#sss", label: "Sık sorulan sorular" },
       { href: "/hakkimizda/", label: "Hakkımızda" },
@@ -21,6 +22,7 @@ const columns = [
     links: [
       { href: "/giris/", label: "Giriş yap" },
       { href: "/hesabim/", label: "Tekliflerim" },
+      { href: "/favoriler/", label: "Favorilerim" },
       { href: "/demo-hakkinda/", label: "Demo hakkında" },
       { href: "/yonetim/", label: "Yönetim paneli (demo)" },
     ],

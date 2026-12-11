@@ -101,3 +101,18 @@ export const validateListingDraft = (draft: ListingDraftCheck) => {
   }
   return errors;
 };
+
+export type PartRequestDraft = { part: string; maxBudget: string; name: string; phone: string; consent: boolean };
+export type PartRequestErrors = Partial<Record<"part" | "maxBudget" | "name" | "phone" | "consent", string>>;
+
+export const validatePartRequest = (draft: PartRequestDraft): PartRequestErrors => {
+  const errors: PartRequestErrors = {};
+  if (draft.part.trim().length < 3) errors.part = "Aradığın parçayı yaz, örneğin RTX 3060 12 GB.";
+  if (draft.maxBudget.trim() !== "" && parsePrice(draft.maxBudget) === null) {
+    errors.maxBudget = "Bütçeyi rakamla yaz, örneğin 9.000. Bütçen yoksa boş bırak.";
+  }
+  if (draft.name.trim().length < 2) errors.name = "Adını yaz.";
+  if (!normalizeTrPhone(draft.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67.";
+  if (!draft.consent) errors.consent = "Devam etmek için aydınlatma metnini okuduğunu onayla.";
+  return errors;
+};

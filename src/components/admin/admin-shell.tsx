@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Inbox, LayoutDashboard, LogOut, MessageSquareHeart, PackageOpen, ShieldAlert } from "lucide-react";
+import { ExternalLink, Inbox, LayoutDashboard, LogOut, MessageSquareHeart, PackageSearch, PackageOpen, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -46,6 +46,7 @@ const useCounts = () => {
   return {
     offers: db.offers.filter((offer) => offer.status === "inceleniyor").length,
     interests: db.interests.filter((interest) => !interest.handled).length,
+    requests: db.requests.filter((request) => !request.handled).length,
   };
 };
 
@@ -54,6 +55,7 @@ const navItems = [
   { href: "/yonetim/teklifler/", label: "Teklifler", icon: Inbox, also: "/yonetim/teklif/" },
   { href: "/yonetim/ilanlar/", label: "İlanlar", icon: PackageOpen, also: "/yonetim/ilan/" },
   { href: "/yonetim/ilgi/", label: "İlgi bildirimleri", icon: MessageSquareHeart },
+  { href: "/yonetim/talepler/", label: "Parça talepleri", icon: PackageSearch },
 ] as const;
 
 export const AdminShell = ({ children }: { children: ReactNode }) => {
@@ -75,7 +77,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
     "exact" in item ? pathname === item.href : pathname.startsWith(item.href) || ("also" in item && pathname.startsWith(item.also));
 
   const badgeFor = (href: string) =>
-    href === "/yonetim/teklifler/" ? counts?.offers : href === "/yonetim/ilgi/" ? counts?.interests : undefined;
+    href === "/yonetim/teklifler/" ? counts?.offers : href === "/yonetim/ilgi/" ? counts?.interests : href === "/yonetim/talepler/" ? counts?.requests : undefined;
 
   return (
     <div className="min-h-dvh">

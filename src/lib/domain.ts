@@ -10,10 +10,14 @@ import type {
   OfferEvent,
   OfferFields,
   OfferStatus,
+  PartRequest,
   Photo,
 } from "./types";
 
-export const emptyDb = (): Db => ({ version: 1, offerSeq: 0, listings: [], offers: [], interests: [] });
+export const emptyDb = (): Db => ({ version: 1, offerSeq: 0, listings: [], offers: [], interests: [], requests: [] });
+
+/** Fills in collections added after a visitor's data was first saved, so older demo data keeps loading. */
+export const upgradeDb = (db: Db): Db => ({ ...db, requests: Array.isArray(db.requests) ? db.requests : [] });
 
 export const newId = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -257,3 +261,46 @@ export const setInterestHandled = (db: Db, id: string, handled: boolean): Db => 
   ...db,
   interests: db.interests.map((interest) => (interest.id === id ? { ...interest, handled } : interest)),
 });
+
+/* ------------------------------ Part requests ------------------------------ */
+
+type PartRequestInput = Omit<PartRequest, "createdAt" | "handled"> & { now: string };
+
+export const addPartRequest = (db: Db, input: PartRequestInput): Db => {
+  const { now, ...rest } = input;
+  const request: PartRequest = {
+    ...rest,
+    part: rest.part.trim(),
+    note: rest.note.trim(),
+    name: rest.name.trim(),
+    createdAt: now,
+    handled: false,
+  };
+  return { ...db, requests: [request, ...db.requests] };
+};
+
+export const setPartRequestHandled = (db: Db, id: string, handled: boolean): Db => ({
+  ...db,
+  requests: db.requests.map((request) => (request.id === id ? { ...request, handled } : request)),
+});
+
+export const deletePartRequest = (db: Db, id: string): Db => ({
+  ...db,
+  requests: db.requests.filter((request) => request.id !== id),
+});
+
+export const partRequestsOf = (db: Db, phone: string) => db.requests.filter((request) => request.phone === phone);
+
+/** Public listings that look like a match for a request: same category, within budget, sharing a search word. */
+export const matchingListings = (db: Db, request: PartRequest) => {
+  const words = fold(request.part)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3);
+  return db.listings.filter((listing) => {
+    if (listing.status !== "yayinda") return false;
+    if (listing.category !== request.category) return false;
+    if (request.maxBudget !== null && listing.price > request.maxBudget) return false;
+    const haystack = fold([listing.title, listing.summary, ...listing.specs.map((spec) => spec.value)].join(" "));
+    return words.length === 0 || words.some((word) => haystack.includes(word));
+  });
+};

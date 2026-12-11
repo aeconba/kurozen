@@ -6,6 +6,7 @@ import type { Listing } from "@/lib/types";
 import { PhotoView } from "../photo";
 import { Badge, SampleBadge } from "../ui/badge";
 import { cn } from "../ui/cn";
+import { FavoriteIconButton } from "./favorite-button";
 
 export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing; headingLevel?: "h2" | "h3" }) => {
   const sold = listing.status === "satildi";
@@ -22,6 +23,7 @@ export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing
           {listing.isSample && <SampleBadge />}
           {sold && <Badge tone="inverse">Satıldı</Badge>}
         </div>
+        <FavoriteIconButton listing={listing} className="absolute right-3 top-3" />
       </div>
       <div className="flex flex-1 flex-col p-5">
         <p className="eyebrow">{categoryLabel[listing.category]}</p>

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { seedDb } from "./seed";
+import { upgradeDb } from "./domain";
 import type { Db } from "./types";
 
 /**
@@ -75,7 +76,7 @@ const parseJson = <T,>(raw: string | null): T | null => {
 
 const dbValue = createStoredValue<Db>(DB_KEY, "local", (raw) => {
   const parsed = parseJson<Db>(raw);
-  if (parsed?.version === 1) return parsed;
+  if (parsed?.version === 1) return upgradeDb(parsed);
   const seeded = seedDb(new Date());
   try {
     window.localStorage.setItem(DB_KEY, JSON.stringify(seeded));
@@ -167,3 +168,23 @@ export const useMarketingConsents = () => consentValue.useValue();
 
 export const setMarketingConsent = (phone: string, granted: boolean) =>
   consentValue.write({ ...consentValue.read(), [phone]: { granted, updatedAt: new Date().toISOString() } });
+
+/* -------------------------------- Favorites -------------------------------- */
+
+/** Listing ids the visitor saved, newest first. Kept only in this browser; no account needed. */
+const favoritesValue = createStoredValue<string[]>("kurozen:favoriler", "local", (raw) => {
+  const parsed = parseJson<unknown>(raw);
+  return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
+});
+
+export const useFavorites = () => favoritesValue.useValue();
+
+/** Returns true when the listing is now a favorite. */
+export const toggleFavorite = (listingId: string) => {
+  const current = favoritesValue.read();
+  const isFavorite = current.includes(listingId);
+  favoritesValue.write(isFavorite ? current.filter((id) => id !== listingId) : [listingId, ...current]);
+  return !isFavorite;
+};
+
+export const clearFavorites = () => favoritesValue.write(null);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  validatePartRequest,
   emptyOfferFields,
   formatTrPhone,
   maskPhone,
@@ -96,5 +97,17 @@ describe("validateListingDraft", () => {
   it("requires a photo before publishing", () => {
     const errors = validateListingDraft({ title: "GPU", summary: "Temiz", price: "100", photoCount: 0, status: "yayinda" });
     expect(errors.photos).toBeDefined();
+  });
+});
+
+describe("validatePartRequest", () => {
+  const ok = { part: "RTX 3060", maxBudget: "", name: "Ali", phone: "0532 111 22 33", consent: true };
+  it("accepts a complete request with an empty budget", () => {
+    expect(validatePartRequest(ok)).toEqual({});
+  });
+  it("flags each missing or invalid field", () => {
+    expect(Object.keys(validatePartRequest({ part: "x", maxBudget: "çok", name: "", phone: "123", consent: false })).sort()).toEqual(
+      ["consent", "maxBudget", "name", "part", "phone"],
+    );
   });
 });

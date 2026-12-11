@@ -8,7 +8,7 @@ import { queryListings, type ListingQuery, type ListingSort } from "@/lib/domain
 import { categories, categoryLabel, conditionLabel, conditions } from "@/lib/labels";
 import type { ListingCategory, ListingCondition } from "@/lib/types";
 import { parsePrice } from "@/lib/validation";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyState } from "../ui/states";
 import { inputClass } from "../ui/styles";
@@ -66,6 +66,13 @@ export const ListingsExplorer = () => {
     return Object.fromEntries(categories.map((category) => [category, all.filter((l) => l.category === category).length]));
   }, [db, query]);
   const anyPublished = db?.listings.some((listing) => listing.status === "yayinda" || listing.status === "satildi");
+  const requestHref = (() => {
+    const params = new URLSearchParams();
+    if (query.q) params.set("q", query.q);
+    if (query.category) params.set("kategori", query.category);
+    const search = params.toString();
+    return search ? `/parca-talebi/?${search}` : "/parca-talebi/";
+  })();
 
   const clearAll = () => {
     setPriceDraft({ min: "", max: "" });
@@ -272,15 +279,18 @@ export const ListingsExplorer = () => {
               icon={PackageSearch}
               title={anyPublished ? "Bu filtrelere uyan ilan yok" : "Henüz yayında ilan yok"}
               action={
-                anyPublished ? (
-                  <Button variant="secondary" onClick={clearAll}>
-                    Filtreleri temizle
-                  </Button>
-                ) : undefined
+                <div className="flex flex-wrap justify-center gap-3">
+                  {anyPublished && (
+                    <Button variant="secondary" onClick={clearAll}>
+                      Filtreleri temizle
+                    </Button>
+                  )}
+                  <ButtonLink href={requestHref}>Bu parçayı arıyorum</ButtonLink>
+                </div>
               }
             >
               {anyPublished
-                ? "Aramayı genişletmeyi ya da filtreleri kaldırmayı dene."
+                ? "Aramayı genişletmeyi dene ya da talep bırak; aradığın parça elimize geçince haber verelim."
                 : "Yeni ilanlar yayınlandığında burada listelenecek. Instagram hesabımızdan da duyuruyoruz."}
             </EmptyState>
           )}
@@ -299,6 +309,15 @@ export const ListingsExplorer = () => {
               {results.some((listing) => listing.isSample) && (
                 <p className="mt-6 text-xs text-subtle">&ldquo;Örnek&rdquo; etiketli ilanlar demo amaçlıdır, satışta değildir.</p>
               )}
+              <div className="mt-10 flex flex-col gap-4 rounded-xl border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-display font-bold">Aradığını bulamadın mı?</p>
+                  <p className="mt-1 text-sm text-muted">Talep bırak, aradığın parça elimize geçince sana haber verelim.</p>
+                </div>
+                <ButtonLink href={requestHref} variant="secondary" className="shrink-0">
+                  Bu parçayı arıyorum
+                </ButtonLink>
+              </div>
             </>
           )}
         </div>

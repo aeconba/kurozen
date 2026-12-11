@@ -1,10 +1,10 @@
 "use client";
 
-import { Menu, User, X } from "lucide-react";
+import { Heart, Menu, User, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/client-store";
+import { useFavorites, useSession } from "@/lib/client-store";
 import { nav } from "@/lib/site-config";
 import { Logo } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
@@ -12,6 +12,29 @@ import { ButtonLink, IconButton } from "./ui/button";
 import { cn } from "./ui/cn";
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+const FavoritesLink = () => {
+  const favorites = useFavorites();
+  const count = favorites?.length ?? 0;
+  return (
+    <Link
+      href="/favoriler/"
+      aria-label={count > 0 ? `Favorilerim, ${count} ilan` : "Favorilerim"}
+      title="Favorilerim"
+      className="relative inline-flex size-10 items-center justify-center rounded-md text-fg transition-colors hover:bg-raised"
+    >
+      <Heart className={cn("size-5", count > 0 && "fill-current")} aria-hidden />
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-inverse px-1 text-[10px] font-bold tabular-nums text-inverse-fg"
+        >
+          {count}
+        </span>
+      )}
+    </Link>
+  );
+};
 
 const AccountLink = ({ className, prominent }: { className?: string; prominent?: boolean }) => {
   const { ready, session } = useSession();
@@ -76,6 +99,7 @@ export const SiteHeader = () => {
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
+          <FavoritesLink />
           <AccountLink className="hidden sm:inline-flex" />
           <ButtonLink href="/sistemini-sat/" size="sm" className="hidden md:inline-flex">
             Sistemini sat

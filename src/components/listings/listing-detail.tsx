@@ -1,21 +1,23 @@
 "use client";
 
-import { ArrowLeft, Check, Link2, MapPin, PackageX, Wallet } from "lucide-react";
+import { ArrowLeft, MapPin, MessageCircle, PackageX, Share2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAdminDemo, useDb } from "@/lib/client-store";
 import { isPublic } from "@/lib/domain";
 import { categoryLabel, conditionLabel, formatDate, formatPrice } from "@/lib/labels";
-import { site } from "@/lib/site-config";
+import { site, whatsappChat } from "@/lib/site-config";
 import { InstagramIcon } from "../icons";
 import { PhotoView } from "../photo";
 import { Badge, ListingStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonAnchor, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyState, Notice, Skeleton } from "../ui/states";
+import { FavoriteButton } from "./favorite-button";
 import { InterestDialog } from "./interest-dialog";
 import { ListingCard } from "./listing-card";
+import { ShareDialog } from "./share-dialog";
 
 const DetailSkeleton = () => (
   <div role="status" className="grid gap-10 py-10 lg:grid-cols-[1.3fr_1fr]">
@@ -37,7 +39,7 @@ export const ListingDetail = () => {
   const listing = db?.listings.find((item) => item.id === id);
   const [activePhoto, setActivePhoto] = useState(0);
   const [interestOpen, setInterestOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const similar = useMemo(
     () =>
@@ -75,15 +77,7 @@ export const ListingDetail = () => {
   const sold = listing.status === "satildi";
   const photo = listing.photos[Math.min(activePhoto, listing.photos.length - 1)];
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt("Bağlantıyı kopyala:", window.location.href);
-    }
-  };
+  const whatsapp = whatsappChat(`Merhaba, "${listing.title}" ilanı hakkında bilgi almak istiyorum.\n${typeof window === "undefined" ? "" : window.location.href}`);
 
   return (
     <>
@@ -162,12 +156,22 @@ export const ListingDetail = () => {
                 Instagram&rsquo;dan yaz
                 <span className="sr-only">(yeni sekmede açılır)</span>
               </ButtonAnchor>
+              {whatsapp && (
+                <ButtonAnchor href={whatsapp} size="lg" variant="secondary" className="sm:flex-1">
+                  <MessageCircle className="size-4" aria-hidden />
+                  WhatsApp
+                  <span className="sr-only">(yeni sekmede açılır)</span>
+                </ButtonAnchor>
+              )}
             </div>
           )}
-          <Button variant="ghost" size="sm" onClick={copyLink} className="mt-3 self-start">
-            {copied ? <Check className="size-4" aria-hidden /> : <Link2 className="size-4" aria-hidden />}
-            <span aria-live="polite">{copied ? "Bağlantı kopyalandı" : "Bağlantıyı kopyala"}</span>
-          </Button>
+          <div className="mt-3 flex flex-wrap gap-1">
+            <FavoriteButton listing={listing} />
+            <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}>
+              <Share2 className="size-4" aria-hidden />
+              Paylaş
+            </Button>
+          </div>
 
           <ul className="mt-8 flex flex-col gap-3 border-t border-line pt-6 text-sm text-muted">
             <li className="flex gap-3">
@@ -226,6 +230,7 @@ export const ListingDetail = () => {
         </section>
       )}
 
+      <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />
       {!sold && <InterestDialog listing={listing} open={interestOpen} onClose={() => setInterestOpen(false)} />}
     </>
   );
