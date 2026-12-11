@@ -1,0 +1,270 @@
+/**
+ * Uçtan uca duman testi. Derlenmiş statik siteyi (out/) gerçek bir tarayıcıda gezer.
+ *
+ *   npm run build
+ *   npx serve out -l 4173   (ayrı bir terminalde)
+ *   npm run e2e
+ *
+ * Playwright'ın kurulu olması gerekir (npm i -D playwright && npx playwright install chromium).
+ */
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const BASE = process.env.E2E_BASE_URL ?? "http://localhost:4173";
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const photo = path.join(root, "public", "icon-512.png");
+
+const results = [];
+const consoleErrors = [];
+
+const step = async (name, fn) => {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`✓ ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false });
+    console.log(`✗ ${name}\n    ${String(error.message ?? error).split("\n").slice(0, 4).join("\n    ")}`);
+  }
+};
+
+const expectVisible = async (locator, timeout = 5000) => {
+  await locator.first().waitFor({ state: "visible", timeout });
+};
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+const page = await context.newPage();
+page.on("console", (message) => {
+  if (message.type() === "error") consoleErrors.push(`${page.url()} → ${message.text()}`);
+});
+page.on("pageerror", (error) => consoleErrors.push(`${page.url()} → ${error.message}`));
+
+const go = (pathname) => page.goto(`${BASE}${pathname}`, { waitUntil: "networkidle" });
+const SELLER = "0532 111 22 33";
+const TITLE = "E2E Test Sistemi i5 RTX";
+let offerNumber = "";
+
+await step("Tema ilk ziyarette cihaz ayarını izler, değişiklik hatırlanır", async () => {
+  await go("/");
+  if (await page.evaluate(() => document.documentElement.classList.contains("dark"))) throw new Error("açık temada başlamalıydı");
+  await page.getByRole("button", { name: "Koyu temaya geç" }).first().click();
+  if (!(await page.evaluate(() => document.documentElement.classList.contains("dark")))) throw new Error("koyu temaya geçmedi");
+  await page.reload({ waitUntil: "networkidle" });
+  if (!(await page.evaluate(() => document.documentElement.classList.contains("dark")))) throw new Error("tercih hatırlanmadı");
+  await page.getByRole("button", { name: "Açık temaya geç" }).first().click();
+});
+
+await step("Depolama bilgilendirmesi kapatılabilir", async () => {
+  await page.getByRole("button", { name: "Anladım" }).click();
+  await page.getByRole("button", { name: "Anladım" }).waitFor({ state: "detached" });
+});
+
+await step("Ana sayfada örnek ilanlar ve SSS çalışır", async () => {
+  await expectVisible(page.getByText("Örnek", { exact: true }));
+  const question = page.locator("#sss summary").first();
+  await question.click();
+  if (!(await page.locator("#sss details").first().evaluate((el) => el.open))) throw new Error("SSS açılmadı");
+});
+
+await step("İlan arama ve filtre", async () => {
+  await go("/ilanlar/");
+  const count = page.getByText(/^\d+ ilan$/);
+  await expectVisible(count);
+  const before = Number((await count.textContent()).split(" ")[0]);
+  await page.getByLabel("İlanlarda ara").fill("bulunmayan-bir-sey-xyz");
+  await expectVisible(page.getByText("0 ilan", { exact: true }));
+  if (!page.url().includes("q=")) throw new Error("arama URL'ye yazılmadı");
+  await page.getByLabel("İlanlarda ara").fill("");
+  await expectVisible(page.getByText(`${before} ilan`, { exact: true }));
+});
+
+await step("Telefonla giriş (zorunlu onay olmadan ilerlemez, demo kodu)", async () => {
+  await go("/giris/");
+  await page.getByLabel("Cep telefonu numaran").fill(SELLER);
+  await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
+  await expectVisible(page.getByText(/kullanım koşullarını kabul/i));
+  const marketing = page.getByRole("checkbox", { name: /Kampanya ve duyurulardan/ });
+  if (await marketing.isChecked()) throw new Error("isteğe bağlı izin önceden işaretli");
+  await page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
+  await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
+  await expectVisible(page.getByText("Demo modu: SMS gönderilmedi"));
+  await page.getByLabel("Doğrulama kodu").fill("000000");
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await expectVisible(page.getByText(/Kod hatalı/i));
+  await page.getByRole("button", { name: "Kodu otomatik doldur" }).click();
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL(/\/hesabim\//);
+});
+
+await step("Teklif formu: doğrulama, fotoğraf, özet, gönderim", async () => {
+  await go("/teklif-olustur/");
+  await page.getByRole("button", { name: "Özeti gör" }).click();
+  await expectVisible(page.getByText(/Göndermeden önce \d+ alanı düzelt/));
+  await page.getByLabel("Sistem adı veya kısa başlık").fill(TITLE);
+  await page.getByLabel("İşlemci").fill("Intel Core i5-12400F");
+  await page.getByLabel("Ekran kartı").fill("RTX 3060 12 GB");
+  await page.getByLabel("RAM", { exact: true }).fill("16 GB DDR4");
+  await page.getByLabel("Depolama").fill("1 TB NVMe");
+  await page.getByLabel("Kullanım durumu").fill("Bir yıl, ağırlıklı oyun.");
+  await page.getByLabel("Beklediğin fiyat").fill("27500");
+  await page.getByRole("checkbox", { name: "Faturası var" }).check();
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("button", { name: "Özeti gör" }).click();
+  await expectVisible(page.getByText("27.500"));
+  await page.getByRole("button", { name: "Teklifi gönder" }).click();
+  const number = page.getByText(/KZ-\d{4}-\d{4}/);
+  await expectVisible(number);
+  offerNumber = (await number.first().textContent()).match(/KZ-\d{4}-\d{4}/)[0];
+});
+
+await step("Yönetim: demo uyarısı, teklif bulunur, bilgi istenir", async () => {
+  await go("/yonetim/");
+  await expectVisible(page.getByText(/güvenli değil/i));
+  await page.getByRole("button", { name: "Demo yönetici olarak devam et" }).click();
+  await go("/yonetim/teklifler/");
+  await page.getByPlaceholder("No, başlık, bileşen ya da telefon ara").fill(offerNumber);
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await page.waitForURL(/\/yonetim\/teklif\/\?id=/);
+  await page.locator("label", { hasText: "Bilgi iste" }).click();
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await expectVisible(page.getByText(/Satıcıdan ne istediğini yaz|mesaj yaz/i));
+  await page.getByLabel("Satıcıya mesaj").fill("Ekran kartının arka yüzünün fotoğrafını ekler misin?");
+  await page.getByLabel(/^Dahili not \(isteğe/).fill("Fiyat makul, fotoğraf bekleniyor.");
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await expectVisible(page.getByText("Bilgi bekleniyor"));
+});
+
+await step("Satıcı: isteği görür, dahili notu görmez, yanıtlar", async () => {
+  await go("/hesabim/");
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await expectVisible(page.getByText("Ekran kartının arka yüzünün fotoğrafını ekler misin?"));
+  if (await page.getByText("Fiyat makul, fotoğraf bekleniyor.").count()) throw new Error("dahili not satıcıya görünüyor");
+  await page.getByLabel("Mesajın").fill("Ekledim, arka yüzde çizik yok.");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("button", { name: /Yanıtı gönder|Gönder/ }).first().click();
+  await expectVisible(page.getByText("İnceleniyor"));
+});
+
+await step("Yönetim: teklif kabul edilir, satıcı tutarı görür", async () => {
+  await go("/yonetim/teklifler/");
+  await page.getByPlaceholder("No, başlık, bileşen ya da telefon ara").fill(offerNumber);
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await page.locator("label", { hasText: "Kabul et" }).click();
+  await page.getByLabel("Önerilen tutar (₺)").fill("26000");
+  await page.getByLabel("Satıcıya mesaj").fill("Yarın 14:00'te görüşelim mi?");
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await expectVisible(page.getByText("Kabul edildi"));
+  await go("/hesabim/");
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await expectVisible(page.getByText("26.000"));
+});
+
+const LISTING = "E2E Ekran Kartı RX 6600";
+
+await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
+  await go("/yonetim/ilan/");
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await expectVisible(page.getByText(/Başlık/).locator("..").getByText(/yaz|gerekli|zorunlu/i));
+  await page.getByLabel("Başlık").fill(LISTING);
+  await page.getByLabel("Fiyat (₺)").fill("7.250");
+  await page.getByLabel("Kısa özet").fill("Az kullanılmış, kutulu.");
+  await page.getByLabel("1. özellik adı").fill("Bellek");
+  await page.getByLabel("1. özellik değeri").fill("8 GB GDDR6");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("radio", { name: "Yayında", exact: true }).check();
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
+});
+
+await step("Yeni ilan sitede görünür, ilgi bildirimi gönderilir", async () => {
+  await go("/ilanlar/?q=RX%206600");
+  await page.getByRole("link", { name: new RegExp(LISTING) }).first().click();
+  await page.waitForURL(/\/ilan\/\?id=/);
+  await expectVisible(page.getByRole("heading", { name: LISTING }));
+  await expectVisible(page.getByText("7.250"));
+  await page.getByRole("button", { name: "İlgileniyorum" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Adın").fill("Deneme Kişi");
+  await dialog.getByLabel("Cep telefonu").fill("0533 222 33 44");
+  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
+  await expectVisible(dialog.getByText(/aydınlatma metnini okuduğunu/i));
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
+  await expectVisible(dialog.getByRole("button", { name: "Tamam" }));
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+});
+
+await step("Yönetim: ilgi bildirimi listelenir, ilan satıldı yapılır", async () => {
+  await go("/yonetim/ilgi/");
+  await expectVisible(page.getByText("Deneme Kişi"));
+  await page.getByRole("checkbox", { name: /Dönüş yapıldı/ }).first().check();
+  await go("/yonetim/ilanlar/");
+  const row = page.locator("li", { hasText: LISTING }).first();
+  await row.getByRole("combobox").selectOption("satildi");
+  await go("/ilanlar/?q=RX%206600");
+  await expectVisible(page.getByText("0 ilan", { exact: true }));
+  await go("/ilanlar/?q=RX%206600&satilanlar=1");
+  await expectVisible(page.getByText("Satıldı"));
+});
+
+await step("Mobil menü açılır, Escape ile kapanır", async () => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await go("/");
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  await expectVisible(page.getByRole("navigation", { name: "Mobil menü" }));
+  await page.keyboard.press("Escape");
+  await page.getByRole("navigation", { name: "Mobil menü" }).waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
+  const paths = [
+    "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
+    "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
+    "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/ilgi/",
+  ];
+  for (const pathname of paths) {
+    const response = await go(pathname);
+    if (!response || response.status() !== 200) throw new Error(`${pathname} → ${response?.status()}`);
+    const h1 = await page.locator("h1").count();
+    if (h1 !== 1) throw new Error(`${pathname}: ${h1} adet h1`);
+  }
+  const missing = await go("/boyle-bir-sayfa-yok/");
+  if (missing?.status() !== 404) throw new Error("404 sayfası dönmedi");
+});
+
+await step("Çıkış yapılınca hesap sayfası girişe yönlendirir", async () => {
+  await go("/hesabim/");
+  await page.getByRole("button", { name: /Çıkış yap/ }).click();
+  await expectVisible(page.getByRole("link", { name: /Giriş yap/ }));
+});
+
+await step("Site verilerini silme (çerez tercihleri)", async () => {
+  await go("/yasal/cerez/");
+  await page.getByRole("button", { name: /site verilerini sil/i }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Verileri sil" }).click();
+  await page.waitForLoadState("load");
+  await page.waitForTimeout(1800);
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("kurozen:")));
+  if (keys.includes("kurozen:session")) throw new Error("oturum silinmedi");
+});
+
+await browser.close();
+
+const failed = results.filter((result) => !result.ok);
+const relevantErrors = consoleErrors.filter((line) => !line.includes("404") && !line.includes("boyle-bir-sayfa-yok"));
+if (relevantErrors.length) {
+  console.log("\nKonsol hataları:");
+  relevantErrors.forEach((line) => console.log(`  ${line}`));
+}
+console.log(`\n${results.length - failed.length}/${results.length} adım geçti.`);
+process.exit(failed.length || relevantErrors.length ? 1 : 0);

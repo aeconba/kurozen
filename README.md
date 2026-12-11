@@ -1,0 +1,127 @@
+# Kurozen Gear: demo web sitesi
+
+Kurozen Gear için hazırlanmış, tıklanabilir ve çalışan bir **demo** site. Antalya içinde ikinci el bilgisayar sistemi ve
+parça alım satımı için: ilanlar, "Sistemini sat" teklif akışı, telefonla giriş, teklif takibi ve yönetim paneli.
+
+> **Bu bir demodur.** Veriler yalnızca ziyaretçinin tarayıcısında tutulur, SMS gönderilmez, yönetim paneli korumasızdır.
+> Canlıya almadan önce aşağıdaki "Canlıya geçmeden önce" bölümüne bakın.
+
+## Çalıştırma
+
+Node.js 20.9 veya üstü gerekir.
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+```
+
+Diğer komutlar:
+
+| Komut | Ne yapar |
+| --- | --- |
+| `npm run build` | Statik siteyi `out/` klasörüne üretir. |
+| `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
+| `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo OTP, örnek veri). |
+| `npm run typecheck` | TypeScript kontrolü. |
+| `npm run e2e` | Tarayıcıda uçtan uca test. Önce `npm run build` ve `npm run preview` çalışıyor olmalı; Playwright gerekir (`npm i -D playwright && npx playwright install chromium`). |
+
+### Yayınlama (cPanel / paylaşımlı hosting)
+
+`npm run build` sonrası `out/` klasörünün **içeriğini** `public_html` içine yükleyin. `.htaccess` dosyası 404 sayfasını
+ve önbellek başlıklarını ayarlar (gizli dosya olduğu için FTP istemcinizde görünür olduğundan emin olun). Site tamamen
+statik olduğu için Vercel, Netlify veya Cloudflare Pages'e de olduğu gibi yüklenebilir.
+
+## Demoyu denemek
+
+- **Giriş:** `/giris/` sayfasında herhangi bir 05xx numarası ya da örnek tekliflerin olduğu demo numarası
+  **0555 000 11 22**. Kod ekranda "Demo modu: SMS gönderilmedi" kutusunda gösterilir.
+- **Yönetim paneli:** `/yonetim/` → "Demo yönetici olarak devam et".
+- **Sıfırlama:** Yönetim paneli genel bakış sayfasındaki "Demo verilerini sıfırla" ya da `/yasal/cerez/` sayfasındaki
+  "Bu tarayıcıdaki site verilerini sil".
+
+## Neler var
+
+- **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
+- **İlanlar:** arama, kategori / kondisyon / fiyat filtreleri, satılanları gösterme, sıralama; filtreler adres çubuğuna
+  yazılır, paylaşılabilir. Detay sayfasında galeri, özellikler, "İlgileniyorum" formu, Instagram DM, bağlantı kopyalama.
+- **Sistemini sat:** telefonla giriş → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
+  1-10 fotoğraf, JPG/PNG/WebP, dosya başına 10 MB) → özet → onay. Form taslağı otomatik kaydedilir.
+- **Teklif takibi:** İnceleniyor / Bilgi bekleniyor / Kabul edildi / Reddedildi; zaman çizelgesi, ek bilgi isteğine
+  yanıt ve ek fotoğraf.
+- **Yönetim paneli (demo):** teklifleri arama ve durum / tarih filtresi, detay ve fotoğraf galerisi, kabul / ret /
+  bilgi isteme, satıcıya mesaj, satıcının görmediği dahili notlar; ilan oluşturma, düzenleme, yayından kaldırma,
+  satıldı işaretleme, silme; ilgi bildirimleri.
+- **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
+  bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
+  gerekli olup olmadığını belirtir.
+- Açık / koyu tema (ilk ziyarette cihaz ayarı, sonra tercih hatırlanır), klavye ile tam kullanım, ekran okuyucu
+  etiketleri, mobil uyum, sayfa başlıkları / açıklamaları, `sitemap.xml`, `robots.txt`, Open Graph görseli.
+
+## Düzenlenecek yerler
+
+| Ne | Nerede |
+| --- | --- |
+| İşletme unvanı, adres, telefon, e-posta, vergi / MERSİS / KEP, çalışma saatleri, WhatsApp | `src/lib/site-config.ts`: `null` olan her alan sitede `[...]` yer tutucusu olarak görünür. |
+| SSS | `src/content/faq.ts` |
+| Yasal metinler | `src/content/legal.tsx`, sayfa listesi ve "gerekli mi" notları `src/content/legal-index.ts` |
+| Örnek ilanlar ve teklifler | `src/lib/seed.ts` |
+| Renkler, yazı tipleri | `src/app/globals.css` |
+| Hakkımızda metni ("Hikâyemiz" yer tutucusu) | `src/app/(site)/hakkimizda/page.tsx` |
+
+**Logolar** `brand/` klasöründeki orijinal dosyalardır. `public/brand/` içindekiler yalnızca boş kenarları kırpılmış,
+yeniden çizilmemiş ya da renkleri değiştirilmemiş kopyalardır. Açık temada siyah, koyu temada beyaz logo gösterilir.
+Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde başka bir vurgu rengi olmadığı için eklenmedi.
+
+## Demo sınırları
+
+- Tüm veriler (`localStorage` ve fotoğraflar için `IndexedDB`) **yalnızca o tarayıcıda** durur. Satıcının gönderdiği
+  teklifi yönetici başka bir cihazdan göremez.
+- Doğrulama kodu tarayıcıda üretilir ve ekranda gösterilir; numara sahipliği doğrulanmaz.
+- Yönetim paneline herkes girebilir. Tarayıcıdaki "demo yönetici" işareti bir güvenlik önlemi **değildir**.
+- İlan detayları istemci tarafında `?id=` ile yüklendiği için ilanlar arama motorlarında tek tek indekslenmez.
+- Örnek ilan görselleri temsili çizimlerdir ve üzerlerinde "ÖRNEK GÖRSEL" yazar.
+
+## Canlıya geçmeden önce
+
+1. **Sunucu ve veritabanı.** `src/lib/client-store.ts` tarayıcı deposunun yerine bir API (ör. Next.js sunucu modu,
+   Supabase, Firebase veya kendi backend'iniz) ve veritabanı. İş kuralları `src/lib/domain.ts` içinde saf
+   fonksiyonlar olarak duruyor ve testli; sunucuya taşınabilir.
+2. **Gerçek SMS doğrulaması.** Kod sunucuda üretilip saklanmalı, SMS sağlayıcısıyla (ör. Netgsm, İleti Merkezi,
+   Twilio) gönderilmeli; deneme sınırı ve hız sınırı sunucuda uygulanmalı. `src/lib/otp.ts` yalnızca demo içindir.
+3. **Yönetim paneli için gerçek yetkilendirme.** Giriş, rol kontrolü ve her yönetim işleminde **sunucu tarafında**
+   yetki kontrolü. İstemcideki kontrol hiçbir zaman yeterli değildir.
+4. **Fotoğraf depolama.** Nesne depolama (ör. S3, Cloudflare R2, Supabase Storage), sunucu tarafında tür / boyut
+   kontrolü ve EXIF (konum) verisinin silinmesi. Tarayıcı fotoğrafları zaten yeniden kodluyor; sunucuda da yapılmalı.
+5. **İlan sayfaları için SEO.** İlanları sunucuda ya da derleme sırasında `/ilan/[slug]/` olarak üretmek; sitemap'e
+   eklemek.
+6. **Bildirimler.** Yeni teklif ve ilgi bildirimlerinde yöneticiye, durum değişikliklerinde satıcıya SMS / e-posta.
+7. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı.
+8. **Alan adı ve SSL.** kurozen.tr için HTTPS; `.htaccess` içindeki https yönlendirmesi açılabilir.
+9. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
+
+## Hukukçu ve mali müşavir kontrolü gerekenler
+
+Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak hazırlanmıştır.
+
+- **Tüm yasal metinler taslaktır.** Özellikle: KVKK aydınlatma metnindeki hukuki sebepler ve saklama süreleri;
+  VERBİS kayıt yükümlülüğü olup olmadığı; yurt dışında barındırma / SMS sağlayıcısı kullanılırsa aktarım (KVKK m. 9).
+- **Mesafeli satış.** Satışın Instagram yazışmasıyla kesinleşip ürünün sonradan teslim edildiği durumlarda Mesafeli
+  Sözleşmeler Yönetmeliği uygulanıp uygulanmadığı; cayma hakkı ve ön bilgilendirme gereklilikleri.
+- **İkinci el satış ve garanti.** İkinci el ürünlerde ayıplı mal sorumluluğu ve verilecek iade / garanti politikası.
+- **Bireylerden alım.** Kişilerden cihaz alırken mülkiyet / çalıntı kontrolü için hangi belgelerin isteneceği ve
+  alım sözleşmesi.
+- **Sitedeki işletme ifadeleri.** Şu ifadelerin işletmenin gerçek uygulamasıyla uyumlu olduğunu onaylayın:
+  "Teklif formu bir satış sözleşmesi değildir", "Sitede ödeme alınmaz", "Ödeme ve teslim ayrıntıları birlikte
+  belirlenir", "Satış ve teslim yalnızca Antalya içinde".
+- **Vergi.** Şirket kurulmadan düzenli ve kazanç amaçlı alım satım yapmak ticari faaliyet sayılabilir; vergi kaydı,
+  fatura ve ikinci el satışa ilişkin yükümlülükler için bir mali müşavire danışın. Şirket kurulunca `site-config.ts`
+  içindeki unvan, vergi ve MERSİS bilgileri doldurulmalıdır.
+
+## Teknik yapı
+
+- Next.js 16 (App Router, statik dışa aktarım), React 19, TypeScript, Tailwind CSS 4.
+- Yazı tipleri yerel olarak paketlenir (Montserrat başlıklar, Inter metin); üçüncü taraf bir sunucuya istek atılmaz.
+- `src/lib/`: türler, doğrulama, iş kuralları (`domain.ts`), demo depo, fotoğraf işleme, tema, SEO.
+- `src/components/`: arayüz bileşenleri (`ui/`), ilanlar, hesap, teklifler, yönetim, yasal.
+- `src/app/(site)/`: herkese açık sayfalar; `src/app/yonetim/`: yönetim paneli (`noindex`).
+- Testler: `src/lib/*.test.ts` (Vitest) ve `scripts/e2e.mjs` (Playwright).

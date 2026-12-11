@@ -1,0 +1,106 @@
+export type OfferStatus = "inceleniyor" | "bilgi-bekleniyor" | "kabul-edildi" | "reddedildi";
+
+export type ListingStatus = "taslak" | "yayinda" | "satildi" | "kaldirildi";
+
+export type ListingCategory =
+  | "hazir-sistem"
+  | "ekran-karti"
+  | "islemci"
+  | "anakart"
+  | "ram"
+  | "depolama"
+  | "guc-kaynagi"
+  | "kasa"
+  | "diger";
+
+export type ListingCondition = "cok-iyi" | "iyi" | "orta";
+
+/** A photo is either a static file (demo images) or a blob kept in IndexedDB. */
+export type Photo =
+  | { kind: "url"; src: string; alt: string }
+  | { kind: "stored"; id: string; alt: string };
+
+export type OfferFields = {
+  title: string;
+  cpu: string;
+  gpu: string;
+  ram: string;
+  storage: string;
+  motherboard: string;
+  psu: string;
+  caseAndOther: string;
+  usage: string;
+  knownIssues: string;
+  hasBox: boolean;
+  hasInvoice: boolean;
+  accessories: string;
+  expectedPrice: string;
+  description: string;
+};
+
+export type OfferEventKind = "olusturuldu" | "durum" | "kullanici-yaniti" | "dahili-not";
+
+export type OfferEvent = {
+  id: string;
+  at: string;
+  kind: OfferEventKind;
+  status?: OfferStatus;
+  /** Message shown to the seller (for "durum" and "kullanici-yaniti" events). */
+  message?: string;
+  /** Internal note, only visible in the admin panel. */
+  note?: string;
+  photos?: Photo[];
+};
+
+export type Offer = {
+  id: string;
+  number: string;
+  ownerPhone: string;
+  createdAt: string;
+  updatedAt: string;
+  status: OfferStatus;
+  fields: OfferFields;
+  photos: Photo[];
+  quotedPrice: number | null;
+  events: OfferEvent[];
+  isSample: boolean;
+};
+
+export type ListingSpec = { label: string; value: string };
+
+export type Listing = {
+  id: string;
+  title: string;
+  category: ListingCategory;
+  condition: ListingCondition;
+  price: number;
+  summary: string;
+  description: string;
+  specs: ListingSpec[];
+  photos: Photo[];
+  status: ListingStatus;
+  featured: boolean;
+  isSample: boolean;
+  createdAt: string;
+  updatedAt: string;
+  soldAt: string | null;
+};
+
+export type Interest = {
+  id: string;
+  listingId: string;
+  listingTitle: string;
+  name: string;
+  phone: string;
+  message: string;
+  createdAt: string;
+  handled: boolean;
+};
+
+export type Db = {
+  version: 1;
+  offerSeq: number;
+  listings: Listing[];
+  offers: Offer[];
+  interests: Interest[];
+};

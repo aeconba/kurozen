@@ -1,0 +1,219 @@
+@import "tailwindcss";
+@import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Marka: siyah ve beyaz. Logoda ve paylaşılan görsellerde renkli bir vurgu
+ * olmadığı için yeni bir marka rengi eklenmedi; vurgu ters renkle (siyah/beyaz) yapılır.
+ * Yeşil/sarı/kırmızı yalnızca durum bildirimlerinde kullanılır.
+ */
+:root {
+  --canvas: #ffffff;
+  --surface: #f5f5f4;
+  --raised: #ebebea;
+  --line: #e0e0de;
+  --line-strong: #bdbdbb;
+  --fg: #0a0a0a;
+  --muted: #4f4f4f;
+  --subtle: #6b6b6b;
+  --inverse: #0a0a0a;
+  --inverse-fg: #ffffff;
+  --ok: #166534;
+  --ok-soft: #dcfce7;
+  --warn: #854d0e;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0a0a0a;
+  --surface: #121212;
+  --raised: #1b1b1b;
+  --line: #262626;
+  --line-strong: #3d3d3d;
+  --fg: #f5f5f5;
+  --muted: #b3b3b3;
+  --subtle: #8f8f8f;
+  --inverse: #f5f5f5;
+  --inverse-fg: #0a0a0a;
+  --ok: #86efac;
+  --ok-soft: #0f2a19;
+  --warn: #fcd34d;
+  --warn-soft: #2a2108;
+  --danger: #fca5a5;
+  --danger-soft: #2d1111;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-inverse: var(--inverse);
+  --color-inverse-fg: var(--inverse-fg);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --font-display: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--canvas);
+    color: var(--fg);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+
+  ::selection {
+    background: var(--fg);
+    color: var(--canvas);
+  }
+
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--subtle);
+  }
+
+  .placeholder-token {
+    border-bottom: 1px dashed var(--line-strong);
+    color: var(--subtle);
+    font-style: normal;
+  }
+
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+
+  .legal-prose {
+    max-width: 72ch;
+    line-height: 1.7;
+    color: var(--muted);
+  }
+  .legal-prose h2 {
+    margin-top: 2.5rem;
+    margin-bottom: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--fg);
+  }
+  .legal-prose h3 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .legal-prose p + p {
+    margin-top: 0.75rem;
+  }
+  .legal-prose ul,
+  .legal-prose ol {
+    margin-top: 0.75rem;
+    padding-left: 1.25rem;
+  }
+  .legal-prose ul {
+    list-style: disc;
+  }
+  .legal-prose ol {
+    list-style: decimal;
+  }
+  .legal-prose li + li {
+    margin-top: 0.375rem;
+  }
+  .legal-prose a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .legal-prose strong {
+    color: var(--fg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

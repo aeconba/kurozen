@@ -1,0 +1,63 @@
+import type { OfferFields, Photo } from "@/lib/types";
+import { formatPrice } from "@/lib/labels";
+import { parsePrice } from "@/lib/validation";
+import { PhotoView } from "../photo";
+
+const rows: Array<[keyof OfferFields, string]> = [
+  ["cpu", "İşlemci"],
+  ["gpu", "Ekran kartı"],
+  ["ram", "RAM"],
+  ["storage", "Depolama"],
+  ["motherboard", "Anakart"],
+  ["psu", "Güç kaynağı"],
+  ["caseAndOther", "Kasa ve diğer bileşenler"],
+  ["usage", "Kullanım durumu"],
+  ["knownIssues", "Bilinen arızalar"],
+  ["accessories", "Aksesuarlar"],
+  ["description", "Açıklama"],
+];
+
+export const expectedPriceText = (fields: OfferFields) => {
+  const value = parsePrice(fields.expectedPrice);
+  return value ? formatPrice(value) : fields.expectedPrice;
+};
+
+/** Read-only view of an offer's details, used before sending and on the offer page. */
+export const OfferSummary = ({ fields, photos }: { fields: OfferFields; photos: Photo[] }) => (
+  <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+      <p className="font-display text-xl font-bold">{fields.title}</p>
+      <p className="text-sm text-muted">
+        Beklenen fiyat: <span className="font-display text-lg font-bold text-fg tabular-nums">{expectedPriceText(fields)}</span>
+      </p>
+    </div>
+    <dl className="divide-y divide-line border-y border-line">
+      {rows
+        .filter(([key]) => String(fields[key]).trim() !== "")
+        .map(([key, label]) => (
+          <div key={key} className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+            <dt className="text-subtle">{label}</dt>
+            <dd className="whitespace-pre-line">{String(fields[key])}</dd>
+          </div>
+        ))}
+      <div className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+        <dt className="text-subtle">Kutu / fatura</dt>
+        <dd>
+          Kutu {fields.hasBox ? "var" : "yok"} · Fatura {fields.hasInvoice ? "var" : "yok"}
+        </dd>
+      </div>
+    </dl>
+    {photos.length > 0 && (
+      <div>
+        <p className="text-sm text-subtle">{photos.length} fotoğraf</p>
+        <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
+          {photos.map((photo, index) => (
+            <li key={photo.kind === "stored" ? photo.id : `${photo.src}-${index}`} className="overflow-hidden rounded-lg border border-line">
+              <PhotoView photo={photo} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+  </div>
+);

@@ -1,0 +1,103 @@
+import type { ListingStatus, OfferFields } from "./types";
+
+/** Returns the 10-digit mobile number (5xxxxxxxxx) or null. */
+export const normalizeTrPhone = (input: string): string | null => {
+  let digits = input.replace(/[\s()\-.+]/g, "");
+  if (!/^\d+$/.test(digits)) return null;
+  if (digits.startsWith("90") && digits.length === 12) digits = digits.slice(2);
+  if (digits.startsWith("0") && digits.length === 11) digits = digits.slice(1);
+  return /^5\d{9}$/.test(digits) ? digits : null;
+};
+
+export const formatTrPhone = (phone: string) =>
+  `0${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 8)} ${phone.slice(8, 10)}`;
+
+export const maskPhone = (phone: string) => `0${phone.slice(0, 3)} *** ** ${phone.slice(8, 10)}`;
+
+/** Reads a Turkish-formatted whole lira amount ("12.500", "12 500 ₺"). */
+export const parsePrice = (input: string): number | null => {
+  const cleaned = input.replace(/[₺\s.]/g, "").replace(/tl$/i, "");
+  if (!/^\d+$/.test(cleaned)) return null;
+  const value = Number(cleaned);
+  return value > 0 ? value : null;
+};
+
+export const emptyOfferFields = (): OfferFields => ({
+  title: "",
+  cpu: "",
+  gpu: "",
+  ram: "",
+  storage: "",
+  motherboard: "",
+  psu: "",
+  caseAndOther: "",
+  usage: "",
+  knownIssues: "",
+  hasBox: false,
+  hasInvoice: false,
+  accessories: "",
+  expectedPrice: "",
+  description: "",
+});
+
+export type OfferFieldErrors = Partial<Record<keyof OfferFields | "photos", string>>;
+
+const requiredOfferFields: Array<[keyof OfferFields, string]> = [
+  ["title", "Sisteme kısa bir başlık ver."],
+  ["cpu", "İşlemci modelini yaz."],
+  ["gpu", "Ekran kartını yaz. Dahili grafik kullanıyorsan \"Dahili\" yazabilirsin."],
+  ["ram", "RAM miktarını ve tipini yaz."],
+  ["storage", "Depolama bilgisini yaz."],
+  ["usage", "Kullanım durumunu kısaca anlat."],
+];
+
+export const OFFER_TEXT_LIMIT = 120;
+export const OFFER_LONG_TEXT_LIMIT = 1000;
+
+export const validateOfferFields = (fields: OfferFields, photoCount: number): OfferFieldErrors => {
+  const errors: OfferFieldErrors = {};
+  for (const [key, message] of requiredOfferFields) {
+    const value = fields[key];
+    if (typeof value === "string" && value.trim() === "") errors[key] = message;
+  }
+  if (fields.expectedPrice.trim() === "") {
+    errors.expectedPrice = "Beklediğin fiyatı yaz.";
+  } else if (parsePrice(fields.expectedPrice) === null) {
+    errors.expectedPrice = "Fiyatı yalnızca rakamla yaz, örneğin 25.000.";
+  }
+  if (photoCount < 1) errors.photos = "En az bir fotoğraf ekle.";
+  return errors;
+};
+
+export const ACCEPTED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MAX_PHOTO_MB = 10;
+export const MAX_PHOTOS = 10;
+
+export const validatePhotoFile = (file: { type: string; size: number; name: string }): string | null => {
+  if (!(ACCEPTED_PHOTO_TYPES as readonly string[]).includes(file.type)) {
+    return `${file.name}: yalnızca JPG, PNG veya WebP yükleyebilirsin.`;
+  }
+  if (file.size > MAX_PHOTO_MB * 1024 * 1024) {
+    return `${file.name}: dosya ${MAX_PHOTO_MB} MB'tan büyük.`;
+  }
+  return null;
+};
+
+export type ListingDraftCheck = {
+  title: string;
+  summary: string;
+  price: string;
+  photoCount: number;
+  status: ListingStatus;
+};
+
+export const validateListingDraft = (draft: ListingDraftCheck) => {
+  const errors: Partial<Record<"title" | "summary" | "price" | "photos", string>> = {};
+  if (draft.title.trim() === "") errors.title = "İlan başlığı gerekli.";
+  if (draft.summary.trim() === "") errors.summary = "Kartta görünecek kısa özeti yaz.";
+  if (parsePrice(draft.price) === null) errors.price = "Fiyatı rakamla yaz, örneğin 15.750.";
+  if (draft.status === "yayinda" && draft.photoCount === 0) {
+    errors.photos = "Yayınlamak için en az bir fotoğraf ekle.";
+  }
+  return errors;
+};

@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import {
+  addInterest,
+  addInternalNote,
+  addSellerReply,
+  changeOfferStatus,
+  createOffer,
+  emptyDb,
+  offersOf,
+  queryListings,
+  queryOffers,
+  saveListing,
+  sellerTimeline,
+  setListingStatus,
+  type ListingInput,
+} from "./domain";
+import { emptyOfferFields } from "./validation";
+import type { Db } from "./types";
+
+const fields = { ...emptyOfferFields(), title: "Oyun PC", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB", usage: "Az", expectedPrice: "20.000" };
+
+const withOffer = () => createOffer(emptyDb(), { id: "o1", ownerPhone: "5321234567", fields, photos: [], now: "2026-12-01T10:00:00.000Z" });
+
+describe("offers", () => {
+  it("numbers offers per year and starts them in review", () => {
+    const first = withOffer();
+    const second = createOffer(first.db, { id: "o2", ownerPhone: "5321234567", fields, photos: [], now: "2026-12-02T10:00:00.000Z" });
+    expect(first.offer.number).toBe("KZ-2026-0001");
+    expect(second.offer.number).toBe("KZ-2026-0002");
+    expect(first.offer.status).toBe("inceleniyor");
+    expect(first.offer.events[0]?.kind).toBe("olusturuldu");
+  });
+
+  it("records status changes with the message for the seller", () => {
+    const { db } = withOffer();
+    const next = changeOfferStatus(db, "o1", { status: "kabul-edildi", message: "Uygun", quotedPrice: 18000, now: "2026-12-03T10:00:00.000Z" });
+    const offer = next.offers[0]!;
+    expect(offer.status).toBe("kabul-edildi");
+    expect(offer.quotedPrice).toBe(18000);
+    expect(offer.events.at(-1)).toMatchObject({ kind: "durum", status: "kabul-edildi", message: "Uygun" });
+  });
+
+  it("requires a message when asking the seller for information", () => {
+    const { db } = withOffer();
+    expect(() => changeOfferStatus(db, "o1", { status: "bilgi-bekleniyor", message: " ", now: "2026-12-03T10:00:00.000Z" })).toThrow();
+  });
+
+  it("lets the owner reply only while information is pending, and moves the offer back to review", () => {
+    const { db } = withOffer();
+    expect(() => addSellerReply(db, "o1", "5321234567", "ek bilgi", [], "2026-12-03T10:00:00.000Z")).toThrow();
+
+    const waiting = changeOfferStatus(db, "o1", { status: "bilgi-bekleniyor", message: "Seri no?", now: "2026-12-03T10:00:00.000Z" });
+    expect(() => addSellerReply(waiting, "o1", "5550000000", "ben", [], "2026-12-04T10:00:00.000Z")).toThrow();
+
+    const replied = addSellerReply(waiting, "o1", "5321234567", "Seri no: X", [], "2026-12-04T10:00:00.000Z");
+    expect(replied.offers[0]?.status).toBe("inceleniyor");
+    expect(replied.offers[0]?.events.at(-1)).toMatchObject({ kind: "kullanici-yaniti", message: "Seri no: X" });
+  });
+
+  it("hides internal notes from the seller timeline", () => {
+    const { db } = withOffer();
+    const noted = addInternalNote(db, "o1", "Fiyat yüksek", "2026-12-03T10:00:00.000Z");
+    const changed = changeOfferStatus(noted, "o1", { status: "reddedildi", message: "Şu an alamıyoruz", note: "stok dolu", now: "2026-12-04T10:00:00.000Z" });
+    const timeline = sellerTimeline(changed.offers[0]!);
+    expect(timeline.some((event) => event.kind === "dahili-not")).toBe(false);
+    expect(timeline.every((event) => event.note === undefined)).toBe(true);
+    expect(timeline.at(-1)?.message).toBe("Şu an alamıyoruz");
+  });
+
+  it("returns only the owner's offers, newest first", () => {
+    const first = withOffer();
+    const second = createOffer(first.db, { id: "o2", ownerPhone: "5321234567", fields, photos: [], now: "2026-12-05T10:00:00.000Z" });
+    const third = createOffer(second.db, { id: "o3", ownerPhone: "5559998877", fields, photos: [], now: "2026-12-06T10:00:00.000Z" });
+    expect(offersOf(third.db, "5321234567").map((offer) => offer.id)).toEqual(["o2", "o1"]);
+  });
+
+  it("filters offers by component text, status and date range", () => {
+    let db: Db = withOffer().db;
+    db = createOffer(db, { id: "o2", ownerPhone: "5559998877", fields: { ...fields, gpu: "RX 6700 XT" }, photos: [], now: "2026-12-10T10:00:00.000Z" }).db;
+    db = changeOfferStatus(db, "o2", { status: "reddedildi", message: "", now: "2026-12-11T10:00:00.000Z" });
+
+    expect(queryOffers(db.offers, { q: "6700", status: "", from: "", to: "", sort: "yeni" }).map((o) => o.id)).toEqual(["o2"]);
+    expect(queryOffers(db.offers, { q: "", status: "inceleniyor", from: "", to: "", sort: "yeni" }).map((o) => o.id)).toEqual(["o1"]);
+    expect(queryOffers(db.offers, { q: "", status: "", from: "2026-12-05", to: "", sort: "yeni" }).map((o) => o.id)).toEqual(["o2"]);
+    expect(queryOffers(db.offers, { q: "", status: "", from: "", to: "2026-12-01", sort: "yeni" }).map((o) => o.id)).toEqual(["o1"]);
+    expect(queryOffers(db.offers, { q: "0553 999", status: "", from: "", to: "", sort: "yeni" }).map((o) => o.id)).toEqual([]);
+    expect(queryOffers(db.offers, { q: "555 999", status: "", from: "", to: "", sort: "yeni" }).map((o) => o.id)).toEqual(["o2"]);
+  });
+});
+
+const listingInput = (overrides: Partial<ListingInput> = {}): ListingInput => ({
+  title: "RTX 3070",
+  category: "ekran-karti",
+  condition: "iyi",
+  price: 15000,
+  summary: "Temiz kart",
+  description: "",
+  specs: [{ label: "Bellek", value: "8 GB GDDR6" }],
+  photos: [],
+  status: "yayinda",
+  featured: false,
+  ...overrides,
+});
+
+describe("listings", () => {
+  it("creates and updates listings, stamping the sale date once", () => {
+    const created = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
+    expect(created.listing.soldAt).toBeNull();
+
+    const sold = setListingStatus(created.db, "l1", "satildi", "2026-12-02T10:00:00.000Z");
+    expect(sold.listings[0]?.soldAt).toBe("2026-12-02T10:00:00.000Z");
+
+    const edited = saveListing(sold, { id: "l1", input: listingInput({ status: "satildi", price: 14000 }), now: "2026-12-03T10:00:00.000Z" });
+    expect(edited.listing.soldAt).toBe("2026-12-02T10:00:00.000Z");
+    expect(edited.listing.createdAt).toBe("2026-12-01T10:00:00.000Z");
+    expect(edited.db.listings).toHaveLength(1);
+  });
+
+  it("shows only published listings to visitors, with sold ones optional and last", () => {
+    let db = emptyDb();
+    db = saveListing(db, { id: "a", input: listingInput({ title: "Ekran kartı A", price: 9000 }), now: "2026-12-01T10:00:00.000Z" }).db;
+    db = saveListing(db, { id: "b", input: listingInput({ title: "İşlemci B", category: "islemci", price: 4000 }), now: "2026-12-02T10:00:00.000Z" }).db;
+    db = saveListing(db, { id: "c", input: listingInput({ title: "Taslak C", status: "taslak" }), now: "2026-12-03T10:00:00.000Z" }).db;
+    db = saveListing(db, { id: "d", input: listingInput({ title: "Satılan D", status: "satildi", price: 1000 }), now: "2026-12-04T10:00:00.000Z" }).db;
+
+    const base = { q: "", category: "" as const, condition: "" as const, minPrice: null, maxPrice: null, includeSold: false, sort: "yeni" as const };
+    expect(queryListings(db.listings, base).map((l) => l.id)).toEqual(["b", "a"]);
+    expect(queryListings(db.listings, { ...base, includeSold: true, sort: "fiyat-artan" }).map((l) => l.id)).toEqual(["b", "a", "d"]);
+    expect(queryListings(db.listings, { ...base, category: "islemci" }).map((l) => l.id)).toEqual(["b"]);
+    expect(queryListings(db.listings, { ...base, minPrice: 5000 }).map((l) => l.id)).toEqual(["a"]);
+    expect(queryListings(db.listings, { ...base, q: "işlemci" }).map((l) => l.id)).toEqual(["b"]);
+    expect(queryListings(db.listings, { ...base, q: "İŞLEMCİ" }).map((l) => l.id)).toEqual(["b"]);
+    expect(queryListings(db.listings, { ...base, q: "gddr6" }).map((l) => l.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("interests", () => {
+  it("stores interest notes with the listing title", () => {
+    const { db } = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
+    const next = addInterest(db, { id: "i1", listingId: "l1", name: "Ali", phone: "5321234567", message: "", now: "2026-12-02T10:00:00.000Z" });
+    expect(next.interests[0]).toMatchObject({ listingTitle: "RTX 3070", handled: false });
+  });
+});

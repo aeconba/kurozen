@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Güç kaynağı (örnek görsel)">
+<defs>
+<radialGradient id="bg" cx="50%" cy="38%" r="78%"><stop offset="0" stop-color="#2a2a2a"/><stop offset="1" stop-color="#0b0b0b"/></radialGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4a4a"/><stop offset="1" stop-color="#1f1f1f"/></linearGradient>
+<linearGradient id="light" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d9d9"/><stop offset="1" stop-color="#8c8c8c"/></linearGradient>
+</defs>
+<rect width="800" height="600" fill="url(#bg)"/>
+<ellipse cx="400" cy="512" rx="290" ry="20" fill="#000" opacity=".55"/>
+
+<rect x="220" y="150" width="360" height="300" rx="12" fill="url(#metal)" stroke="#6a6a6a" stroke-width="3"/>
+<circle cx="400" cy="300" r="128" fill="#111"/>
+<circle cx="400" cy="300" r="30" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="46" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="62" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="78" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="94" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="110" fill="none" stroke="#4a4a4a" stroke-width="3"/><circle cx="400" cy="300" r="126" fill="none" stroke="#4a4a4a" stroke-width="3"/>
+<line x1="272" y1="300" x2="528" y2="300" stroke="#4a4a4a" stroke-width="3"/>
+<line x1="400" y1="172" x2="400" y2="428" stroke="#4a4a4a" stroke-width="3"/>
+<circle cx="400" cy="300" r="26" fill="url(#light)"/>
+<rect x="220" y="430" width="360" height="8" fill="#ededed"/>
+
+<text x="32" y="570" font-family="Montserrat, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="4" fill="#9a9a9a">ÖRNEK GÖRSEL</text>
+</svg>

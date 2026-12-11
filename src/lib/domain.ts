@@ -1,0 +1,259 @@
+import { categoryLabel } from "./labels";
+import type {
+  Db,
+  Interest,
+  Listing,
+  ListingCategory,
+  ListingCondition,
+  ListingStatus,
+  Offer,
+  OfferEvent,
+  OfferFields,
+  OfferStatus,
+  Photo,
+} from "./types";
+
+export const emptyDb = (): Db => ({ version: 1, offerSeq: 0, listings: [], offers: [], interests: [] });
+
+export const newId = (prefix: string) =>
+  `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+const fold = (text: string) => text.toLocaleLowerCase("tr");
+
+/* ---------------------------------- Offers --------------------------------- */
+
+type CreateOfferInput = {
+  id: string;
+  ownerPhone: string;
+  fields: OfferFields;
+  photos: Photo[];
+  now: string;
+  isSample?: boolean;
+};
+
+export const createOffer = (db: Db, input: CreateOfferInput) => {
+  const seq = db.offerSeq + 1;
+  const year = new Date(input.now).getFullYear();
+  const offer: Offer = {
+    id: input.id,
+    number: `KZ-${year}-${String(seq).padStart(4, "0")}`,
+    ownerPhone: input.ownerPhone,
+    createdAt: input.now,
+    updatedAt: input.now,
+    status: "inceleniyor",
+    fields: input.fields,
+    photos: input.photos,
+    quotedPrice: null,
+    events: [{ id: `${input.id}_e0`, at: input.now, kind: "olusturuldu", status: "inceleniyor" }],
+    isSample: input.isSample ?? false,
+  };
+  return { db: { ...db, offerSeq: seq, offers: [offer, ...db.offers] }, offer };
+};
+
+const updateOffer = (db: Db, offerId: string, update: (offer: Offer) => Offer): Db => {
+  if (!db.offers.some((offer) => offer.id === offerId)) throw new Error("Teklif bulunamadı.");
+  return { ...db, offers: db.offers.map((offer) => (offer.id === offerId ? update(offer) : offer)) };
+};
+
+const appendEvent = (offer: Offer, event: Omit<OfferEvent, "id">): Offer => ({
+  ...offer,
+  updatedAt: event.at,
+  events: [...offer.events, { ...event, id: `${offer.id}_e${offer.events.length}` }],
+});
+
+type StatusChange = {
+  status: OfferStatus;
+  message: string;
+  note?: string;
+  quotedPrice?: number | null;
+  now: string;
+};
+
+export const changeOfferStatus = (db: Db, offerId: string, change: StatusChange): Db => {
+  if (change.status === "bilgi-bekleniyor" && change.message.trim() === "") {
+    throw new Error("Bilgi isterken satıcıya ne gerektiğini yaz.");
+  }
+  return updateOffer(db, offerId, (offer) =>
+    appendEvent(
+      {
+        ...offer,
+        status: change.status,
+        quotedPrice: change.status === "kabul-edildi" ? (change.quotedPrice ?? null) : offer.quotedPrice,
+      },
+      {
+        at: change.now,
+        kind: "durum",
+        status: change.status,
+        message: change.message.trim() || undefined,
+        note: change.note?.trim() || undefined,
+      },
+    ),
+  );
+};
+
+export const addInternalNote = (db: Db, offerId: string, note: string, now: string): Db => {
+  if (note.trim() === "") throw new Error("Not boş olamaz.");
+  return updateOffer(db, offerId, (offer) => appendEvent(offer, { at: now, kind: "dahili-not", note: note.trim() }));
+};
+
+export const addSellerReply = (
+  db: Db,
+  offerId: string,
+  ownerPhone: string,
+  message: string,
+  photos: Photo[],
+  now: string,
+): Db =>
+  updateOffer(db, offerId, (offer) => {
+    if (offer.ownerPhone !== ownerPhone) throw new Error("Bu teklif sana ait değil.");
+    if (offer.status !== "bilgi-bekleniyor") throw new Error("Bu teklif için şu an bilgi beklenmiyor.");
+    if (message.trim() === "" && photos.length === 0) throw new Error("Bir mesaj yaz ya da fotoğraf ekle.");
+    return appendEvent(
+      { ...offer, status: "inceleniyor", photos: [...offer.photos, ...photos] },
+      { at: now, kind: "kullanici-yaniti", status: "inceleniyor", message: message.trim() || undefined, photos },
+    );
+  });
+
+/** Events the seller may see: no internal notes, no note text on status events. */
+export const sellerTimeline = (offer: Offer): OfferEvent[] =>
+  offer.events
+    .filter((event) => event.kind !== "dahili-not")
+    .map(({ note: _note, ...event }) => event);
+
+export const offersOf = (db: Db, phone: string) =>
+  db.offers
+    .filter((offer) => offer.ownerPhone === phone)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+export type OfferQuery = {
+  q: string;
+  status: OfferStatus | "";
+  from: string;
+  to: string;
+  sort: "yeni" | "eski" | "fiyat-azalan";
+};
+
+const offerSearchText = (offer: Offer) => {
+  const { fields } = offer;
+  return fold(
+    [offer.number, fields.title, fields.cpu, fields.gpu, fields.ram, fields.storage, fields.motherboard, fields.psu, fields.caseAndOther].join(" "),
+  );
+};
+
+const priceOf = (offer: Offer) => Number(offer.fields.expectedPrice.replace(/\D/g, "")) || 0;
+
+export const queryOffers = (offers: Offer[], query: OfferQuery) => {
+  const text = fold(query.q.trim());
+  const digits = query.q.replace(/\D/g, "").replace(/^0/, "");
+  return offers
+    .filter((offer) => {
+      if (query.status && offer.status !== query.status) return false;
+      const day = offer.createdAt.slice(0, 10);
+      if (query.from && day < query.from) return false;
+      if (query.to && day > query.to) return false;
+      if (!text) return true;
+      const phoneMatch = digits.length >= 3 && offer.ownerPhone.includes(digits);
+      return phoneMatch || offerSearchText(offer).includes(text);
+    })
+    .sort((a, b) => {
+      if (query.sort === "eski") return a.createdAt.localeCompare(b.createdAt);
+      if (query.sort === "fiyat-azalan") return priceOf(b) - priceOf(a);
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+};
+
+/* --------------------------------- Listings -------------------------------- */
+
+export type ListingInput = Pick<
+  Listing,
+  "title" | "category" | "condition" | "price" | "summary" | "description" | "specs" | "photos" | "status" | "featured"
+>;
+
+export const saveListing = (db: Db, args: { id: string; input: ListingInput; now: string; isSample?: boolean }) => {
+  const existing = db.listings.find((listing) => listing.id === args.id);
+  const listing: Listing = {
+    ...args.input,
+    id: args.id,
+    isSample: existing?.isSample ?? args.isSample ?? false,
+    createdAt: existing?.createdAt ?? args.now,
+    updatedAt: args.now,
+    soldAt: args.input.status === "satildi" ? (existing?.soldAt ?? args.now) : null,
+  };
+  const listings = existing
+    ? db.listings.map((item) => (item.id === args.id ? listing : item))
+    : [listing, ...db.listings];
+  return { db: { ...db, listings }, listing };
+};
+
+export const setListingStatus = (db: Db, id: string, status: ListingStatus, now: string): Db => {
+  const existing = db.listings.find((listing) => listing.id === id);
+  if (!existing) throw new Error("İlan bulunamadı.");
+  return saveListing(db, { id, input: { ...existing, status }, now }).db;
+};
+
+export const deleteListing = (db: Db, id: string): Db => ({
+  ...db,
+  listings: db.listings.filter((listing) => listing.id !== id),
+});
+
+export const isPublic = (listing: Listing) => listing.status === "yayinda" || listing.status === "satildi";
+
+export type ListingSort = "yeni" | "fiyat-artan" | "fiyat-azalan";
+
+export type ListingQuery = {
+  q: string;
+  category: ListingCategory | "";
+  condition: ListingCondition | "";
+  minPrice: number | null;
+  maxPrice: number | null;
+  includeSold: boolean;
+  sort: ListingSort;
+};
+
+const listingSearchText = (listing: Listing) =>
+  fold([listing.title, listing.summary, categoryLabel[listing.category], ...listing.specs.map((spec) => spec.value)].join(" "));
+
+export const queryListings = (listings: Listing[], query: ListingQuery) => {
+  const text = fold(query.q.trim());
+  return listings
+    .filter((listing) => {
+      if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda") return false;
+      if (query.category && listing.category !== query.category) return false;
+      if (query.condition && listing.condition !== query.condition) return false;
+      if (query.minPrice !== null && listing.price < query.minPrice) return false;
+      if (query.maxPrice !== null && listing.price > query.maxPrice) return false;
+      return !text || listingSearchText(listing).includes(text);
+    })
+    .sort((a, b) => {
+      const soldOrder = Number(a.status === "satildi") - Number(b.status === "satildi");
+      if (soldOrder !== 0) return soldOrder;
+      if (query.sort === "fiyat-artan") return a.price - b.price;
+      if (query.sort === "fiyat-azalan") return b.price - a.price;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+};
+
+/* -------------------------------- Interests -------------------------------- */
+
+type InterestInput = { id: string; listingId: string; name: string; phone: string; message: string; now: string };
+
+export const addInterest = (db: Db, input: InterestInput): Db => {
+  const listing = db.listings.find((item) => item.id === input.listingId);
+  if (!listing) throw new Error("İlan bulunamadı.");
+  const interest: Interest = {
+    id: input.id,
+    listingId: input.listingId,
+    listingTitle: listing.title,
+    name: input.name.trim(),
+    phone: input.phone,
+    message: input.message.trim(),
+    createdAt: input.now,
+    handled: false,
+  };
+  return { ...db, interests: [interest, ...db.interests] };
+};
+
+export const setInterestHandled = (db: Db, id: string, handled: boolean): Db => ({
+  ...db,
+  interests: db.interests.map((interest) => (interest.id === id ? { ...interest, handled } : interest)),
+});

@@ -1,0 +1,158 @@
+"use client";
+
+import { CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import { getSession, mutateDb } from "@/lib/client-store";
+import { addInterest, newId } from "@/lib/domain";
+import type { Listing } from "@/lib/types";
+import { formatTrPhone, normalizeTrPhone } from "@/lib/validation";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Checkbox, Field } from "../ui/field";
+import { Notice } from "../ui/states";
+import { inputClass } from "../ui/styles";
+
+type Errors = Partial<Record<"name" | "phone" | "consent" | "form", string>>;
+
+const validate = (values: { name: string; phone: string; consent: boolean }): Errors => {
+  const errors: Errors = {};
+  if (values.name.trim().length < 2) errors.name = "Adını yaz.";
+  if (!normalizeTrPhone(values.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67.";
+  if (!values.consent) errors.consent = "Devam etmek için aydınlatma metnini okuduğunu onayla.";
+  return errors;
+};
+
+export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; open: boolean; onClose: () => void }) => {
+  const [values, setValues] = useState(() => {
+    const session = typeof window === "undefined" ? null : getSession();
+    return { name: "", phone: session ? formatTrPhone(session.phone) : "", message: "", consent: false };
+  });
+  const [errors, setErrors] = useState<Errors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [sent, setSent] = useState(false);
+
+  const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
+    const next = { ...values, [key]: value };
+    setValues(next);
+    if (touched[key] || errors[key as keyof Errors]) {
+      const fresh = validate(next);
+      setErrors((current) => ({ ...current, [key]: fresh[key as keyof Errors] }));
+    }
+  };
+
+  const blur = (key: "name" | "phone") => {
+    setTouched((current) => ({ ...current, [key]: true }));
+    setErrors((current) => ({ ...current, [key]: validate(values)[key] }));
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const found = validate(values);
+    setErrors(found);
+    setTouched({ name: true, phone: true, consent: true });
+    if (Object.keys(found).length > 0) return;
+    try {
+      mutateDb((db) =>
+        addInterest(db, {
+          id: newId("ilgi"),
+          listingId: listing.id,
+          name: values.name,
+          phone: normalizeTrPhone(values.phone) ?? values.phone,
+          message: values.message,
+          now: new Date().toISOString(),
+        }),
+      );
+      setSent(true);
+    } catch (error) {
+      setErrors({ form: error instanceof Error ? error.message : "Gönderilemedi, tekrar dene." });
+    }
+  };
+
+  const close = () => {
+    onClose();
+    if (sent) {
+      setSent(false);
+      setValues((current) => ({ ...current, message: "", consent: false }));
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={close} title="İlgini bildir" description={listing.title}>
+      {sent ? (
+        <div className="flex flex-col items-start gap-4" role="status">
+          <CheckCircle2 className="size-8 text-ok" aria-hidden />
+          <div>
+            <p className="font-display text-lg font-bold">İlgin iletildi</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Kurozen Gear seninle {values.phone} numarasından iletişime geçecek.
+            </p>
+          </div>
+          <Notice tone="warn" title="Demo sürüm">
+            Bu bildirim hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
+          </Notice>
+          <Button onClick={close}>Tamam</Button>
+        </div>
+      ) : (
+        <form noValidate onSubmit={submit} className="flex flex-col gap-5">
+          {errors.form && (
+            <Notice tone="danger" live>
+              {errors.form}
+            </Notice>
+          )}
+          <Field label="Adın" error={touched.name ? errors.name : undefined}>
+            {(props) => (
+              <input
+                {...props}
+                autoComplete="name"
+                value={values.name}
+                onChange={(event) => set("name", event.target.value)}
+                onBlur={() => blur("name")}
+                className={inputClass(Boolean(touched.name && errors.name))}
+              />
+            )}
+          </Field>
+          <Field label="Cep telefonu" hint="Örnek: 0532 123 45 67" error={touched.phone ? errors.phone : undefined}>
+            {(props) => (
+              <input
+                {...props}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel-national"
+                value={values.phone}
+                onChange={(event) => set("phone", event.target.value)}
+                onBlur={() => blur("phone")}
+                className={inputClass(Boolean(touched.phone && errors.phone))}
+              />
+            )}
+          </Field>
+          <Field label="Mesajın" optional hint="Örneğin uygun olduğun saatler ya da sorun.">
+            {(props) => (
+              <textarea
+                {...props}
+                rows={3}
+                maxLength={500}
+                value={values.message}
+                onChange={(event) => set("message", event.target.value)}
+                className={inputClass(false, "resize-y")}
+              />
+            )}
+          </Field>
+          <Checkbox checked={values.consent} onChange={(checked) => set("consent", checked)} error={touched.consent ? errors.consent : undefined}>
+            Bilgilerimin bu talep için kullanılacağına dair{" "}
+            <Link href="/yasal/kvkk-aydinlatma/" target="_blank" className="font-semibold text-fg underline underline-offset-2">
+              KVKK aydınlatma metnini
+            </Link>{" "}
+            okudum.
+          </Checkbox>
+          <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={close}>
+              Vazgeç
+            </Button>
+            <Button type="submit">İlgimi bildir</Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+};

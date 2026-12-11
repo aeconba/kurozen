@@ -1,0 +1,393 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ClearSiteData } from "@/components/legal/clear-site-data";
+import { BusinessField, Placeholder } from "@/components/ui/states";
+import { site } from "@/lib/site-config";
+
+/*
+ * TASLAK METİNLER. Hukuki danışmanlık değildir; mevzuata uygunluk garantisi
+ * vermez. Yayından önce bir hukukçu tarafından gözden geçirilmelidir.
+ * Köşeli parantez içindeki alanlar işletme bilgileri netleşince doldurulmalıdır.
+ */
+
+const Controller = () => (
+  <>
+    <BusinessField field="legalName" label="İşletme unvanı / ad soyad" /> (<strong>&ldquo;Kurozen Gear&rdquo;</strong>), adres:{" "}
+    <BusinessField field="address" label="Adres" />, e-posta: <BusinessField field="email" label="E-posta" />
+  </>
+);
+
+const DemoNote = () => (
+  <p>
+    <strong>Demo sürüm notu:</strong> Bu sitenin şu anki demo sürümünde girdiğin bilgiler ve fotoğraflar hiçbir sunucuya
+    gönderilmez; yalnızca kullandığın tarayıcıda saklanır ve istediğin zaman{" "}
+    <Link href="/yasal/cerez/#tercihler">çerez politikası sayfasından</Link> silinebilir.
+  </p>
+);
+
+const kvkk = (
+  <>
+    <p>
+      Bu aydınlatma metni, 6698 sayılı Kişisel Verilerin Korunması Kanunu (&ldquo;KVKK&rdquo;) madde 10 uyarınca, {site.domain}{" "}
+      internet sitesini ve Kurozen Gear&rsquo;ın Instagram hesabı üzerinden yürütülen alım satım süreçlerini kullanan kişileri
+      bilgilendirmek amacıyla hazırlanmıştır.
+    </p>
+    <DemoNote />
+
+    <h2>1. Veri sorumlusu</h2>
+    <p>
+      <Controller />.
+    </p>
+
+    <h2>2. İşlenen kişisel veriler</h2>
+    <ul>
+      <li>
+        <strong>Kimlik ve iletişim:</strong> cep telefonu numarası; ilgi bildirimi formunda paylaşırsan adın.
+      </li>
+      <li>
+        <strong>Müşteri işlem bilgileri:</strong> teklif formunda girdiğin cihaz bilgileri, kullanım durumu, beklediğin fiyat,
+        açıklamalar, teklif geçmişi ve yazışmalar; ilan sayfalarından gönderdiğin ilgi bildirimleri.
+      </li>
+      <li>
+        <strong>Görsel kayıtlar:</strong> teklif için yüklediğin cihaz fotoğrafları. Fotoğraflarda yüzünün, adresinin ya da
+        fatura üzerindeki kişisel bilgilerin görünmemesine dikkat etmeni rica ederiz.
+      </li>
+      <li>
+        <strong>İşlem güvenliği:</strong> giriş ve doğrulama kodu kayıtları, <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
+      </li>
+      <li>
+        <strong>Pazarlama:</strong> yalnızca izin verirsen ticari elektronik ileti tercihin.
+      </li>
+    </ul>
+
+    <h2>3. İşleme amaçları</h2>
+    <ul>
+      <li>Hesabının oluşturulması ve telefon numarası doğrulamasıyla giriş yapılması,</li>
+      <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi,</li>
+      <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
+      <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
+      <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
+      <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
+    </ul>
+
+    <h2>4. Hukuki sebepler</h2>
+    <p>Kişisel verilerin KVKK madde 5/2 kapsamında aşağıdaki hukuki sebeplere dayanılarak işlenir:</p>
+    <ul>
+      <li>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması (hesap, teklif ve satış süreçleri),</li>
+      <li>veri sorumlusunun hukuki yükümlülüğünü yerine getirebilmesi için zorunlu olması,</li>
+      <li>bir hakkın tesisi, kullanılması veya korunması için zorunlu olması,</li>
+      <li>temel hak ve özgürlüklerine zarar vermemek kaydıyla veri sorumlusunun meşru menfaati (işlem güvenliği).</li>
+    </ul>
+    <p>Ticari elektronik ileti gönderimi ise yalnızca açık rızana ve ileti onayına dayanır.</p>
+
+    <h2>5. Aktarım</h2>
+    <p>
+      Kişisel verilerin, yukarıdaki amaçlarla sınırlı olarak; hizmet aldığımız barındırma ve SMS sağlayıcılarına (
+      <Placeholder value={null} label="sağlayıcı adları ve ülkeleri" />) ve talep hâlinde yetkili kamu kurum ve kuruluşlarına
+      aktarılabilir. Sağlayıcılardan biri yurt dışında ise aktarım KVKK madde 9 kapsamında ayrıca değerlendirilmelidir.
+    </p>
+
+    <h2>6. Toplama yöntemi</h2>
+    <p>
+      Kişisel verilerin, site üzerindeki giriş, teklif ve ilgi formları ile Instagram üzerinden yürüttüğümüz yazışmalar
+      aracılığıyla elektronik ortamda toplanır.
+    </p>
+
+    <h2>7. Saklama süresi</h2>
+    <p>
+      Kişisel verilerin işleme amacının gerektirdiği süre ve ilgili mevzuatta öngörülen süreler boyunca saklanır; süre sonunda
+      silinir, yok edilir veya anonim hâle getirilir. Planlanan süreler: <Placeholder value={null} label="saklama süreleri tablosu" />.
+    </p>
+
+    <h2>8. Hakların</h2>
+    <p>KVKK madde 11 uyarınca; kişisel verilerinin</p>
+    <ul>
+      <li>işlenip işlenmediğini öğrenme, işlenmişse buna ilişkin bilgi talep etme,</li>
+      <li>işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+      <li>yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+      <li>eksik veya yanlış işlenmişse düzeltilmesini, KVKK madde 7 şartları çerçevesinde silinmesini veya yok edilmesini isteme ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+      <li>münhasıran otomatik sistemlerle analiz edilmesi suretiyle aleyhine bir sonucun ortaya çıkmasına itiraz etme,</li>
+      <li>kanuna aykırı işlenmesi sebebiyle zarara uğraman hâlinde zararın giderilmesini talep etme</li>
+    </ul>
+    <p>haklarına sahipsin.</p>
+
+    <h2>9. Başvuru</h2>
+    <p>
+      Taleplerini, Veri Sorumlusuna Başvuru Usul ve Esasları Hakkında Tebliğ&rsquo;e uygun olarak{" "}
+      <BusinessField field="email" label="E-posta" /> adresine ya da <BusinessField field="address" label="Adres" /> adresine
+      yazılı olarak iletebilirsin. Başvurun en geç otuz gün içinde ücretsiz olarak sonuçlandırılır; işlemin ayrıca bir maliyet
+      gerektirmesi hâlinde Kişisel Verileri Koruma Kurulunca belirlenen tarifedeki ücret alınabilir.
+    </p>
+  </>
+);
+
+const privacy = (
+  <>
+    <p>
+      Bu politika, {site.domain} sitesinde hangi bilgilerin neden tutulduğunu ve nasıl korunduğunu sade bir dille anlatır.
+      Kişisel verilerin işlenmesine ilişkin yasal bilgilendirme için <Link href="/yasal/kvkk-aydinlatma/">KVKK aydınlatma metnine</Link>{" "}
+      bakabilirsin.
+    </p>
+    <DemoNote />
+    <h2>Topladığımız bilgiler</h2>
+    <ul>
+      <li>Giriş için cep telefonu numaran,</li>
+      <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
+      <li>İlan sayfasında ilgi bildirirken paylaştığın ad, telefon ve mesaj,</li>
+      <li>Tema tercihi gibi sitenin çalışması için gereken teknik tercihler.</li>
+    </ul>
+    <h2>Bilgileri nasıl kullanıyoruz</h2>
+    <p>
+      Bilgilerini yalnızca seni tanımak, tekliflerini değerlendirmek, taleplerine dönüş yapmak ve alım satım sürecini yürütmek
+      için kullanırız. Ayrıca izin vermediğin sürece sana kampanya mesajı göndermeyiz.
+    </p>
+    <h2>Paylaşım</h2>
+    <p>
+      Bilgilerini satmayız. Yalnızca hizmeti sunmak için gereken sağlayıcılarla (
+      <Placeholder value={null} label="barındırma, SMS ve depolama sağlayıcıları" />) ve yasal zorunluluk hâlinde yetkili
+      kurumlarla paylaşırız.
+    </p>
+    <h2>Güvenlik</h2>
+    <p>
+      Canlı sürümde veriler şifreli bağlantı (HTTPS) üzerinden iletilecek, yönetim paneline erişim sunucu tarafında
+      yetkilendirmeyle sınırlandırılacaktır. Uygulanacak diğer teknik ve idari tedbirler:{" "}
+      <Placeholder value={null} label="güvenlik tedbirleri" />.
+    </p>
+    <h2>Saklama</h2>
+    <p>
+      Bilgilerin, amacın gerektirdiği ve mevzuatın öngördüğü süre boyunca saklanır: <Placeholder value={null} label="saklama süreleri" />.
+    </p>
+    <h2>Değişiklikler</h2>
+    <p>Bu politika güncellenirse yeni sürüm bu sayfada yayımlanır ve yürürlük tarihi güncellenir.</p>
+    <h2>İletişim</h2>
+    <p>
+      Sorularını <BusinessField field="email" label="E-posta" /> adresine ya da Instagram&rsquo;dan @{site.instagram.handle}{" "}
+      hesabına iletebilirsin.
+    </p>
+  </>
+);
+
+const storageRows: Array<[string, string, string, string]> = [
+  ["kurozen:theme", "Tarayıcı depolaması (yerel)", "Açık / koyu tema tercihini hatırlar.", "Sen silene kadar"],
+  ["kurozen:session", "Tarayıcı depolaması (yerel)", "Telefonla giriş yaptığında oturumunu açık tutar.", "Çıkış yapana kadar"],
+  ["kurozen:otp", "Tarayıcı depolaması (oturum)", "Demo doğrulama kodunu kısa süre tutar.", "En fazla 3 dakika / sekme kapanana kadar"],
+  ["kurozen:offer-draft", "Tarayıcı depolaması (yerel)", "Yarım kalan teklif formunu taslak olarak saklar.", "Gönderene ya da silene kadar"],
+  ["kurozen:db:v1", "Tarayıcı depolaması (yerel)", "Demo sürümde ilan, teklif ve ilgi bildirimlerini tutar.", "Sen silene kadar"],
+  ["kurozen-demo (IndexedDB)", "Tarayıcı veritabanı", "Demo sürümde yüklediğin fotoğrafları tutar.", "Sen silene kadar"],
+  ["kurozen:storage-notice", "Tarayıcı depolaması (yerel)", "Bilgilendirme kutusunu gördüğünü hatırlar.", "Sen silene kadar"],
+  ["kurozen:tei-izin", "Tarayıcı depolaması (yerel)", "İsteğe bağlı ticari ileti tercihini tutar.", "Sen değiştirene kadar"],
+  ["kurozen:admin-demo", "Tarayıcı depolaması (yerel)", "Demo yönetim paneli oturumunu tutar.", "Oturum kapatılana kadar"],
+];
+
+const cookies = (
+  <>
+    <p>
+      Bu sayfa, {site.domain} sitesinin tarayıcında sakladığı bilgileri ve bunları nasıl yönetebileceğini açıklar. Site şu an{" "}
+      <strong>yalnızca çalışması için zorunlu olan</strong> tarayıcı depolamasını kullanır; analiz, reklam veya sosyal medya
+      çerezi kullanılmaz. Yazı tipleri sitenin kendi sunucusundan yüklenir, üçüncü taraf bir hizmete istek gönderilmez.
+    </p>
+    <h2>Kullanılan depolama alanları</h2>
+    <div className="not-prose -mx-1 overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="border-b border-line text-xs text-subtle">
+          <tr>
+            <th scope="col" className="px-1 py-2 font-medium">Ad</th>
+            <th scope="col" className="px-1 py-2 font-medium">Tür</th>
+            <th scope="col" className="px-1 py-2 font-medium">Amaç</th>
+            <th scope="col" className="px-1 py-2 font-medium">Süre</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line text-muted">
+          {storageRows.map(([name, kind, purpose, duration]) => (
+            <tr key={name}>
+              <td className="px-1 py-2.5 font-mono text-xs text-fg">{name}</td>
+              <td className="px-1 py-2.5">{kind}</td>
+              <td className="px-1 py-2.5">{purpose}</td>
+              <td className="px-1 py-2.5">{duration}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Bunların tamamı sitenin istediğin hizmeti sunabilmesi için zorunlu niteliktedir; bu nedenle ayrıca onay istenmez. İleride
+      analiz veya pazarlama amaçlı bir araç eklenirse, bu araçlar yalnızca açık onayınla ve kolayca geri alabileceğin bir
+      tercih paneliyle çalıştırılacaktır.
+    </p>
+    <h2 id="tercihler">Tercihlerin</h2>
+    <p>
+      Tarayıcının ayarlarından site verilerini istediğin zaman silebilirsin. Aşağıdaki butonla da bu sitenin bu tarayıcıda
+      sakladığı tüm verileri tek seferde silebilirsin.
+    </p>
+    <ClearSiteData />
+  </>
+);
+
+const terms = (
+  <>
+    <p>
+      Bu koşullar, {site.domain} sitesini ve site üzerinden sunulan hesap, ilan ve teklif hizmetlerini kullanımını düzenler.
+      Siteyi kullanarak bu koşulları kabul etmiş olursun.
+    </p>
+    <h2>1. Taraflar ve hizmet</h2>
+    <p>
+      Hizmet, <Controller /> tarafından sunulur. Kurozen Gear, {site.serviceArea} içinde ikinci el bilgisayar sistemleri ve
+      parçaları alır ve satar. Site; Kurozen Gear ilanlarının yayınlanması ve kullanıcıların sistemleri için teklif göndermesi
+      amacıyla kullanılır. Sitede ödeme alınmaz.
+    </p>
+    <h2>2. Hesap</h2>
+    <p>
+      Hesap, cep telefonu numarası ve tek kullanımlık doğrulama koduyla açılır. Numaranın sana ait olduğunu ve doğrulama
+      kodunu kimseyle paylaşmayacağını kabul edersin.
+    </p>
+    <h2>3. Teklifler</h2>
+    <ul>
+      <li>Teklif formunda verdiğin bilgilerin ve fotoğrafların doğru olduğunu ve cihaz üzerinde satış yetkine sahip olduğunu beyan edersin.</li>
+      <li>Teklif göndermek bir satış sözleşmesi değildir; Kurozen Gear&rsquo;ı veya seni alım satıma zorunlu kılmaz.</li>
+      <li>Kurozen Gear teklifleri değerlendirmeme ya da reddetme hakkını saklı tutar.</li>
+      <li>Kabul edilen tekliflerde nihai tutar ve teslim koşulları, cihaz yerinde incelendikten sonra taraflarca belirlenir: <Placeholder value={null} label="işletmenin onaylayacağı süreç" />.</li>
+    </ul>
+    <h2>4. İlanlar</h2>
+    <p>
+      İlanlardaki bilgiler, fiyatlar ve stok durumu önceden haber verilmeksizin değişebilir. İlana ilgi bildirmek satın alma
+      taahhüdü değildir. Satışlar şimdilik yalnızca {site.serviceArea} içinde yapılır.
+    </p>
+    <h2>5. Yasaklanan kullanımlar</h2>
+    <ul>
+      <li>Çalıntı, kayıp veya üzerinde hak iddiası bulunan cihazlar için teklif göndermek,</li>
+      <li>Başkasına ait fotoğrafları ya da yanıltıcı bilgileri kullanmak,</li>
+      <li>Sitenin işleyişini bozmaya yönelik girişimlerde bulunmak.</li>
+    </ul>
+    <h2>6. Fikri mülkiyet</h2>
+    <p>Kurozen Gear adı, logosu ve sitedeki içerikler izinsiz kullanılamaz.</p>
+    <h2>7. Sorumluluk</h2>
+    <p>
+      <Placeholder value={null} label="Sorumluluğun sınırlandırılmasına ilişkin madde; hukukçu tarafından yazılmalıdır" />. Tüketici
+      sıfatıyla sahip olduğun yasal haklar saklıdır.
+    </p>
+    <h2>8. Değişiklikler ve uygulanacak hukuk</h2>
+    <p>
+      Bu koşullar güncellenebilir; güncel sürüm bu sayfada yayımlanır. Uyuşmazlıklarda Türkiye Cumhuriyeti hukuku uygulanır;
+      tüketici işlemlerinde ilgili mevzuatta belirtilen tüketici hakem heyetleri ve tüketici mahkemeleri yetkilidir.
+    </p>
+  </>
+);
+
+const preInfo = (
+  <>
+    <p>
+      <strong>Uygulanabilirlik:</strong> Şu an sitede sepet ve online ödeme yoktur. Satışın mesajlaşma gibi uzaktan iletişim
+      araçlarıyla kesinleştiği ve ürünün sonradan teslim edildiği durumlarda 6502 sayılı Tüketicinin Korunması Hakkında Kanun
+      ve Mesafeli Sözleşmeler Yönetmeliği kapsamında ön bilgilendirme ve mesafeli satış sözleşmesi gerekebilir. Satışın
+      tamamen yüz yüze kurulduğu durumlar ayrıca değerlendirilmelidir. Aşağıdaki metin bu durumlar için hazırlanmış bir
+      şablondur.
+    </p>
+    <h2>1. Satıcı bilgileri</h2>
+    <ul>
+      <li>Unvan: <BusinessField field="legalName" label="İşletme unvanı" /></li>
+      <li>Adres: <BusinessField field="address" label="Adres" /></li>
+      <li>Telefon: <BusinessField field="phone" label="Telefon" /></li>
+      <li>E-posta: <BusinessField field="email" label="E-posta" /></li>
+      <li>Vergi dairesi / no: <BusinessField field="taxOffice" label="Vergi dairesi" /> / <BusinessField field="taxNumber" label="Vergi no" /></li>
+      <li>MERSİS no: <BusinessField field="mersis" label="MERSİS no" /></li>
+      <li>KEP adresi: <BusinessField field="kep" label="KEP adresi" /></li>
+    </ul>
+    <h2>2. Ürün ve fiyat</h2>
+    <p>
+      Ürünün temel nitelikleri, kondisyonu ve vergiler dâhil toplam satış fiyatı ilgili ilan sayfasında ve satış öncesi
+      yazışmada belirtilir: <Placeholder value={null} label="ürün, adet, fiyat" />. İkinci el ürünlerde kullanım izleri ve bilinen
+      kusurlar ilanda açıkça yazılır.
+    </p>
+    <h2>3. Ödeme ve teslim</h2>
+    <p>
+      Ödeme şekli: <Placeholder value={null} label="ödeme yöntemi (ör. teslimde nakit / havale)" />. Teslim şekli ve yeri:{" "}
+      {site.serviceArea} içinde <Placeholder value={null} label="teslim şekli" />. Teslim süresi:{" "}
+      <Placeholder value={null} label="teslim süresi" />.
+    </p>
+    <h2>4. Cayma hakkı</h2>
+    <p>
+      Mesafeli sözleşmelerde tüketici, malı teslim aldığı günden itibaren on dört gün içinde herhangi bir gerekçe göstermeksizin
+      ve cezai şart ödemeksizin sözleşmeden cayma hakkına sahiptir. Cayma bildirimi <BusinessField field="email" label="E-posta" />{" "}
+      adresine iletilebilir. Cayma hâlinde iade şartları ve geri ödeme süresi:{" "}
+      <Placeholder value={null} label="iade adresi, geri ödeme süresi" />.
+    </p>
+    <h2>5. Şikâyet ve itiraz</h2>
+    <p>
+      Şikâyet ve itirazlar için yukarıdaki iletişim kanalları kullanılabilir. Tüketiciler, Ticaret Bakanlığınca her yıl ilan
+      edilen parasal sınırlar dâhilinde tüketici hakem heyetlerine, bu sınırların üzerindeki uyuşmazlıklarda tüketici
+      mahkemelerine başvurabilir.
+    </p>
+  </>
+);
+
+const returns = (
+  <>
+    <p>
+      Bu sayfa, Kurozen Gear&rsquo;dan yapılan alışverişlerde teslim, iade ve garanti konularını özetler. Metin, işletmenin
+      gerçek uygulaması netleştikçe güncellenmelidir.
+    </p>
+    <h2>Teslimat</h2>
+    <ul>
+      <li>Satış ve teslimat şimdilik yalnızca {site.serviceArea} içinde yapılır.</li>
+      <li>Teslim şekli: <Placeholder value={null} label="elden teslim yeri, kurye vb." />.</li>
+      <li>Teslim sırasında ürünü kontrol etmeni ve varsa uyuşmazlığı o anda bildirmeni öneririz.</li>
+    </ul>
+    <h2>İptal</h2>
+    <p>
+      Teslimden önce satıştan vazgeçmek istersen bizimle iletişime geçebilirsin. Ön ödeme alındıysa iade koşulları:{" "}
+      <Placeholder value={null} label="ön ödeme ve iade koşulları" />.
+    </p>
+    <h2>Cayma ve iade</h2>
+    <p>
+      Satış uzaktan iletişim araçlarıyla kurulduysa, mevzuattaki şartlar çerçevesinde teslimden itibaren on dört günlük cayma
+      hakkın vardır (ayrıntılar <Link href="/yasal/on-bilgilendirme/">ön bilgilendirme</Link> sayfasında). Yüz yüze kurulan
+      satışlarda kanuni cayma hakkı bulunmamakla birlikte Kurozen Gear&rsquo;ın iade politikası:{" "}
+      <Placeholder value={null} label="işletmenin iade politikası" />.
+    </p>
+    <h2>Garanti ve ayıplı ürün</h2>
+    <p>
+      İkinci el ürünlerde üretici garantisinin devam edip etmediği ilan sayfasında belirtilir. Kurozen Gear&rsquo;ın kendi
+      sunduğu deneme veya garanti süresi: <Placeholder value={null} label="varsa işletme garantisi" />. Ürünün ilanda
+      belirtilmeyen bir ayıbı ortaya çıkarsa, 6502 sayılı Tüketicinin Korunması Hakkında Kanun kapsamındaki yasal hakların
+      saklıdır.
+    </p>
+  </>
+);
+
+const commercial = (
+  <>
+    <p>
+      Kurozen Gear, 6563 sayılı Elektronik Ticaretin Düzenlenmesi Hakkında Kanun ve Ticari İletişim ve Ticari Elektronik
+      İletiler Hakkında Yönetmelik uyarınca, kampanya ve duyuru amaçlı ticari elektronik iletileri yalnızca önceden onay
+      veren kişilere gönderir.
+    </p>
+    <h2>İzin metni</h2>
+    <p>
+      &ldquo;Kurozen Gear&rsquo;ın kampanya, yeni ilan ve duyurularından SMS yoluyla haberdar olmak istiyorum. Bu izni
+      istediğim zaman ücretsiz olarak geri alabileceğimi biliyorum.&rdquo;
+    </p>
+    <h2>Önemli noktalar</h2>
+    <ul>
+      <li>Bu izin isteğe bağlıdır; vermemen hesap açmana veya teklif göndermene engel değildir.</li>
+      <li>İzin kutusu hiçbir zaman önceden işaretli gelmez ve zorunlu onaylardan ayrı tutulur.</li>
+      <li>
+        İznini istediğin zaman <Link href="/hesabim/">Hesabım</Link> sayfasından ya da iletilerdeki ret yöntemiyle ücretsiz
+        olarak geri alabilirsin.
+      </li>
+      <li>Teklifinle ilgili bilgilendirmeler (ör. durum değişikliği) ticari ileti sayılmaz ve bu izinden bağımsızdır.</li>
+      <li>
+        Canlı kullanımda izinlerin İleti Yönetim Sistemi&rsquo;ne (İYS) kaydedilmesi gerekir: <Placeholder value={null} label="İYS kaydı" />.
+      </li>
+    </ul>
+  </>
+);
+
+export const legalBodies: Record<string, ReactNode> = {
+  "kvkk-aydinlatma": kvkk,
+  gizlilik: privacy,
+  cerez: cookies,
+  "kullanim-kosullari": terms,
+  "on-bilgilendirme": preInfo,
+  "iade-teslimat": returns,
+  "ticari-ileti": commercial,
+};
