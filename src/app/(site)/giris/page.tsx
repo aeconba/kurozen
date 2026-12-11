@@ -39,9 +39,9 @@ export default function LoginPage() {
               ))}
             </ul>
           </div>
-          <div className="flex items-center gap-5 lg:flex-col lg:items-start lg:gap-6">
+          <div className="flex items-center gap-5 lg:w-fit lg:flex-col lg:gap-5">
             <Logo kind="mark" tone="white" alt="" className="w-16 sm:w-20 lg:w-28" />
-            <p className="font-display text-xl font-normal sm:text-2xl">{site.slogan}</p>
+            <p className="font-display text-lg font-normal sm:text-xl">{site.slogan}</p>
           </div>
         </aside>
         <div className="p-6 sm:p-10 lg:p-12">

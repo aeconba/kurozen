@@ -125,9 +125,9 @@ const Hero = () => (
           </ButtonLink>
         </div>
       </div>
-      <figure className="flex animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both] flex-col items-center gap-8 border-line py-4 sm:gap-10 lg:items-start lg:border-l lg:py-10 lg:pl-16">
+      <figure className="flex animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both] flex-col items-center gap-6 border-line py-4 sm:gap-8 lg:border-l lg:py-10 lg:pl-16">
         <Logo kind="mark" tone="white" alt="" className="w-[52%] max-w-[300px] sm:w-[40%] lg:w-[78%]" />
-        <figcaption className="font-display text-3xl font-normal sm:text-4xl">{site.slogan}</figcaption>
+        <figcaption className="text-center font-display text-2xl font-normal sm:text-3xl">{site.slogan}</figcaption>
       </figure>
     </Container>
     <div className="border-t border-line">
