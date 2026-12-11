@@ -4,6 +4,7 @@ import { clear, createStore, del, get, set } from "idb-keyval";
 import { useEffect, useState } from "react";
 import { newId } from "./domain";
 import type { Photo } from "./types";
+import { withBase } from "@/lib/base-path";
 
 /**
  * Demo fotoğraf deposu: yüklenen görseller küçültülüp bu tarayıcının
@@ -56,7 +57,7 @@ export const clearPhotos = () => clear(photoStore());
 type PhotoState = { src: string | null; status: "loading" | "ready" | "missing" };
 
 export const usePhotoSrc = (photo: Photo | undefined): PhotoState => {
-  const staticSrc = photo?.kind === "url" ? photo.src : null;
+  const staticSrc = photo?.kind === "url" ? withBase(photo.src) : null;
   const storedId = photo?.kind === "stored" ? photo.id : null;
   const [loaded, setLoaded] = useState<{ id: string; state: PhotoState } | null>(null);
 

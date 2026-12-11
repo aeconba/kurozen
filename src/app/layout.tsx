@@ -4,6 +4,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import { site } from "@/lib/site-config";
 import { themeBootScript } from "@/lib/theme";
 import "./globals.css";
+import { withBase } from "@/lib/base-path";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -24,8 +25,8 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
   icons: {
-    icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon-192.png", type: "image/png", sizes: "192x192" }],
-    apple: "/apple-touch-icon.png",
+    icon: [{ url: withBase("/favicon.ico"), sizes: "any" }, { url: withBase("/icon-192.png"), type: "image/png", sizes: "192x192" }],
+    apple: withBase("/apple-touch-icon.png"),
   },
   formatDetection: { telephone: false },
 };

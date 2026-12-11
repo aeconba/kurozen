@@ -18,6 +18,7 @@ import { Checkbox, Field } from "../ui/field";
 import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
+import { withBase } from "@/lib/base-path";
 
 type Draft = {
   title: string;
@@ -136,7 +137,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
           <div className="flex gap-2">
             {listing && (
               <a
-                href={`/ilan/?id=${listing.id}`}
+                href={withBase(`/ilan/?id=${listing.id}`)}
                 target="_blank"
                 rel="noopener"
                 className="inline-flex h-11 items-center gap-2 rounded-md border border-line-strong px-5 font-display text-sm font-semibold hover:border-fg hover:bg-raised"

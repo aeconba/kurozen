@@ -1,4 +1,5 @@
 import { cn } from "./ui/cn";
+import { withBase } from "@/lib/base-path";
 
 /* eslint-disable @next/next/no-img-element -- static export, logos are pre-sized WebP files */
 
@@ -29,13 +30,13 @@ export const Logo = ({
   const { width, height } = sizes[kind];
   const file = kind === "horizontal" ? "logo-horizontal" : kind === "stacked" ? "logo-stacked" : "mark";
   if (tone !== "auto") {
-    return <img src={`/brand/${file}-${tone}.webp`} alt={alt} width={width} height={height} className={cn("w-auto", className)} />;
+    return <img src={withBase(`/brand/${file}-${tone}.webp`)} alt={alt} width={width} height={height} className={cn("w-auto", className)} />;
   }
   // Lazy so the browser only downloads the variant that is actually displayed for the current theme.
   return (
     <>
-      <img loading="lazy" src={`/brand/${file}-black.webp`} alt={alt} width={width} height={height} className={cn("w-auto dark:hidden", className)} />
-      <img loading="lazy" src={`/brand/${file}-white.webp`} alt={alt} width={width} height={height} className={cn("hidden w-auto dark:block", className)} />
+      <img loading="lazy" src={withBase(`/brand/${file}-black.webp`)} alt={alt} width={width} height={height} className={cn("w-auto dark:hidden", className)} />
+      <img loading="lazy" src={withBase(`/brand/${file}-white.webp`)} alt={alt} width={width} height={height} className={cn("hidden w-auto dark:block", className)} />
     </>
   );
 };

@@ -18,6 +18,7 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
+import { withBase } from "@/lib/base-path";
 
 const fold = (text: string) => text.toLocaleLowerCase("tr");
 
@@ -185,7 +186,7 @@ export const AdminListings = () => {
                     Düzenle
                   </ButtonLink>
                   <a
-                    href={`/ilan/?id=${listing.id}`}
+                    href={withBase(`/ilan/?id=${listing.id}`)}
                     target="_blank"
                     rel="noopener"
                     title="Sitede önizle"

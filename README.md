@@ -31,6 +31,12 @@ Diğer komutlar:
 ve önbellek başlıklarını ayarlar (gizli dosya olduğu için FTP istemcinizde görünür olduğundan emin olun). Site tamamen
 statik olduğu için Vercel, Netlify veya Cloudflare Pages'e de olduğu gibi yüklenebilir.
 
+### Demo önizleme (GitHub Pages)
+
+`.github/workflows/pages.yml`, her push'ta siteyi test edip https://aeconba.github.io/kurozen/ adresinde yayınlar.
+İlk seferde GitHub'da **Settings → Pages → Build and deployment → Source: GitHub Actions** seçilmelidir. Site bir alt
+klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile yapılır; kurozen.tr için gerekmez.
+
 ## Demoyu denemek
 
 - **Giriş:** `/giris/` sayfasında herhangi bir 05xx numarası ya da örnek tekliflerin olduğu demo numarası
