@@ -1,14 +1,15 @@
 "use client";
 
-import { Eye, PackageOpen, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
+import { CopyPlus, Eye, ImageOff, PackageOpen, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
+import { withBase } from "@/lib/base-path";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { deleteListing, setListingStatus } from "@/lib/domain";
-import { categoryLabel, formatDate, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
+import { deleteListing, duplicateListing, fold, newId, setListingStatus } from "@/lib/domain";
+import { categories, categoryLabel, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
 import { removePhotos } from "@/lib/photos";
-import type { Listing, ListingStatus } from "@/lib/types";
+import type { Listing, ListingCategory, ListingStatus } from "@/lib/types";
 import { PhotoView } from "../photo";
 import { SampleBadge } from "../ui/badge";
 import { Button, ButtonLink, IconButton } from "../ui/button";
@@ -18,15 +19,31 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
-import { withBase } from "@/lib/base-path";
+import { FilterTabs, RelativeTime } from "./admin-ui";
 
-const fold = (text: string) => text.toLocaleLowerCase("tr");
+type Sort = "guncel" | "fiyat-yuksek" | "fiyat-dusuk";
+const sortLabels: Record<Sort, string> = {
+  guncel: "Son güncellenen",
+  "fiyat-yuksek": "Fiyat (yüksek)",
+  "fiyat-dusuk": "Fiyat (düşük)",
+};
+
+const statusDot: Record<ListingStatus, string> = {
+  taslak: "bg-line-strong",
+  yayinda: "bg-ok",
+  satildi: "bg-fg",
+  kaldirildi: "bg-danger",
+};
 
 const StatusSelect = ({ listing }: { listing: Listing }) => {
   const toast = useToast();
   const id = useId();
   return (
-    <>
+    <div className="relative inline-flex items-center">
+      <span
+        aria-hidden
+        className={cn("pointer-events-none absolute left-3 size-2 rounded-full", statusDot[listing.status])}
+      />
       <label htmlFor={id} className="sr-only">
         {listing.title} durumu
       </label>
@@ -42,7 +59,7 @@ const StatusSelect = ({ listing }: { listing: Listing }) => {
           mutateDb((db) => setListingStatus(db, listing.id, status, new Date().toISOString()));
           toast(`“${listing.title}” → ${listingStatusLabel[status]}`);
         }}
-        className={inputClass(false, "h-9 w-auto py-0 pr-8 text-sm")}
+        className={inputClass(false, "h-9 w-40 py-0 pl-7 pr-8 text-sm font-medium sm:w-auto")}
       >
         {listingStatuses.map((status) => (
           <option key={status} value={status}>
@@ -50,9 +67,27 @@ const StatusSelect = ({ listing }: { listing: Listing }) => {
           </option>
         ))}
       </select>
-    </>
+    </div>
   );
 };
+
+const Flags = ({ listing }: { listing: Listing }) => (
+  <>
+    {listing.isSample && <SampleBadge />}
+    {listing.featured && (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-fg">
+        <Star className="size-3 fill-current" aria-hidden />
+        Öne çıkan
+      </span>
+    )}
+    {listing.photos.length === 0 && listing.status !== "kaldirildi" && (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-warn">
+        <ImageOff className="size-3" aria-hidden />
+        Fotoğraf yok
+      </span>
+    )}
+  </>
+);
 
 export const AdminListings = () => {
   const db = useDb();
@@ -60,12 +95,17 @@ export const AdminListings = () => {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const searchId = useId();
+  const ids = { search: useId(), category: useId(), sort: useId() };
   const [toDelete, setToDelete] = useState<Listing | null>(null);
 
   const statusParam = params.get("durum");
   const status = listingStatuses.includes(statusParam as ListingStatus) ? (statusParam as ListingStatus) : "";
+  const categoryParam = params.get("kategori");
+  const category = categories.includes(categoryParam as ListingCategory) ? (categoryParam as ListingCategory) : "";
+  const sortParam = params.get("sirala") as Sort | null;
+  const sort: Sort = sortParam && sortParam in sortLabels ? sortParam : "guncel";
   const q = params.get("q") ?? "";
+  const filtered = Boolean(status || category || q);
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -74,16 +114,29 @@ export const AdminListings = () => {
       else next.delete(key);
     }
     const search = next.toString();
-    router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
+    router.replace(search ? `${pathname}?${search}` : pathname, {
+      scroll: false,
+    });
   };
 
   const results = useMemo(() => {
     if (!db) return null;
     const text = fold(q.trim());
-    return [...db.listings]
-      .filter((listing) => (!status || listing.status === status) && (!text || fold(`${listing.title} ${listing.summary}`).includes(text)))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [db, q, status]);
+    return db.listings
+      .filter(
+        (listing) =>
+          (!status || listing.status === status) &&
+          (!category || listing.category === category) &&
+          (!text || fold(`${listing.title} ${listing.summary}`).includes(text)),
+      )
+      .sort((a, b) =>
+        sort === "fiyat-yuksek"
+          ? b.price - a.price
+          : sort === "fiyat-dusuk"
+            ? a.price - b.price
+            : b.updatedAt.localeCompare(a.updatedAt),
+      );
+  }, [db, q, status, category, sort]);
 
   const confirmDelete = () => {
     if (!toDelete) return;
@@ -94,121 +147,262 @@ export const AdminListings = () => {
     toast(`“${target.title}” silindi`);
   };
 
-  const countFor = (value: ListingStatus | "") => db?.listings.filter((listing) => !value || listing.status === value).length ?? 0;
+  const duplicate = (listing: Listing) => {
+    const id = newId("ilan");
+    mutateDb((current) => duplicateListing(current, listing.id, id, new Date().toISOString()).db);
+    toast("Kopya taslak olarak oluşturuldu; fotoğraf ekleyip yayınlayabilirsin");
+    router.push(`/yonetim/ilan/?id=${id}`);
+  };
+
+  const countFor = (value: ListingStatus | "") =>
+    db?.listings.filter((listing) => !value || listing.status === value).length ?? 0;
+
+  const renderActions = (listing: Listing) => (
+    <div className="ml-auto flex items-center">
+      <ButtonLink
+        href={`/yonetim/ilan/?id=${listing.id}`}
+        variant="ghost"
+        size="sm"
+        aria-label={`${listing.title} ilanını düzenle`}
+      >
+        <Pencil className="size-4" aria-hidden />
+        <span className="max-sm:sr-only">Düzenle</span>
+      </ButtonLink>
+      <a
+        href={withBase(`/ilan/?id=${listing.id}`)}
+        target="_blank"
+        rel="noopener"
+        title="Sitede önizle"
+        aria-label={`${listing.title} ilanını sitede önizle (yeni sekme)`}
+        className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-fg"
+      >
+        <Eye className="size-4" aria-hidden />
+      </a>
+      <IconButton
+        label={`${listing.title} ilanını kopyala`}
+        onClick={() => duplicate(listing)}
+        className="size-9 text-muted hover:text-fg"
+      >
+        <CopyPlus className="size-4" aria-hidden />
+      </IconButton>
+      <IconButton
+        label={`${listing.title} ilanını sil`}
+        onClick={() => setToDelete(listing)}
+        className="size-9 text-danger"
+      >
+        <Trash2 className="size-4" aria-hidden />
+      </IconButton>
+    </div>
+  );
 
   return (
     <>
       <AdminPageHeader
         title="İlanlar"
-        description="Kurozen Gear adına yayınlanan ilanlar."
-        actions={
-          <ButtonLink href="/yonetim/ilan/">
-            <Plus className="size-4" aria-hidden />
-            Yeni ilan
-          </ButtonLink>
-        }
+        description="Kurozen Gear adına yayınlanan ilanlar. Ziyaretçiler yalnızca Yayında ve Satıldı olanları görür."
       />
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center">
-        <div role="group" aria-label="Duruma göre filtrele" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {(["", ...listingStatuses] as Array<ListingStatus | "">).map((value) => (
-            <button
-              key={value || "tumu"}
-              type="button"
-              aria-pressed={status === value}
-              onClick={() => update({ durum: value || null })}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-                status === value ? "border-fg bg-inverse text-inverse-fg" : "border-line-strong text-muted hover:border-fg hover:text-fg",
-              )}
-            >
-              {value ? listingStatusLabel[value] : "Tümü"}
-              <span className="tabular-nums opacity-70">{countFor(value)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative md:ml-auto md:w-72">
-          <label htmlFor={searchId} className="sr-only">
+      <FilterTabs
+        label="Duruma göre filtrele"
+        value={status}
+        onChange={(value) => update({ durum: value || null })}
+        options={[
+          { value: "" as const, label: "Tümü", count: countFor("") },
+          ...listingStatuses.map((value) => ({
+            value,
+            label: listingStatusLabel[value],
+            count: countFor(value),
+          })),
+        ]}
+      />
+
+      <div className="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3 md:flex-row md:items-center">
+        <div className="relative flex-1">
+          <label htmlFor={ids.search} className="sr-only">
             İlan ara
           </label>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle"
+            aria-hidden
+          />
           <input
-            id={searchId}
+            id={ids.search}
             type="search"
             placeholder="İlan ara"
             defaultValue={q}
             onChange={(event) => update({ q: event.target.value.trim() || null })}
-            className={inputClass(false, "pl-10")}
+            className={inputClass(false, "h-10 py-0 pl-9")}
           />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={ids.category} className="sr-only">
+            Kategori
+          </label>
+          <select
+            id={ids.category}
+            value={category}
+            onChange={(event) => update({ kategori: event.target.value || null })}
+            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
+          >
+            <option value="">Tüm kategoriler</option>
+            {categories.map((value) => (
+              <option key={value} value={value}>
+                {categoryLabel[value]}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={ids.sort} className="sr-only">
+            Sırala
+          </label>
+          <select
+            id={ids.sort}
+            value={sort}
+            onChange={(event) =>
+              update({
+                sirala: event.target.value === "guncel" ? null : event.target.value,
+              })
+            }
+            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
+          >
+            {Object.entries(sortLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {filtered && (
+            <Button variant="ghost" size="sm" onClick={() => router.replace(pathname)}>
+              <X className="size-4" aria-hidden />
+              Temizle
+            </Button>
+          )}
         </div>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-4">
         {results === null && <LoadingBlock label="İlanlar yükleniyor" />}
         {results !== null && results.length === 0 && (
           <EmptyState
             icon={PackageOpen}
-            title={q || status ? "Bu filtrelere uyan ilan yok" : "Henüz ilan yok"}
-            action={<ButtonLink href="/yonetim/ilan/">İlk ilanı oluştur</ButtonLink>}
+            className="bg-canvas"
+            title={filtered ? "Bu filtrelere uyan ilan yok" : "Henüz ilan yok"}
+            action={
+              filtered ? (
+                <Button variant="secondary" onClick={() => router.replace(pathname)}>
+                  Filtreleri temizle
+                </Button>
+              ) : (
+                <ButtonLink href="/yonetim/ilan/">İlk ilanı oluştur</ButtonLink>
+              )
+            }
           >
-            {q || status ? "Filtreyi değiştirmeyi dene." : "Yayınladığın ilanlar sitede İlanlar sayfasında görünür."}
+            {filtered ? "Filtreyi değiştirmeyi dene." : "Yayınladığın ilanlar sitede İlanlar sayfasında görünür."}
           </EmptyState>
         )}
         {results !== null && results.length > 0 && (
-          <ul className="divide-y divide-line rounded-xl border border-line">
-            {results.map((listing) => (
-              <li key={listing.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="flex min-w-0 flex-1 items-center gap-4">
-                  <PhotoView photo={listing.photos[0]} className="w-20 shrink-0 rounded-md" />
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2 text-xs text-subtle">
-                      {categoryLabel[listing.category]}
-                      <span aria-hidden>·</span>
-                      {formatDate(listing.updatedAt)}
-                      {listing.isSample && <SampleBadge />}
-                      {listing.featured && (
-                        <span className="inline-flex items-center gap-1 text-fg">
-                          <Star className="size-3 fill-current" aria-hidden />
-                          Öne çıkan
-                        </span>
-                      )}
-                    </p>
-                    <Link href={`/yonetim/ilan/?id=${listing.id}`} className="mt-1 block truncate font-semibold hover:underline">
-                      {listing.title}
-                    </Link>
-                    <p className="mt-0.5 text-sm tabular-nums text-muted">{formatPrice(listing.price)}</p>
+          <>
+            <p className="mb-2 px-1 text-xs text-subtle" aria-live="polite">
+              {results.length} ilan
+            </p>
+            <div className="hidden overflow-hidden rounded-xl border border-line bg-canvas lg:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line text-xs text-subtle">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      İlan
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      Fiyat
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Durum
+                    </th>
+                    <th scope="col" className="px-4 py-3 font-medium">
+                      Güncellendi
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      <span className="sr-only">İşlemler</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {results.map((listing) => (
+                    <tr key={listing.id} data-listing={listing.id} className="transition-colors hover:bg-surface">
+                      <td className="max-w-lg px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <PhotoView
+                            photo={listing.photos[0]}
+                            sizes="aspect-[4/3]"
+                            className="w-16 shrink-0 rounded-md border border-line"
+                            alt=""
+                          />
+                          <div className="min-w-0">
+                            <Link
+                              href={`/yonetim/ilan/?id=${listing.id}`}
+                              className="block truncate font-semibold hover:underline"
+                            >
+                              {listing.title}
+                            </Link>
+                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-subtle">
+                              {categoryLabel[listing.category]}
+                              <Flags listing={listing} />
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                        {formatPrice(listing.price)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusSelect listing={listing} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-muted">
+                        <RelativeTime iso={listing.updatedAt} />
+                      </td>
+                      <td className="px-2 py-3">
+                        <div className="flex justify-end">{renderActions(listing)}</div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="flex flex-col gap-2 lg:hidden">
+              {results.map((listing) => (
+                <li key={listing.id} data-listing={listing.id} className="rounded-xl border border-line bg-canvas p-3">
+                  <div className="flex gap-3">
+                    <PhotoView
+                      photo={listing.photos[0]}
+                      sizes="aspect-[4/3]"
+                      className="w-24 shrink-0 self-start rounded-md border border-line"
+                      alt=""
+                    />
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/yonetim/ilan/?id=${listing.id}`} className="line-clamp-2 text-sm font-semibold">
+                        {listing.title}
+                      </Link>
+                      <p className="mt-0.5 text-sm font-semibold tabular-nums">{formatPrice(listing.price)}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-subtle">
+                        {categoryLabel[listing.category]}
+                        <Flags listing={listing} />
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-1 sm:shrink-0">
-                  <StatusSelect listing={listing} />
-                  <ButtonLink href={`/yonetim/ilan/?id=${listing.id}`} variant="ghost" size="sm" className="ml-1">
-                    <Pencil className="size-4" aria-hidden />
-                    Düzenle
-                  </ButtonLink>
-                  <a
-                    href={withBase(`/ilan/?id=${listing.id}`)}
-                    target="_blank"
-                    rel="noopener"
-                    title="Sitede önizle"
-                    aria-label={`${listing.title} ilanını sitede önizle (yeni sekme)`}
-                    className="inline-flex size-10 items-center justify-center rounded-md hover:bg-raised"
-                  >
-                    <Eye className="size-4" aria-hidden />
-                  </a>
-                  <IconButton label={`${listing.title} ilanını sil`} onClick={() => setToDelete(listing)} className="text-danger">
-                    <Trash2 className="size-4" aria-hidden />
-                  </IconButton>
-                </div>
-              </li>
-            ))}
-          </ul>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                    <StatusSelect listing={listing} />
+                    {renderActions(listing)}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
 
       <Dialog open={toDelete !== null} onClose={() => setToDelete(null)} title="İlanı sil" size="sm">
         <p className="text-sm leading-relaxed text-muted">
-          <span className="font-semibold text-fg">“{toDelete?.title}”</span> ilanı ve fotoğrafları kalıcı olarak silinecek. Satıldıysa
-          silmek yerine &ldquo;Satıldı&rdquo; olarak işaretleyebilirsin.
+          <span className="font-semibold text-fg">“{toDelete?.title}”</span> ilanı ve fotoğrafları kalıcı olarak
+          silinecek. Satıldıysa silmek yerine &ldquo;Satıldı&rdquo; olarak işaretleyebilirsin.
         </p>
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="ghost" onClick={() => setToDelete(null)}>

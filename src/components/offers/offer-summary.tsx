@@ -25,9 +25,20 @@ export const expectedPriceText = (fields: OfferFields) => {
 
 /** Read-only view of an offer's details, used before sending and on the offer page. */
 /** `zoomable` lets the seller open each photo larger (offer page); the form preview keeps plain thumbnails. */
-export const OfferSummary = ({ fields, photos, zoomable = false }: { fields: OfferFields; photos: Photo[]; zoomable?: boolean }) => (
+export const OfferSummary = ({
+  fields,
+  photos,
+  zoomable = false,
+  hideHeader = false,
+}: {
+  fields: OfferFields;
+  photos: Photo[];
+  zoomable?: boolean;
+  /** Skip the title / price line when the page already shows them. */
+  hideHeader?: boolean;
+}) => (
   <div className="flex flex-col gap-6">
-    <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+    <div className={hideHeader ? "hidden" : "flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between"}>
       <p className="font-display text-xl font-bold">{fields.title}</p>
       <p className="text-sm text-muted">
         Beklenen fiyat: <span className="font-display text-lg font-bold text-fg tabular-nums">{expectedPriceText(fields)}</span>

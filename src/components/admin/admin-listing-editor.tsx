@@ -1,15 +1,24 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, Eye, FileX, Plus, Share2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Plus, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
 import { newId, saveListing } from "@/lib/domain";
-import { categories, categoryLabel, conditionLabel, conditions, listingStatusLabel, listingStatuses } from "@/lib/labels";
+import {
+  categories,
+  categoryLabel,
+  conditionLabel,
+  conditions,
+  formatDateTime,
+  listingStatusLabel,
+  listingStatuses,
+} from "@/lib/labels";
 import { removePhotos } from "@/lib/photos";
 import type { Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
+import { ListingCard } from "../listings/listing-card";
 import { ShareDialog } from "../listings/share-dialog";
 import { PhotoPicker } from "../offers/photo-picker";
 import { SampleBadge } from "../ui/badge";
@@ -20,6 +29,7 @@ import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { withBase } from "@/lib/base-path";
+import { Kbd, Panel } from "./admin-ui";
 
 type Draft = {
   title: string;
@@ -56,8 +66,23 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const [attempted, setAttempted] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState<string>();
+  const formRef = useRef<HTMLFormElement>(null);
 
-  const errors = validateListingDraft({ ...draft, photoCount: draft.photos.length });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        formRef.current?.requestSubmit();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const errors = validateListingDraft({
+    ...draft,
+    photoCount: draft.photos.length,
+  });
   const shown = attempted ? errors : {};
 
   useEffect(() => {
@@ -104,7 +129,12 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               price: parsePrice(draft.price) ?? 0,
               summary: draft.summary.trim(),
               description: draft.description.trim(),
-              specs: draft.specs.filter((spec) => spec.label.trim() && spec.value.trim()).map((spec) => ({ label: spec.label.trim(), value: spec.value.trim() })),
+              specs: draft.specs
+                .filter((spec) => spec.label.trim() && spec.value.trim())
+                .map((spec) => ({
+                  label: spec.label.trim(),
+                  value: spec.value.trim(),
+                })),
               photos: draft.photos,
               status: draft.status,
               featured: draft.featured,
@@ -121,41 +151,85 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     }
   };
 
+  const preview: Listing = {
+    id: listing?.id ?? "onizleme",
+    title: draft.title.trim() || "İlan başlığı",
+    category: draft.category,
+    condition: draft.condition,
+    price: parsePrice(draft.price) ?? 0,
+    summary: draft.summary,
+    description: draft.description,
+    specs: draft.specs.filter((spec) => spec.label.trim() && spec.value.trim()),
+    photos: draft.photos,
+    status: draft.status,
+    featured: draft.featured,
+    isSample: listing?.isSample ?? false,
+    createdAt: listing?.createdAt ?? "",
+    updatedAt: listing?.updatedAt ?? "",
+    soldAt: listing?.soldAt ?? null,
+  };
+
+  const checklist = [
+    { label: "Başlık", done: draft.title.trim() !== "" },
+    { label: "Fiyat", done: parsePrice(draft.price) !== null },
+    { label: "Kısa özet", done: draft.summary.trim() !== "" },
+    { label: "En az bir fotoğraf", done: draft.photos.length > 0 },
+    {
+      label: "En az üç teknik özellik (önerilir)",
+      done: preview.specs.length >= 3,
+      optional: true,
+    },
+  ];
+
+  const counter = (value: string, max: number) => (
+    <span className={cn("tabular-nums", value.length > max * 0.9 ? "text-warn" : "text-subtle")}>
+      {value.length}/{max}
+    </span>
+  );
+
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-8">
-      <div>
-        <Link href="/yonetim/ilanlar/" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
-          <ArrowLeft className="size-4" aria-hidden />
-          İlanlar
-        </Link>
-        <div className="mt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-3 font-display text-2xl font-bold sm:text-3xl">
-              {listing ? "İlanı düzenle" : "Yeni ilan"}
-              {listing?.isSample && <SampleBadge />}
-            </h1>
-            {dirty && <p className="mt-1.5 text-sm text-warn">Kaydedilmemiş değişiklikler var.</p>}
-          </div>
-          <div className="flex gap-2">
-            {listing && (
-              <a
-                href={withBase(`/ilan/?id=${listing.id}`)}
-                target="_blank"
-                rel="noopener"
-                className="inline-flex h-11 items-center gap-2 rounded-md border border-line-strong px-5 font-display text-sm font-semibold hover:border-fg hover:bg-raised"
-              >
-                <Eye className="size-4" aria-hidden />
-                Sitede önizle
-                <span className="sr-only">(yeni sekme)</span>
-              </a>
-            )}
-            {listing && (
-              <IconButton label="Paylaş ve Instagram görseli hazırla" onClick={() => setShareOpen(true)} className="size-11 border border-line-strong">
-                <Share2 className="size-4" aria-hidden />
-              </IconButton>
-            )}
-            <Button type="submit">Kaydet</Button>
-          </div>
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6 pb-24">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <Link href="/yonetim/ilanlar/" className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
+            <ArrowLeft className="size-4" aria-hidden />
+            İlanlar
+          </Link>
+          <h1 className="mt-3 flex flex-wrap items-center gap-3 font-display text-2xl font-bold tracking-tight sm:text-[1.75rem]">
+            {listing ? "İlanı düzenle" : "Yeni ilan"}
+            {listing?.isSample && <SampleBadge />}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {listing
+              ? `Son kayıt: ${formatDateTime(listing.updatedAt)}`
+              : "Kaydedince taslak olarak ya da doğrudan yayında oluşur."}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          {listing && (
+            <a
+              href={withBase(`/ilan/?id=${listing.id}`)}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex h-11 items-center gap-2 rounded-md border border-line-strong bg-canvas px-4 font-display text-sm font-semibold hover:border-fg"
+            >
+              <Eye className="size-4" aria-hidden />
+              Sitede önizle
+              <span className="sr-only">(yeni sekme)</span>
+            </a>
+          )}
+          {listing && (
+            <IconButton
+              label="Paylaş ve Instagram görseli hazırla"
+              onClick={() => setShareOpen(true)}
+              className="size-11 border border-line-strong bg-canvas"
+            >
+              <Share2 className="size-4" aria-hidden />
+            </IconButton>
+          )}
+          <Button type="submit" className="hidden sm:inline-flex">
+            Kaydet
+          </Button>
         </div>
         {listing && <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />}
       </div>
@@ -171,144 +245,303 @@ const Editor = ({ listing }: { listing?: Listing }) => {
         </Notice>
       )}
 
-      <div className="grid gap-8 xl:grid-cols-[1fr_340px]">
-        <div className="flex flex-col gap-6">
-          <Field label="Başlık" error={shown.title}>
-            {(props) => <input {...props} maxLength={120} value={draft.title} onChange={(e) => set("title", e.target.value)} className={inputClass(Boolean(shown.title))} />}
-          </Field>
-          <div className="grid gap-6 sm:grid-cols-3">
-            <Field label="Kategori">
-              {(props) => (
-                <select {...props} value={draft.category} onChange={(e) => set("category", e.target.value as ListingCategory)} className={inputClass(false, "h-11 py-0")}>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {categoryLabel[category]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Kondisyon">
-              {(props) => (
-                <select {...props} value={draft.condition} onChange={(e) => set("condition", e.target.value as ListingCondition)} className={inputClass(false, "h-11 py-0")}>
-                  {conditions.map((condition) => (
-                    <option key={condition} value={condition}>
-                      {conditionLabel[condition]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="Fiyat (₺)" error={shown.price}>
-              {(props) => (
-                <input
-                  {...props}
-                  inputMode="numeric"
-                  value={draft.price}
-                  onChange={(e) => set("price", e.target.value)}
-                  onBlur={() => {
-                    const value = parsePrice(draft.price);
-                    if (value) setDraft((current) => ({ ...current, price: value.toLocaleString("tr-TR") }));
-                  }}
-                  className={inputClass(Boolean(shown.price), "tabular-nums")}
-                />
-              )}
-            </Field>
-          </div>
-          <Field label="Kısa özet" hint="İlan kartında görünür, tek cümle." error={shown.summary}>
-            {(props) => <input {...props} maxLength={160} value={draft.summary} onChange={(e) => set("summary", e.target.value)} className={inputClass(Boolean(shown.summary))} />}
-          </Field>
-          <Field label="Açıklama" optional hint="Paragrafları boş satırla ayır.">
-            {(props) => (
-              <textarea {...props} rows={6} maxLength={3000} value={draft.description} onChange={(e) => set("description", e.target.value)} className={inputClass(false, "resize-y")} />
-            )}
-          </Field>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Panel title="Temel bilgiler">
+            <div className="flex flex-col gap-5 p-5">
+              <Field
+                label="Başlık"
+                error={shown.title}
+                hint="Marka, model ve en önemli özellik. Örn. RTX 3070 8 GB, kutulu"
+              >
+                {(props) => (
+                  <div className="relative">
+                    <input
+                      {...props}
+                      maxLength={120}
+                      value={draft.title}
+                      onChange={(e) => set("title", e.target.value)}
+                      className={inputClass(Boolean(shown.title), "pr-16")}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs">
+                      {counter(draft.title, 120)}
+                    </span>
+                  </div>
+                )}
+              </Field>
+              <div className="grid gap-5 sm:grid-cols-3">
+                <Field label="Kategori">
+                  {(props) => (
+                    <select
+                      {...props}
+                      value={draft.category}
+                      onChange={(e) => set("category", e.target.value as ListingCategory)}
+                      className={inputClass(false, "h-11 py-0")}
+                    >
+                      {categories.map((category) => (
+                        <option key={category} value={category}>
+                          {categoryLabel[category]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <Field label="Kondisyon">
+                  {(props) => (
+                    <select
+                      {...props}
+                      value={draft.condition}
+                      onChange={(e) => set("condition", e.target.value as ListingCondition)}
+                      className={inputClass(false, "h-11 py-0")}
+                    >
+                      {conditions.map((condition) => (
+                        <option key={condition} value={condition}>
+                          {conditionLabel[condition]}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+                <Field label="Fiyat (₺)" error={shown.price}>
+                  {(props) => (
+                    <input
+                      {...props}
+                      inputMode="numeric"
+                      value={draft.price}
+                      onChange={(e) => set("price", e.target.value)}
+                      onBlur={() => {
+                        const value = parsePrice(draft.price);
+                        if (value)
+                          setDraft((current) => ({
+                            ...current,
+                            price: value.toLocaleString("tr-TR"),
+                          }));
+                      }}
+                      className={inputClass(Boolean(shown.price), "tabular-nums")}
+                    />
+                  )}
+                </Field>
+              </div>
+              <Field label="Kısa özet" hint="İlan kartında görünür, tek cümle." error={shown.summary}>
+                {(props) => (
+                  <div className="relative">
+                    <input
+                      {...props}
+                      maxLength={160}
+                      value={draft.summary}
+                      onChange={(e) => set("summary", e.target.value)}
+                      className={inputClass(Boolean(shown.summary), "pr-16")}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs">
+                      {counter(draft.summary, 160)}
+                    </span>
+                  </div>
+                )}
+              </Field>
+              <Field label="Açıklama" optional hint="Paragrafları boş satırla ayır.">
+                {(props) => (
+                  <textarea
+                    {...props}
+                    rows={6}
+                    maxLength={3000}
+                    value={draft.description}
+                    onChange={(e) => set("description", e.target.value)}
+                    className={inputClass(false, "resize-y")}
+                  />
+                )}
+              </Field>
+            </div>
+          </Panel>
 
-          <div role="group" aria-labelledby="ozellik-baslik" className="flex flex-col gap-3">
-            <div className="flex items-end justify-between">
-              <h2 id="ozellik-baslik" className="text-sm font-medium">
-                Teknik özellikler
-              </h2>
-              <Button variant="ghost" size="sm" onClick={() => set("specs", [...draft.specs, { label: "", value: "" }])}>
+          <Panel
+            title="Teknik özellikler"
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => set("specs", [...draft.specs, { label: "", value: "" }])}
+              >
                 <Plus className="size-4" aria-hidden />
                 Satır ekle
               </Button>
+            }
+          >
+            <div role="group" aria-label="Teknik özellikler" className="flex flex-col gap-3 p-5">
+              <p className="text-xs text-subtle">İlk üç satır ilan kartında da görünür. Boş satırlar kaydedilmez.</p>
+              <ul className="flex flex-col gap-2">
+                {draft.specs.map((spec, index) => (
+                  <li
+                    key={index}
+                    className="flex items-start gap-2 border-b border-line pb-2 last:border-b-0 sm:items-center sm:border-b-0 sm:pb-0"
+                  >
+                    <span className="mt-2.5 w-5 shrink-0 text-right text-xs tabular-nums text-subtle sm:mt-0">
+                      {index + 1}
+                    </span>
+                    <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[2fr_3fr]">
+                      <input
+                        aria-label={`${index + 1}. özellik adı`}
+                        placeholder="Örn. Bellek"
+                        value={spec.label}
+                        onChange={(e) => setSpec(index, { label: e.target.value })}
+                        className={inputClass(false, "py-2 text-sm")}
+                      />
+                      <input
+                        aria-label={`${index + 1}. özellik değeri`}
+                        placeholder="Örn. 8 GB GDDR6"
+                        value={spec.value}
+                        onChange={(e) => setSpec(index, { value: e.target.value })}
+                        className={inputClass(false, "py-2 text-sm")}
+                      />
+                    </div>
+                    <div className="flex shrink-0 flex-col sm:flex-row">
+                      <IconButton
+                        label={`${index + 1}. satırı yukarı taşı`}
+                        onClick={() => moveSpec(index, -1)}
+                        disabled={index === 0}
+                        className="size-9"
+                      >
+                        <ArrowUp className="size-4" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={`${index + 1}. satırı aşağı taşı`}
+                        onClick={() => moveSpec(index, 1)}
+                        disabled={index === draft.specs.length - 1}
+                        className="size-9"
+                      >
+                        <ArrowDown className="size-4" aria-hidden />
+                      </IconButton>
+                      <IconButton
+                        label={`${index + 1}. satırı sil`}
+                        onClick={() =>
+                          set(
+                            "specs",
+                            draft.specs.filter((_, i) => i !== index),
+                          )
+                        }
+                        className="size-9 text-danger"
+                      >
+                        <Trash2 className="size-4" aria-hidden />
+                      </IconButton>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <p className="text-xs text-subtle">İlk üç satır ilan kartında da görünür. Boş satırlar kaydedilmez.</p>
-            <ul className="flex flex-col gap-2">
-              {draft.specs.map((spec, index) => (
-                <li key={index} className="flex items-start gap-2 border-b border-line pb-2 last:border-b-0 sm:items-center sm:border-b-0 sm:pb-0">
-                  <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[2fr_3fr]">
+          </Panel>
+
+          <Panel title={`Fotoğraflar (${draft.photos.length})`}>
+            <div className="p-5">
+              <PhotoPicker
+                photos={draft.photos}
+                onChange={(photos) => set("photos", photos)}
+                onRemove={(photo) => setRemoved((current) => [...current, photo])}
+                altPrefix={draft.title || "İlan"}
+                error={shown.photos}
+              />
+            </div>
+          </Panel>
+        </div>
+
+        <aside className="flex flex-col gap-6 xl:sticky xl:top-20">
+          <Panel title="Yayın">
+            <fieldset className="p-5">
+              <legend className="sr-only">Yayın durumu</legend>
+              <div className="flex flex-col gap-1">
+                {listingStatuses.map((status) => (
+                  <label
+                    key={status}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
+                      draft.status === status ? "bg-raised font-semibold" : "hover:bg-surface",
+                    )}
+                  >
                     <input
-                      aria-label={`${index + 1}. özellik adı`}
-                      placeholder="Örn. Bellek"
-                      value={spec.label}
-                      onChange={(e) => setSpec(index, { label: e.target.value })}
-                      className={inputClass(false, "py-2 text-sm")}
+                      type="radio"
+                      name="yayin"
+                      value={status}
+                      checked={draft.status === status}
+                      onChange={() => set("status", status)}
+                      className="size-4 accent-[var(--fg)]"
                     />
-                    <input
-                      aria-label={`${index + 1}. özellik değeri`}
-                      placeholder="Örn. 8 GB GDDR6"
-                      value={spec.value}
-                      onChange={(e) => setSpec(index, { value: e.target.value })}
-                      className={inputClass(false, "py-2 text-sm")}
+                    {listingStatusLabel[status]}
+                  </label>
+                ))}
+              </div>
+              <div className="mt-4 border-t border-line pt-4">
+                <Checkbox checked={draft.featured} onChange={(checked) => set("featured", checked)}>
+                  Ana sayfada öne çıkar
+                </Checkbox>
+              </div>
+            </fieldset>
+          </Panel>
+
+          <Panel title="Yayına hazır mı?">
+            <ul className="flex flex-col gap-2 p-5 text-sm">
+              {checklist.map((item) => (
+                <li key={item.label} className="flex items-center gap-2.5">
+                  {item.done ? (
+                    <CheckCircle2 className="size-4 shrink-0 text-ok" aria-hidden />
+                  ) : (
+                    <Circle
+                      className={cn("size-4 shrink-0", item.optional ? "text-subtle" : "text-warn")}
+                      aria-hidden
                     />
-                  </div>
-                  <div className="flex shrink-0 flex-col sm:flex-row">
-                  <IconButton label={`${index + 1}. satırı yukarı taşı`} onClick={() => moveSpec(index, -1)} disabled={index === 0} className="size-9">
-                    <ArrowUp className="size-4" aria-hidden />
-                  </IconButton>
-                  <IconButton label={`${index + 1}. satırı aşağı taşı`} onClick={() => moveSpec(index, 1)} disabled={index === draft.specs.length - 1} className="size-9">
-                    <ArrowDown className="size-4" aria-hidden />
-                  </IconButton>
-                  <IconButton label={`${index + 1}. satırı sil`} onClick={() => set("specs", draft.specs.filter((_, i) => i !== index))} className="size-9 text-danger">
-                    <Trash2 className="size-4" aria-hidden />
-                  </IconButton>
-                  </div>
+                  )}
+                  <span className={item.done ? "text-muted" : "text-fg"}>{item.label}</span>
+                  <span className="sr-only">{item.done ? "tamam" : "eksik"}</span>
                 </li>
               ))}
             </ul>
-          </div>
+          </Panel>
 
-          <PhotoPicker
-            photos={draft.photos}
-            onChange={(photos) => set("photos", photos)}
-            onRemove={(photo) => setRemoved((current) => [...current, photo])}
-            altPrefix={draft.title || "İlan"}
-            error={shown.photos}
-          />
-        </div>
-
-        <aside className="flex flex-col gap-6">
-          <fieldset className="rounded-xl border border-line p-5">
-            <legend className="px-1 font-display text-sm font-bold">Yayın durumu</legend>
-            <div className="mt-2 flex flex-col gap-1">
-              {listingStatuses.map((status) => (
-                <label
-                  key={status}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
-                    draft.status === status ? "bg-raised font-semibold" : "hover:bg-surface",
-                  )}
-                >
-                  <input type="radio" name="yayin" value={status} checked={draft.status === status} onChange={() => set("status", status)} className="size-4 accent-[var(--fg)]" />
-                  {listingStatusLabel[status]}
-                </label>
-              ))}
+          <Panel title="Kart önizlemesi">
+            <div className="p-5">
+              <div inert className="pointer-events-none select-none">
+                <ListingCard listing={preview} />
+              </div>
+              <p className="mt-3 text-xs text-subtle">Sitedeki ilan kartı böyle görünür.</p>
             </div>
-            <p className="mt-3 text-xs leading-relaxed text-subtle">
-              Ziyaretçiler yalnızca &ldquo;Yayında&rdquo; ve &ldquo;Satıldı&rdquo; ilanları görür.
-            </p>
-          </fieldset>
-          <div className="rounded-xl border border-line p-5">
-            <Checkbox checked={draft.featured} onChange={(checked) => set("featured", checked)}>
-              Ana sayfada öne çıkar
-            </Checkbox>
-          </div>
-          <Button type="submit" size="lg">
-            Kaydet
-          </Button>
+          </Panel>
         </aside>
+      </div>
+
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 backdrop-blur transition-transform duration-200 lg:left-64",
+          !dirty && "sm:invisible sm:translate-y-full",
+        )}
+      >
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          <p className="flex items-center gap-2 text-sm" role="status">
+            {dirty ? (
+              <>
+                <span aria-hidden className="size-2 rounded-full bg-warn" />
+                <span className="font-medium">Kaydedilmemiş değişiklikler var.</span>
+              </>
+            ) : (
+              <span className="text-muted">Tüm değişiklikler kaydedildi.</span>
+            )}
+            <span className="hidden items-center gap-1 text-xs text-subtle md:flex" aria-hidden>
+              <Kbd>⌘</Kbd>
+              <Kbd>S</Kbd>
+            </span>
+          </p>
+          <div className="flex gap-2">
+            {dirty && listing && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(toDraft(listing));
+                  setDirty(false);
+                  setAttempted(false);
+                }}
+              >
+                Geri al
+              </Button>
+            )}
+            <Button type="submit">Kaydet</Button>
+          </div>
+        </div>
       </div>
     </form>
   );
@@ -322,7 +555,11 @@ export const AdminListingEditor = () => {
   const listing = db.listings.find((item) => item.id === id);
   if (!listing) {
     return (
-      <EmptyState icon={FileX} title="İlan bulunamadı" action={<ButtonLink href="/yonetim/ilanlar/">İlanlara dön</ButtonLink>}>
+      <EmptyState
+        icon={FileX}
+        title="İlan bulunamadı"
+        action={<ButtonLink href="/yonetim/ilanlar/">İlanlara dön</ButtonLink>}
+      >
         İlan silinmiş olabilir.
       </EmptyState>
     );

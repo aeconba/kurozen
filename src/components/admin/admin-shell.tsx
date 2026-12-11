@@ -1,40 +1,65 @@
 "use client";
 
-import { ExternalLink, Inbox, LayoutDashboard, LogOut, MessageSquareHeart, PackageSearch, PackageOpen, ShieldAlert } from "lucide-react";
+import {
+  ChevronRight,
+  ExternalLink,
+  Inbox,
+  Keyboard,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquareHeart,
+  PackageOpen,
+  PackageSearch,
+  Plus,
+  Search,
+  ShieldAlert,
+  X,
+} from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { enterAdminDemo, leaveAdminDemo, useAdminDemo, useDb, useHydrated } from "@/lib/client-store";
+import { withBase } from "@/lib/base-path";
 import { Logo } from "../brand";
 import { ThemeToggle } from "../theme-toggle";
-import { Badge } from "../ui/badge";
 import { Button, ButtonLink, IconButton } from "../ui/button";
 import { cn } from "../ui/cn";
+import { Dialog } from "../ui/dialog";
 import { LoadingBlock } from "../ui/states";
+import { CommandPalette } from "./admin-command";
+import { Kbd } from "./admin-ui";
 
 const AdminGate = () => (
-  <div className="flex min-h-dvh items-center justify-center px-4 py-16">
-    <div className="w-full max-w-lg rounded-2xl border border-line p-6 sm:p-10">
-      <Logo className="h-8" />
-      <h1 className="mt-8 font-display text-2xl font-bold">Yönetim paneli (demo)</h1>
-      <p className="mt-3 text-sm leading-relaxed text-muted">
-        Bu panelde teklifleri inceleyebilir, durumlarını değiştirebilir ve ilan yayınlayabilirsin. Demo sürümünde gerçek bir
-        yönetici girişi yoktur.
-      </p>
-      <div className="mt-6 flex gap-3 rounded-xl bg-warn-soft p-4 text-sm leading-relaxed text-warn">
-        <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <p>
-          Bu ekran güvenli değildir: erişim kontrolü yalnızca tarayıcıda yapılır ve tüm veriler bu tarayıcıda saklanır.
-          Canlı kullanımda yönetici girişi ve yetkilendirme sunucu tarafında uygulanmalıdır.
+  <div className="grid min-h-dvh lg:grid-cols-2">
+    <div className="dark hidden flex-col justify-between bg-canvas p-12 text-fg lg:flex">
+      <Logo kind="horizontal" tone="white" className="h-8" />
+      <Logo kind="mark" tone="white" alt="" className="w-28" />
+      <p className="text-xs text-subtle">Kurozen Gear · Yönetim paneli (demo)</p>
+    </div>
+    <div className="flex items-center justify-center px-4 py-16">
+      <div className="w-full max-w-md">
+        <Logo className="h-8 lg:hidden" />
+        <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim paneli (demo)</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          Teklifleri incele, durumlarını değiştir, ilan yayınla ve gelen talepleri takip et. Demo sürümünde gerçek bir
+          yönetici girişi yoktur.
         </p>
-      </div>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <Button size="lg" onClick={enterAdminDemo}>
-          Demo yönetici olarak devam et
-        </Button>
-        <ButtonLink href="/" size="lg" variant="ghost">
-          Siteye dön
-        </ButtonLink>
+        <div className="mt-6 flex gap-3 rounded-xl border border-warn/30 bg-warn-soft p-4 text-sm leading-relaxed text-warn">
+          <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            Bu ekran güvenli değildir: erişim kontrolü yalnızca tarayıcıda yapılır ve tüm veriler bu tarayıcıda
+            saklanır. Canlı kullanımda yönetici girişi ve yetkilendirme sunucu tarafında uygulanmalıdır.
+          </p>
+        </div>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <Button size="lg" onClick={enterAdminDemo}>
+            Demo yönetici olarak devam et
+          </Button>
+          <ButtonLink href="/" size="lg" variant="ghost">
+            Siteye dön
+          </ButtonLink>
+        </div>
       </div>
     </div>
   </div>
@@ -50,19 +75,303 @@ const useCounts = () => {
   };
 };
 
-const navItems = [
-  { href: "/yonetim/", label: "Genel bakış", icon: LayoutDashboard, exact: true },
-  { href: "/yonetim/teklifler/", label: "Teklifler", icon: Inbox, also: "/yonetim/teklif/" },
-  { href: "/yonetim/ilanlar/", label: "İlanlar", icon: PackageOpen, also: "/yonetim/ilan/" },
-  { href: "/yonetim/ilgi/", label: "İlgi bildirimleri", icon: MessageSquareHeart },
-  { href: "/yonetim/talepler/", label: "Parça talepleri", icon: PackageSearch },
-] as const;
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof Inbox;
+  key: string;
+  exact?: boolean;
+  also?: string;
+  count?: "offers" | "interests" | "requests";
+};
+
+const navGroups: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: "Genel",
+    items: [
+      {
+        href: "/yonetim/",
+        label: "Genel bakış",
+        icon: LayoutDashboard,
+        key: "o",
+        exact: true,
+      },
+    ],
+  },
+  {
+    title: "İş akışı",
+    items: [
+      {
+        href: "/yonetim/teklifler/",
+        label: "Teklifler",
+        icon: Inbox,
+        key: "t",
+        also: "/yonetim/teklif/",
+        count: "offers",
+      },
+      {
+        href: "/yonetim/ilanlar/",
+        label: "İlanlar",
+        icon: PackageOpen,
+        key: "i",
+        also: "/yonetim/ilan/",
+      },
+    ],
+  },
+  {
+    title: "Müşteriler",
+    items: [
+      {
+        href: "/yonetim/ilgi/",
+        label: "İlgi bildirimleri",
+        icon: MessageSquareHeart,
+        key: "b",
+        count: "interests",
+      },
+      {
+        href: "/yonetim/talepler/",
+        label: "Parça talepleri",
+        icon: PackageSearch,
+        key: "p",
+        count: "requests",
+      },
+    ],
+  },
+];
+
+const allItems = navGroups.flatMap((group) => group.items);
+
+const isActive = (item: NavItem, pathname: string) =>
+  item.exact
+    ? pathname === item.href
+    : pathname.startsWith(item.href) || Boolean(item.also && pathname.startsWith(item.also));
+
+const crumbs = (pathname: string): Array<{ label: string; href?: string }> => {
+  if (pathname.startsWith("/yonetim/teklif/"))
+    return [{ label: "Teklifler", href: "/yonetim/teklifler/" }, { label: "Teklif" }];
+  if (pathname.startsWith("/yonetim/ilan/"))
+    return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "İlan" }];
+  const item = allItems.find((entry) => isActive(entry, pathname));
+  return [{ label: item?.label ?? "Yönetim" }];
+};
+
+const shortcuts: Array<{ keys: string[]; label: string }> = [
+  { keys: ["⌘", "K"], label: "Ara (Ctrl + K da olur)" },
+  { keys: ["/"], label: "Ara" },
+  { keys: ["G", "O"], label: "Genel bakış" },
+  { keys: ["G", "T"], label: "Teklifler" },
+  { keys: ["G", "İ"], label: "İlanlar" },
+  { keys: ["G", "B"], label: "İlgi bildirimleri" },
+  { keys: ["G", "P"], label: "Parça talepleri" },
+  { keys: ["N"], label: "Yeni ilan" },
+  { keys: ["J"], label: "Teklif sayfasında: sonraki teklif" },
+  { keys: ["K"], label: "Teklif sayfasında: önceki teklif" },
+  { keys: ["?"], label: "Bu listeyi aç" },
+];
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
+/** Global admin shortcuts. Single keys are ignored while typing in a field. */
+const useShortcuts = (open: { search: () => void; help: () => void }) => {
+  const router = useRouter();
+  const pendingG = useRef(0);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        open.search();
+        return;
+      }
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isTyping(event.target) ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const key = event.key.toLocaleLowerCase("tr");
+      if (Date.now() - pendingG.current < 1200) {
+        pendingG.current = 0;
+        const target = allItems.find((item) => item.key === key || (key === "ı" && item.key === "i"));
+        if (target) {
+          event.preventDefault();
+          router.push(target.href);
+        }
+        return;
+      }
+      if (key === "g") pendingG.current = Date.now();
+      else if (key === "/") {
+        event.preventDefault();
+        open.search();
+      } else if (event.key === "?") open.help();
+      else if (key === "n") router.push("/yonetim/ilan/");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, router]);
+};
+
+const SidebarNav = ({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) => {
+  const counts = useCounts();
+  return (
+    <nav aria-label="Yönetim menüsü" className="flex flex-col gap-6">
+      {navGroups.map((group) => (
+        <div key={group.title}>
+          <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-subtle">{group.title}</p>
+          <ul className="mt-2 flex flex-col gap-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item, pathname);
+              const count = item.count && counts ? counts[item.count] : 0;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "group flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                      active ? "bg-raised text-fg" : "text-muted hover:bg-surface hover:text-fg",
+                    )}
+                  >
+                    <item.icon
+                      className={cn("size-4", active ? "text-fg" : "text-subtle group-hover:text-fg")}
+                      aria-hidden
+                    />
+                    {item.label}
+                    {count > 0 && (
+                      <span className="ml-auto rounded-md bg-inverse px-1.5 text-xs font-semibold leading-5 tabular-nums text-inverse-fg">
+                        <span className="sr-only">, bekleyen: </span>
+                        {count}
+                      </span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+};
+
+const SidebarFooter = () => (
+  <div className="flex flex-col gap-3">
+    <div className="rounded-lg border border-warn/30 bg-warn-soft p-3 text-xs leading-relaxed text-warn">
+      <p className="flex items-center gap-1.5 font-semibold">
+        <ShieldAlert className="size-3.5" aria-hidden />
+        Demo · güvenli değil
+      </p>
+      <p className="mt-1">
+        Erişim kontrolü yok, veriler yalnızca bu tarayıcıda. Canlıda sunucu tarafı yetkilendirme gerekir.
+      </p>
+    </div>
+    <div className="flex items-center justify-between gap-1">
+      <a
+        href={withBase("/")}
+        target="_blank"
+        rel="noopener"
+        className="inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-fg"
+      >
+        <ExternalLink className="size-4" aria-hidden />
+        Siteyi aç
+        <span className="sr-only">(yeni sekme)</span>
+      </a>
+      <div className="flex items-center">
+        <ThemeToggle />
+        <IconButton label="Demo oturumunu kapat" onClick={leaveAdminDemo}>
+          <LogOut className="size-5" aria-hidden />
+        </IconButton>
+      </div>
+    </div>
+  </div>
+);
+
+const SearchButton = ({ onClick, className }: { onClick: () => void; className?: string }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={cn(
+      "flex h-10 w-full items-center gap-2.5 rounded-lg border border-line bg-surface px-3 text-sm text-subtle transition-colors hover:border-line-strong hover:text-fg",
+      className,
+    )}
+  >
+    <Search className="size-4" aria-hidden />
+    <span className="flex-1 text-left">Ara</span>
+    <span className="hidden items-center gap-1 sm:flex" aria-hidden>
+      <Kbd>⌘</Kbd>
+      <Kbd>K</Kbd>
+    </span>
+  </button>
+);
+
+const MobileDrawer = ({
+  open,
+  onClose,
+  pathname,
+  onSearch,
+}: {
+  open: boolean;
+  onClose: () => void;
+  pathname: string;
+  onSearch: () => void;
+}) => {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Yönetim menüsü"
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === ref.current) onClose();
+      }}
+      className="m-0 h-dvh max-h-dvh w-[86vw] max-w-80 border-r border-line bg-canvas p-0 text-fg"
+    >
+      {open && (
+        <div className="flex h-full flex-col gap-6 p-4">
+          <div className="flex items-center justify-between">
+            <Logo className="h-6" />
+            <IconButton label="Menüyü kapat" onClick={onClose}>
+              <X className="size-5" aria-hidden />
+            </IconButton>
+          </div>
+          <SearchButton
+            onClick={() => {
+              onClose();
+              onSearch();
+            }}
+          />
+          <div className="flex-1 overflow-y-auto">
+            <SidebarNav pathname={pathname} onNavigate={onClose} />
+          </div>
+          <SidebarFooter />
+        </div>
+      )}
+    </dialog>
+  );
+};
 
 export const AdminShell = ({ children }: { children: ReactNode }) => {
   const hydrated = useHydrated();
   const admin = useAdminDemo();
   const pathname = usePathname();
-  const counts = useCounts();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [openers] = useState(() => ({
+    search: () => setSearchOpen(true),
+    help: () => setHelpOpen(true),
+  }));
+  useShortcuts(openers);
 
   if (!hydrated) {
     return (
@@ -73,94 +382,125 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
   }
   if (!admin) return <AdminGate />;
 
-  const active = (item: (typeof navItems)[number]) =>
-    "exact" in item ? pathname === item.href : pathname.startsWith(item.href) || ("also" in item && pathname.startsWith(item.also));
-
-  const badgeFor = (href: string) =>
-    href === "/yonetim/teklifler/" ? counts?.offers : href === "/yonetim/ilgi/" ? counts?.interests : href === "/yonetim/talepler/" ? counts?.requests : undefined;
+  const trail = crumbs(pathname);
 
   return (
-    <div className="min-h-dvh">
-      <div className="bg-warn-soft text-warn">
-        <p className="mx-auto max-w-[1400px] px-4 py-2 text-xs sm:px-6">
-          <span className="font-semibold">Demo yönetim paneli.</span> Erişim kontrolü yok, veriler yalnızca bu tarayıcıda.
-          Canlıda sunucu tarafı yetkilendirme gerekir.
-        </p>
-      </div>
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-4 sm:px-6">
-          <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex items-center gap-3">
+    <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+      <div className="hidden border-r border-line bg-canvas lg:block">
+        <aside className="sticky top-0 flex h-dvh flex-col gap-6 p-4">
+          <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex items-center gap-2.5 px-2 pt-1">
             <Logo className="h-6" alt="" />
+            <span className="rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-subtle">
+              Yönetim
+            </span>
           </Link>
-          <Badge tone="outline">Yönetim · Demo</Badge>
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            <ButtonLink href="/" variant="ghost" size="sm" className="hidden sm:inline-flex">
-              <ExternalLink className="size-4" aria-hidden />
-              Siteye dön
-            </ButtonLink>
-            <IconButton label="Demo oturumunu kapat" onClick={leaveAdminDemo}>
-              <LogOut className="size-5" aria-hidden />
-            </IconButton>
+          <SearchButton onClick={() => setSearchOpen(true)} />
+          <div className="flex-1 overflow-y-auto">
+            <SidebarNav pathname={pathname} />
           </div>
-        </div>
-        <nav aria-label="Yönetim menüsü" className="border-t border-line lg:hidden">
-          <ul className="mx-auto flex max-w-[1400px] gap-1 overflow-x-auto px-3 py-2">
-            {navItems.map((item) => (
-              <li key={item.href} className="shrink-0">
-                <Link
-                  href={item.href}
-                  aria-current={active(item) ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-                    active(item) ? "bg-inverse text-inverse-fg" : "text-muted hover:bg-raised hover:text-fg",
-                  )}
-                >
-                  {item.label}
-                  {Boolean(badgeFor(item.href)) && <span className="tabular-nums opacity-80">{badgeFor(item.href)}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </header>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="flex h-9 items-center gap-2 rounded-lg px-3 text-xs text-subtle transition-colors hover:bg-surface hover:text-fg"
+          >
+            <Keyboard className="size-4" aria-hidden />
+            Klavye kısayolları
+            <span className="ml-auto" aria-hidden>
+              <Kbd>?</Kbd>
+            </span>
+          </button>
+          <SidebarFooter />
+        </aside>
+      </div>
 
-      <div className="mx-auto grid max-w-[1400px] lg:grid-cols-[232px_1fr]">
-        <nav aria-label="Yönetim menüsü" className="hidden border-r border-line lg:block">
-          <ul className="sticky top-14 flex flex-col gap-1 p-4">
-            {navItems.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active(item) ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                    active(item) ? "bg-inverse text-inverse-fg" : "text-muted hover:bg-raised hover:text-fg",
-                  )}
-                >
-                  <item.icon className="size-4" aria-hidden />
-                  {item.label}
-                  {Boolean(badgeFor(item.href)) && (
-                    <span className="ml-auto rounded-full bg-canvas/20 px-2 text-xs tabular-nums">{badgeFor(item.href)}</span>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <main id="icerik" tabIndex={-1} className="min-w-0 px-4 py-8 outline-none sm:px-6 lg:px-10">
-          {children}
+      <div className="flex min-w-0 flex-col">
+        <div className="border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-xs text-warn lg:hidden">
+          <span className="font-semibold">Demo yönetim paneli.</span> Erişim kontrolü yok, veriler yalnızca bu
+          tarayıcıda.
+        </div>
+        <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
+          <div className="flex h-14 items-center gap-2 px-3 sm:px-6 lg:px-8">
+            <IconButton label="Menüyü aç" onClick={() => setMenuOpen(true)} className="lg:hidden">
+              <Menu className="size-5" aria-hidden />
+            </IconButton>
+            <nav aria-label="Konum" className="min-w-0 flex-1">
+              <ol className="flex items-center gap-1.5 text-sm">
+                <li className="hidden text-subtle sm:block">Yönetim</li>
+                {trail.map((crumb, index) => (
+                  <li key={crumb.label} className="flex min-w-0 items-center gap-1.5">
+                    <ChevronRight
+                      className={cn("size-3.5 shrink-0 text-subtle", index === 0 && "hidden sm:block")}
+                      aria-hidden
+                    />
+                    {crumb.href ? (
+                      <Link href={crumb.href} className="truncate text-muted hover:text-fg">
+                        {crumb.label}
+                      </Link>
+                    ) : (
+                      <span aria-current="page" className="truncate font-semibold">
+                        {crumb.label}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </nav>
+            <IconButton label="Ara" onClick={() => setSearchOpen(true)} className="lg:hidden">
+              <Search className="size-5" aria-hidden />
+            </IconButton>
+            <ButtonLink href="/yonetim/ilan/" size="sm" className="hidden sm:inline-flex">
+              <Plus className="size-4" aria-hidden />
+              Yeni ilan
+            </ButtonLink>
+          </div>
+        </header>
+        <main id="icerik" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8">
+          <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>
+
+      <MobileDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        pathname={pathname}
+        onSearch={() => setSearchOpen(true)}
+      />
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <Dialog open={helpOpen} onClose={() => setHelpOpen(false)} title="Klavye kısayolları" size="sm">
+        <ul className="divide-y divide-line">
+          {shortcuts.map((shortcut) => (
+            <li key={shortcut.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+              <span className="text-muted">{shortcut.label}</span>
+              <span className="flex shrink-0 items-center gap-1">
+                {shortcut.keys.map((key, index) => (
+                  <span key={`${key}-${index}`} className="flex items-center gap-1">
+                    {index > 0 && shortcut.keys[0] === "G" && <span className="text-xs text-subtle">sonra</span>}
+                    <Kbd>{key}</Kbd>
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-xs text-subtle">Bir alana yazarken tek tuşlu kısayollar çalışmaz.</p>
+      </Dialog>
     </div>
   );
 };
 
-export const AdminPageHeader = ({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) => (
+export const AdminPageHeader = ({
+  title,
+  description,
+  actions,
+}: {
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) => (
   <div className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between">
-    <div>
-      <h1 className="font-display text-2xl font-bold sm:text-3xl">{title}</h1>
-      {description && <p className="mt-1.5 text-sm text-muted">{description}</p>}
+    <div className="min-w-0">
+      <h1 className="font-display text-2xl font-bold tracking-tight sm:text-[1.75rem]">{title}</h1>
+      {description && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
     </div>
     {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
   </div>

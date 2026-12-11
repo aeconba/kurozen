@@ -22,7 +22,7 @@ export const upgradeDb = (db: Db): Db => ({ ...db, requests: Array.isArray(db.re
 export const newId = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-const fold = (text: string) => text.toLocaleLowerCase("tr");
+export const fold = (text: string) => text.toLocaleLowerCase("tr");
 
 /* ---------------------------------- Offers --------------------------------- */
 
@@ -302,5 +302,17 @@ export const matchingListings = (db: Db, request: PartRequest) => {
     if (request.maxBudget !== null && listing.price > request.maxBudget) return false;
     const haystack = fold([listing.title, listing.summary, ...listing.specs.map((spec) => spec.value)].join(" "));
     return words.length === 0 || words.some((word) => haystack.includes(word));
+  });
+};
+
+/** Copies a listing as a new draft without photos (stored photo files belong to one listing), never featured. */
+export const duplicateListing = (db: Db, id: string, newListingId: string, now: string) => {
+  const source = db.listings.find((listing) => listing.id === id);
+  if (!source) throw new Error("İlan bulunamadı.");
+  return saveListing(db, {
+    id: newListingId,
+    now,
+    isSample: false,
+    input: { ...source, title: `${source.title} (kopya)`, status: "taslak", featured: false, photos: [] },
   });
 };

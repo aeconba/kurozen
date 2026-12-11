@@ -246,12 +246,34 @@ await step("Yönetim: ilgi bildirimi listelenir, ilan satıldı yapılır", asyn
   await expectVisible(page.getByText("Deneme Kişi"));
   await page.getByRole("checkbox", { name: /Dönüş yapıldı/ }).first().check();
   await go("/yonetim/ilanlar/");
-  const row = page.locator("li", { hasText: LISTING }).first();
+  const row = page.locator("[data-listing]", { hasText: LISTING }).filter({ visible: true }).first();
   await row.getByRole("combobox").selectOption("satildi");
   await go("/ilanlar/?q=RX%206600");
   await expectVisible(page.getByText("0 ilan", { exact: true }));
   await go("/ilanlar/?q=RX%206600&satilanlar=1");
   await expectVisible(page.getByText("Satıldı"));
+});
+
+await step("Yönetim: arama paleti, kısayollar ve ilan kopyalama", async () => {
+  await go("/yonetim/");
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("combobox", { name: "Teklif, ilan, kişi ya da sayfa ara" });
+  await expectVisible(search);
+  await search.fill("RX 6600");
+  await expectVisible(page.getByRole("option", { name: new RegExp(LISTING) }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await expectVisible(page.getByRole("dialog", { name: "Klavye kısayolları" }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("g");
+  await page.keyboard.press("i");
+  await page.waitForURL(/\/yonetim\/ilanlar\//);
+  const row = page.locator("[data-listing]", { hasText: LISTING }).filter({ visible: true }).first();
+  await row.getByRole("button", { name: /kopyala/ }).click();
+  await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
+  if ((await page.getByLabel("Başlık").inputValue()) !== `${LISTING} (kopya)`) throw new Error("kopya başlığı yanlış");
+  await expectVisible(page.getByRole("radio", { name: "Taslak", exact: true }));
+  if (!(await page.getByRole("radio", { name: "Taslak", exact: true }).isChecked())) throw new Error("kopya taslak değil");
 });
 
 await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfasında görünür", async () => {

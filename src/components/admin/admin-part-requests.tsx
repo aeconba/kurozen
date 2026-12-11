@@ -1,75 +1,82 @@
 "use client";
 
-import { PackageSearch, Phone, Trash2 } from "lucide-react";
+import { PackageSearch, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { deletePartRequest, matchingListings, setPartRequestHandled } from "@/lib/domain";
-import { categoryLabel, formatDateTime, formatPrice } from "@/lib/labels";
+import { deletePartRequest, fold, matchingListings, setPartRequestHandled } from "@/lib/domain";
+import { categoryLabel, formatPrice } from "@/lib/labels";
 import type { PartRequest } from "@/lib/types";
-import { formatTrPhone, phoneHref } from "@/lib/validation";
-import { Badge } from "../ui/badge";
 import { Button, IconButton } from "../ui/button";
-import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmptyState, LoadingBlock } from "../ui/states";
 import { useToast } from "../ui/toast";
+import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
-
-type Filter = "bekleyen" | "tamamlanan" | "tumu";
-const filterLabels: Record<Filter, string> = { bekleyen: "Bekleyen", tamamlanan: "Dönüş yapılan", tumu: "Tümü" };
+import { ContactActions } from "./admin-ui";
 
 export const AdminPartRequests = () => {
   const db = useDb();
   const toast = useToast();
-  const [filter, setFilter] = useState<Filter>("bekleyen");
+  const [filter, setFilter] = useState<InboxFilter>("bekleyen");
+  const [query, setQuery] = useState("");
   /** Rows toggled on this view stay put until the filter changes, so a mis-click can be undone. */
   const [pinned, setPinned] = useState<string[]>([]);
   const [toDelete, setToDelete] = useState<PartRequest | null>(null);
 
   const items = useMemo(() => {
     if (!db) return null;
-    return db.requests.filter((request) => {
-      if (filter === "tumu" || pinned.includes(request.id)) return true;
-      return filter === "bekleyen" ? !request.handled : request.handled;
-    });
-  }, [db, filter, pinned]);
+    const text = fold(query.trim());
+    const digits = query.replace(/\D/g, "").replace(/^0/, "");
+    return db.requests
+      .filter((request) => {
+        if (
+          filter !== "tumu" &&
+          !pinned.includes(request.id) &&
+          (filter === "bekleyen" ? request.handled : !request.handled)
+        )
+          return false;
+        if (!text) return true;
+        return (
+          fold(`${request.name} ${request.part} ${request.note}`).includes(text) ||
+          (digits.length >= 3 && request.phone.includes(digits))
+        );
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [db, filter, pinned, query]);
 
-  const toggleHandled = (id: string, handled: boolean) => {
-    setPinned((current) => (current.includes(id) ? current : [...current, id]));
-    mutateDb((current) => setPartRequestHandled(current, id, handled));
+  const counts = {
+    bekleyen: db?.requests.filter((request) => !request.handled).length ?? 0,
+    tamamlanan: db?.requests.filter((request) => request.handled).length ?? 0,
+    tumu: db?.requests.length ?? 0,
   };
 
   return (
     <>
       <AdminPageHeader
         title="Parça talepleri"
-        description="Ziyaretçilerin “Bu parçayı arıyorum” formuyla bıraktığı talepler. Eşleşen yayındaki ilanlar otomatik önerilir."
+        description="Ziyaretçilerin “Bu parçayı arıyorum” formuyla bıraktığı talepler. Yayındaki uygun ilanlar otomatik eşleştirilir."
       />
-      <div role="group" aria-label="Filtre" className="flex flex-wrap gap-1">
-        {(Object.keys(filterLabels) as Filter[]).map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={filter === value}
-            onClick={() => {
-              setFilter(value);
-              setPinned([]);
-            }}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
-              filter === value ? "border-fg bg-inverse text-inverse-fg" : "border-line-strong text-muted hover:border-fg hover:text-fg",
-            )}
-          >
-            {filterLabels[value]}
-          </button>
-        ))}
-      </div>
+      <InboxToolbar
+        filter={filter}
+        onFilter={(value) => {
+          setFilter(value);
+          setPinned([]);
+        }}
+        counts={counts}
+        query={query}
+        onQuery={setQuery}
+        placeholder="Parça, isim ya da telefon ara"
+      />
 
-      <div className="mt-6">
+      <div className="mt-4">
         {items === null && <LoadingBlock />}
         {items !== null && items.length === 0 && (
-          <EmptyState icon={PackageSearch} title={filter === "bekleyen" ? "Bekleyen talep yok" : "Talep yok"}>
+          <EmptyState
+            icon={PackageSearch}
+            className="bg-canvas"
+            title={query ? "Aramaya uyan talep yok" : filter === "bekleyen" ? "Bekleyen talep yok" : "Talep yok"}
+          >
             Ziyaretçiler &ldquo;Bu parçayı arıyorum&rdquo; formunu doldurduğunda burada görünür.
           </EmptyState>
         )}
@@ -78,50 +85,60 @@ export const AdminPartRequests = () => {
             {items.map((request) => {
               const matches = matchingListings(db, request);
               return (
-                <li key={request.id} className={cn("rounded-xl border border-line p-5", request.handled && "opacity-70")}>
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <p className="text-xs text-subtle">
-                        {formatDateTime(request.createdAt)} · {categoryLabel[request.category]}
-                      </p>
-                      <p className="mt-1 font-display text-lg font-bold">{request.part}</p>
-                      <p className="mt-0.5 text-sm text-muted">
-                        {request.maxBudget ? `Bütçe: en fazla ${formatPrice(request.maxBudget)}` : "Bütçe belirtilmedi"}
-                      </p>
-                      <p className="mt-2 text-sm">
-                        {request.name}{" "}
-                        <a href={phoneHref(request.phone)} className="ml-1 inline-flex items-center gap-1 tabular-nums text-muted hover:text-fg">
-                          <Phone className="size-3.5" aria-hidden />
-                          {formatTrPhone(request.phone)}
-                        </a>
-                      </p>
-                      {request.note && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed">{request.note}</p>}
-                      {matches.length > 0 && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                          <Badge tone="ok">Eşleşen ilan</Badge>
-                          {matches.map((listing) => (
-                            <Link key={listing.id} href={`/yonetim/ilan/?id=${listing.id}`} className="font-medium underline-offset-2 hover:underline">
-                              {listing.title} ({formatPrice(listing.price)})
-                            </Link>
-                          ))}
+                <li key={request.id}>
+                  <InboxCard
+                    name={request.name}
+                    createdAt={request.createdAt}
+                    handled={request.handled}
+                    onHandled={(handled) => {
+                      setPinned((current) => (current.includes(request.id) ? current : [...current, request.id]));
+                      mutateDb((current) => setPartRequestHandled(current, request.id, handled));
+                    }}
+                    context={
+                      <div className="mt-1">
+                        <p className="font-display text-base font-bold text-fg">{request.part}</p>
+                        <p className="mt-0.5 text-xs text-subtle">
+                          {categoryLabel[request.category]} ·{" "}
+                          {request.maxBudget
+                            ? `Bütçe en fazla ${formatPrice(request.maxBudget)}`
+                            : "Bütçe belirtilmedi"}
+                        </p>
+                      </div>
+                    }
+                    message={request.note}
+                    extra={
+                      matches.length > 0 ? (
+                        <div className="mt-3 rounded-lg border border-ok/30 bg-ok-soft p-3">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-ok">
+                            <Sparkles className="size-3.5" aria-hidden />
+                            {matches.length} yayındaki ilan uyuyor
+                          </p>
+                          <ul className="mt-2 flex flex-col gap-1">
+                            {matches.map((listing) => (
+                              <li key={listing.id}>
+                                <Link
+                                  href={`/yonetim/ilan/?id=${listing.id}`}
+                                  className="text-sm font-medium text-fg underline-offset-2 hover:underline"
+                                >
+                                  {listing.title} · {formatPrice(listing.price)}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
                         </div>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-3">
-                      <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
-                        <input
-                          type="checkbox"
-                          checked={request.handled}
-                          onChange={(event) => toggleHandled(request.id, event.target.checked)}
-                          className="size-5 accent-[var(--fg)]"
-                        />
-                        Dönüş yapıldı
-                      </label>
-                      <IconButton label={`${request.part} talebini sil`} onClick={() => setToDelete(request)} className="text-danger">
+                      ) : undefined
+                    }
+                    contact={<ContactActions phone={request.phone} name={request.name} />}
+                    menu={
+                      <IconButton
+                        label={`${request.part} talebini sil`}
+                        onClick={() => setToDelete(request)}
+                        className="size-8 text-danger"
+                      >
                         <Trash2 className="size-4" aria-hidden />
                       </IconButton>
-                    </div>
-                  </div>
+                    }
+                  />
                 </li>
               );
             })}
