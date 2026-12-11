@@ -35,7 +35,7 @@ export const SiteFooter = () => (
     <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-12 lg:px-8">
       <div className="lg:col-span-4">
         <Logo kind="horizontal" className="h-8" />
-        <p className="mt-6 font-display text-xl font-extrabold tracking-tight text-fg">{site.slogan}</p>
+        <p className="mt-6 font-display text-xl font-normal text-fg">{site.slogan}</p>
         <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
           {site.serviceArea} içinde ikinci el bilgisayar sistemleri ve donanım parçaları. Sistemini bilgileriyle gönder ya
           da yayındaki ilanlara göz at.

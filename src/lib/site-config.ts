@@ -7,7 +7,7 @@ export const site = {
   name: "Kurozen Gear",
   domain: "kurozen.tr",
   url: "https://kurozen.tr",
-  /** Marka sloganı. Noktalama ve büyük/küçük harf aynen korunur; CSS ile büyük harfe çevrilmez. */
+  /** Marka sloganı. Noktalama ve büyük/küçük harf aynen korunur; CSS ile büyük harfe çevrilmez. Logodaki "GEAR" ile aynı kalınlıkta (Montserrat 400) yazılır. */
   slogan: "Rule the dark.",
   serviceArea: "Antalya",
   description:
