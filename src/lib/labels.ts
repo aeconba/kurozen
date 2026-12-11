@@ -32,6 +32,9 @@ export const categoryLabel: Record<ListingCategory, string> = {
 
 export const categories = Object.keys(categoryLabel) as ListingCategory[];
 
+/** 3D render of the category (studio shot on black). Also used as the sample listing photo. */
+export const categoryImage = (category: ListingCategory) => `/kategoriler/${category}.webp`;
+
 export const conditionLabel: Record<ListingCondition, string> = {
   "cok-iyi": "Çok iyi",
   iyi: "İyi",

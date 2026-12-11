@@ -20,7 +20,7 @@ export const site = {
   /** WhatsApp numarası verilmediği için WhatsApp butonları gösterilmez. Örn. "905xxxxxxxxx". */
   whatsapp: null as string | null,
   business: {
-    legalName: null as string | null,
+    legalName: "KUROZEN TEKNOLOJİ TİCARET ANONİM ŞİRKETİ" as string | null,
     address: null as string | null,
     phone: null as string | null,
     email: null as string | null,

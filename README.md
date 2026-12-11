@@ -73,7 +73,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - İlanlar: durum sekmeleri, kategori ve sıralama, satırdan durum değiştirme, önizleme, kopyalama (taslak olarak),
     silme. Düzenleyicide canlı kart önizlemesi, "Yayına hazır mı?" listesi, kaydedilmemiş değişiklik çubuğu, ⌘/Ctrl+S.
   - İlgi bildirimleri ve parça talepleri: bekleyen / dönüş yapılan sekmeleri, arama, hızlı iletişim.
-  - Her yerden arama (⌘/Ctrl+K ya da /) ve klavye kısayolları (? ile liste; g + o/t/i/b/p ile sayfalar, n ile yeni ilan).
+  - Her yerden arama (⌘/Ctrl+K ya da /) ve klavye kısayolları (? ile liste; g + o/t/i/s/b/p ile sayfalar, n ile yeni ilan).
 - **Favoriler:** ilan kartındaki ve detaydaki kalp ile kaydedilir, başlıkta sayısı görünür, `/favoriler/` sayfasında
   listelenir. Hesap gerekmez; yalnızca tarayıcıda tutulur.
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım

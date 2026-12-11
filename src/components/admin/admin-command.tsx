@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Boxes,
   CornerDownLeft,
   FileText,
   Inbox,
@@ -56,6 +57,13 @@ const pages: Entry[] = [
     title: "İlanlar",
     href: "/yonetim/ilanlar/",
     icon: PackageOpen,
+  },
+  {
+    id: "p-stok",
+    group: "Sayfalar",
+    title: "Stok",
+    href: "/yonetim/stok/",
+    icon: Boxes,
   },
   {
     id: "p-ilgi",

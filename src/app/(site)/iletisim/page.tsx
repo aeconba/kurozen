@@ -15,7 +15,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 const businessRows: Array<{ field: keyof typeof site.business; label: string }> = [
-  { field: "legalName", label: "Ticari unvan / ad soyad" },
+  { field: "legalName", label: "Ticari unvan" },
   { field: "address", label: "Adres" },
   { field: "phone", label: "Telefon" },
   { field: "email", label: "E-posta" },

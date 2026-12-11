@@ -181,6 +181,22 @@ describe("part requests", () => {
     expect(upgradeDb(old).requests).toEqual([]);
   });
 
+  it("moves old flat sample photos to the category renders", () => {
+    const db = seedDb(new Date("2026-12-10T10:00:00.000Z"));
+    const legacy: Db = {
+      ...db,
+      listings: db.listings.map((listing, index) =>
+        index === 0 ? { ...listing, photos: [{ kind: "url", src: "/demo/psu.svg", alt: "x" }, { kind: "stored", id: "p1", alt: "y" }] } : listing,
+      ),
+    };
+    const upgraded = upgradeDb(legacy);
+    expect(upgraded.listings[0]!.photos).toEqual([
+      { kind: "url", src: "/kategoriler/guc-kaynagi.webp", alt: "x" },
+      { kind: "stored", id: "p1", alt: "y" },
+    ]);
+    expect(upgraded.listings[1]).toBe(legacy.listings[1]);
+  });
+
   it("matches published listings by category, budget and words", () => {
     const db = seedDb(new Date("2026-12-10T10:00:00.000Z"));
     const request = { ...base(emptyDb()).requests[0]!, part: "RTX 3070", maxBudget: 20000 };

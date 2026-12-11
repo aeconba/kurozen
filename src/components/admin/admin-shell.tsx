@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Boxes,
   ChevronRight,
   ExternalLink,
   Inbox,
@@ -116,6 +117,12 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
         key: "i",
         also: "/yonetim/ilan/",
       },
+      {
+        href: "/yonetim/stok/",
+        label: "Stok",
+        icon: Boxes,
+        key: "s",
+      },
     ],
   },
   {
@@ -161,6 +168,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["G", "O"], label: "Genel bakış" },
   { keys: ["G", "T"], label: "Teklifler" },
   { keys: ["G", "İ"], label: "İlanlar" },
+  { keys: ["G", "S"], label: "Stok" },
   { keys: ["G", "B"], label: "İlgi bildirimleri" },
   { keys: ["G", "P"], label: "Parça talepleri" },
   { keys: ["N"], label: "Yeni ilan" },

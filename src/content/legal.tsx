@@ -12,7 +12,7 @@ import { site } from "@/lib/site-config";
 
 const Controller = () => (
   <>
-    <BusinessField field="legalName" label="İşletme unvanı / ad soyad" /> (<strong>&ldquo;Kurozen Gear&rdquo;</strong>), adres:{" "}
+    <BusinessField field="legalName" label="İşletme unvanı" /> (<strong>&ldquo;Kurozen Gear&rdquo;</strong>), adres:{" "}
     <BusinessField field="address" label="Adres" />, e-posta: <BusinessField field="email" label="E-posta" />
   </>
 );

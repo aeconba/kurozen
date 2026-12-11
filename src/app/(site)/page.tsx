@@ -15,6 +15,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { Logo } from "@/components/brand";
+import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
 import { Container, SectionHeader } from "@/components/section";
 import { OfferStatusBadge } from "@/components/ui/badge";
@@ -234,6 +235,9 @@ export default function HomePage() {
               </Link>
             }
           />
+          <nav aria-label="Kategoriler" className="mt-10">
+            <CategoryLinks />
+          </nav>
           <div className="mt-12">
             <FeaturedListings />
           </div>

@@ -4,8 +4,8 @@
  * records; nothing here is invented.
  */
 import { fold } from "./domain";
-import { categoryLabel, formatPrice, listingStatusLabel, offerStatusLabel } from "./labels";
-import type { Db, OfferStatus } from "./types";
+import { categories, categoryLabel, formatPrice, listingStatusLabel, offerStatusLabel } from "./labels";
+import type { Db, Listing, ListingCategory, OfferStatus } from "./types";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -150,6 +150,58 @@ export const inventory = (db: Db) => {
       .length,
   };
 };
+
+/** Listings that are physically in hand: published or still a draft. Sold and removed ones are not counted. */
+export const inHand = (listing: Listing) => listing.status === "yayinda" || listing.status === "taslak";
+
+export type StockItem = {
+  /** Same title within a category counts as the same part. */
+  title: string;
+  count: number;
+  live: number;
+  drafts: number;
+  value: number;
+  listingIds: string[];
+};
+
+export type CategoryStock = {
+  category: ListingCategory;
+  inHand: number;
+  live: number;
+  drafts: number;
+  sold: number;
+  removed: number;
+  value: number;
+  items: StockItem[];
+};
+
+/** Stock per category, computed from the listings. Categories keep their usual order. */
+export const stockByCategory = (db: Db): CategoryStock[] =>
+  categories.map((category) => {
+    const listings = db.listings.filter((listing) => listing.category === category);
+    const held = listings.filter(inHand);
+    const items = new Map<string, StockItem>();
+    for (const listing of held) {
+      const key = fold(listing.title.trim().replace(/\s+/g, " "));
+      const item = items.get(key) ?? { title: listing.title.trim(), count: 0, live: 0, drafts: 0, value: 0, listingIds: [] };
+      item.count += 1;
+      if (listing.status === "yayinda") item.live += 1;
+      else item.drafts += 1;
+      item.value += listing.price;
+      item.listingIds.push(listing.id);
+      items.set(key, item);
+    }
+    return {
+      category,
+      inHand: held.length,
+      live: held.filter((listing) => listing.status === "yayinda").length,
+      drafts: held.filter((listing) => listing.status === "taslak").length,
+      sold: listings.filter((listing) => listing.status === "satildi").length,
+      removed: listings.filter((listing) => listing.status === "kaldirildi").length,
+      value: held.reduce((sum, listing) => sum + listing.price, 0),
+      items: [...items.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, "tr")),
+    };
+  });
 
 export type SearchResult = {
   id: string;

@@ -1,4 +1,4 @@
-import { categoryLabel } from "./labels";
+import { categoryImage, categoryLabel } from "./labels";
 import type {
   Db,
   Interest,
@@ -17,7 +17,35 @@ import type {
 export const emptyDb = (): Db => ({ version: 1, offerSeq: 0, listings: [], offers: [], interests: [], requests: [] });
 
 /** Fills in collections added after a visitor's data was first saved, so older demo data keeps loading. */
-export const upgradeDb = (db: Db): Db => ({ ...db, requests: Array.isArray(db.requests) ? db.requests : [] });
+/** Sample photos used to be flat SVGs under /demo/; they are now category renders. */
+const legacyDemoPhotos: Record<string, ListingCategory> = {
+  sistem: "hazir-sistem",
+  "ekran-karti": "ekran-karti",
+  islemci: "islemci",
+  ram: "ram",
+  ssd: "depolama",
+  psu: "guc-kaynagi",
+};
+
+const upgradePhotos = <T extends { photos?: Photo[] }>(item: T): T => {
+  if (!item.photos?.some((photo) => photo.kind === "url" && photo.src.startsWith("/demo/"))) return item;
+  return {
+    ...item,
+    photos: (item.photos ?? []).map((photo) => {
+      if (photo.kind !== "url") return photo;
+      const legacy = /^\/demo\/([a-z-]+)\.svg$/.exec(photo.src)?.[1];
+      const category = legacy ? legacyDemoPhotos[legacy] : undefined;
+      return category ? { ...photo, src: categoryImage(category) } : photo;
+    }),
+  };
+};
+
+export const upgradeDb = (db: Db): Db => ({
+  ...db,
+  listings: db.listings.map(upgradePhotos),
+  offers: db.offers.map(upgradePhotos),
+  requests: Array.isArray(db.requests) ? db.requests : [],
+});
 
 export const newId = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;

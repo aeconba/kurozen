@@ -7,6 +7,7 @@ import {
   isStale,
   neighbors,
   pipeline,
+  stockByCategory,
   timeAgo,
   workQueue,
 } from "./admin";
@@ -168,3 +169,24 @@ describe("helpers", () => {
     expect(listing.title).toBe(`${source.title} (kopya)`);
   });
 });
+
+describe("stockByCategory", () => {
+  it("counts drafts and published listings per category and groups the same part", () => {
+    const now = "2026-12-10T10:00:00.000Z";
+    let db = seedDb(new Date(now));
+    const gpu = db.listings.find((listing) => listing.category === "ekran-karti")!;
+    db = duplicateListing(db, gpu.id, "kopya-1", now).db;
+    db = { ...db, listings: db.listings.map((listing) => (listing.id === "kopya-1" ? { ...listing, title: gpu.title } : listing)) };
+    const stock = stockByCategory(db);
+    const gpus = stock.find((row) => row.category === "ekran-karti")!;
+    expect(gpus.inHand).toBe(2);
+    expect(gpus.live).toBe(1);
+    expect(gpus.drafts).toBe(1);
+    expect(gpus.items).toEqual([expect.objectContaining({ title: gpu.title, count: 2, live: 1, drafts: 1, value: gpu.price * 2 })]);
+    const psu = stock.find((row) => row.category === "guc-kaynagi")!;
+    expect(psu.inHand).toBe(0);
+    expect(psu.sold).toBe(1);
+    expect(stock.map((row) => row.category)).toHaveLength(9);
+  });
+});
+

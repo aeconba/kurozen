@@ -1,6 +1,7 @@
 import { changeOfferStatus, createOffer, emptyDb, saveListing, type ListingInput } from "./domain";
 import { emptyOfferFields } from "./validation";
-import type { Db, OfferFields, Photo } from "./types";
+import { categoryImage } from "./labels";
+import type { Db, ListingCategory, OfferFields, Photo } from "./types";
 
 /**
  * Örnek (demo) veriler. Tamamı "Örnek" etiketiyle gösterilir; gerçek ilan,
@@ -9,7 +10,7 @@ import type { Db, OfferFields, Photo } from "./types";
 
 export const DEMO_SELLER_PHONE = "5550001122";
 
-const img = (name: string, alt: string): Photo => ({ kind: "url", src: `/demo/${name}.svg`, alt });
+const img = (category: ListingCategory, alt: string): Photo => ({ kind: "url", src: categoryImage(category), alt });
 
 const daysAgo = (now: Date, days: number, hour = 11) => {
   const date = new Date(now);
@@ -38,7 +39,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Anakart", value: "B550 yonga setli ATX" },
         { label: "Güç kaynağı", value: "650 W 80+ Bronze" },
       ],
-      photos: [img("sistem", "Örnek oyun sistemi kasası"), img("ekran-karti", "Sistemdeki ekran kartı")],
+      photos: [img("hazir-sistem", "Örnek oyun sistemi kasası"), img("ekran-karti", "Sistemdeki ekran kartı")],
       status: "yayinda",
       featured: true,
     },
@@ -116,7 +117,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Arayüz", value: "PCIe 3.0 x4 NVMe" },
         { label: "Form faktörü", value: "M.2 2280" },
       ],
-      photos: [img("ssd", "Örnek NVMe SSD")],
+      photos: [img("depolama", "Örnek NVMe SSD")],
       status: "yayinda",
       featured: false,
     },
@@ -135,7 +136,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Güç", value: "650 W" },
         { label: "Verimlilik", value: "80+ Gold" },
       ],
-      photos: [img("psu", "Örnek modüler güç kaynağı")],
+      photos: [img("guc-kaynagi", "Örnek modüler güç kaynağı")],
       status: "satildi",
       featured: false,
     },
@@ -189,7 +190,7 @@ export const seedDb = (now: Date): Db => {
         expectedPrice: "38.000",
         description: "Taşındığım için satıyorum.",
       }),
-      photos: [img("sistem", "Gönderilen sistemin önden görünümü"), img("ekran-karti", "Gönderilen ekran kartı")],
+      photos: [img("hazir-sistem", "Gönderilen sistemin önden görünümü"), img("ekran-karti", "Gönderilen ekran kartı")],
       steps: [
         { days: 8, status: "kabul-edildi" as const, message: "Sistemi inceledik, teklifimizi aşağıda görebilirsin. Teslim için seninle iletişime geçeceğiz.", quotedPrice: 34000 },
       ],
@@ -208,7 +209,7 @@ export const seedDb = (now: Date): Db => {
         knownIssues: "Ön USB girişlerinden biri çalışmıyor.",
         expectedPrice: "14.000",
       }),
-      photos: [img("sistem", "Gönderilen sistem")],
+      photos: [img("hazir-sistem", "Gönderilen sistem")],
       steps: [
         { days: 4, status: "bilgi-bekleniyor" as const, message: "Güç kaynağının etiketinin ve ekran kartının arka yüzünün fotoğrafını ekleyebilir misin?" },
       ],
@@ -226,7 +227,7 @@ export const seedDb = (now: Date): Db => {
         usage: "Bir buçuk yıl.",
         expectedPrice: "17.500",
       }),
-      photos: [img("sistem", "Gönderilen sistem")],
+      photos: [img("hazir-sistem", "Gönderilen sistem")],
       steps: [],
     },
     {
@@ -243,7 +244,7 @@ export const seedDb = (now: Date): Db => {
         knownIssues: "Zaman zaman açılmıyor.",
         expectedPrice: "9.000",
       }),
-      photos: [img("sistem", "Gönderilen eski sistem")],
+      photos: [img("hazir-sistem", "Gönderilen eski sistem")],
       steps: [{ days: 11, status: "reddedildi" as const, message: "Şu an bu nesil parçaları almıyoruz. İlgin için teşekkürler." }],
     },
   ];

@@ -5,13 +5,14 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { useDb } from "@/lib/client-store";
 import { queryListings, type ListingQuery, type ListingSort } from "@/lib/domain";
-import { categories, categoryLabel, conditionLabel, conditions } from "@/lib/labels";
+import { categories, conditionLabel, conditions } from "@/lib/labels";
 import type { ListingCategory, ListingCondition } from "@/lib/types";
 import { parsePrice } from "@/lib/validation";
 import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyState } from "../ui/states";
 import { inputClass } from "../ui/styles";
+import { CategoryPicker } from "./category-tiles";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
 
 const sortLabels: Record<ListingSort, string> = {
@@ -87,35 +88,6 @@ export const ListingsExplorer = () => {
 
   const filters = (
     <div className="flex flex-col gap-8">
-      <fieldset>
-        <legend className="eyebrow">Kategori</legend>
-        <ul className="mt-3 flex flex-col gap-0.5">
-          {[{ value: "", label: "Tümü", count: null }, ...categories.map((c) => ({ value: c, label: categoryLabel[c], count: counts?.[c] ?? 0 }))].map(
-            (option) => (
-              <li key={option.value || "tumu"}>
-                <label
-                  className={cn(
-                    "relative flex cursor-pointer items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
-                    query.category === option.value ? "bg-raised font-semibold text-fg" : "text-muted hover:bg-surface hover:text-fg",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="kategori"
-                    value={option.value}
-                    checked={query.category === option.value}
-                    onChange={() => update({ kategori: option.value || null })}
-                    className="sr-only"
-                  />
-                  {option.label}
-                  {option.count !== null && <span className="text-xs tabular-nums text-subtle">{option.count}</span>}
-                </label>
-              </li>
-            ),
-          )}
-        </ul>
-      </fieldset>
-
       <fieldset>
         <legend className="eyebrow">Kondisyon</legend>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -202,7 +174,7 @@ export const ListingsExplorer = () => {
   );
 
   return (
-    <div className="grid gap-x-10 lg:grid-cols-[260px_1fr]">
+    <div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[260px_minmax(0,1fr)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:col-start-2">
         <div className="relative flex-1">
           <label htmlFor={ids.search} className="sr-only">
@@ -261,6 +233,9 @@ export const ListingsExplorer = () => {
       </aside>
 
       <div className="min-w-0 lg:col-start-2">
+        <div className="mt-6">
+          <CategoryPicker value={query.category} counts={counts} onChange={(value) => update({ kategori: value || null })} />
+        </div>
         <p aria-live="polite" className="mt-6 text-sm text-subtle">
           {results === null ? "İlanlar yükleniyor…" : `${results.length} ilan`}
         </p>

@@ -250,8 +250,8 @@ export const AdminOverview = () => {
           <Panel
             title="Stok"
             action={
-              <Link href="/yonetim/ilanlar/" className="text-xs font-semibold hover:underline">
-                İlanlar
+              <Link href="/yonetim/stok/" className="text-xs font-semibold hover:underline">
+                Parça bazında gör
               </Link>
             }
           >
