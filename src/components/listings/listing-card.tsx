@@ -1,6 +1,9 @@
 "use client";
 
+import { Heart } from "lucide-react";
 import Link from "next/link";
+import { useDb } from "@/lib/client-store";
+import { statsOf } from "@/lib/domain";
 import { categoryLabel, conditionLabel, formatPrice } from "@/lib/labels";
 import type { Listing } from "@/lib/types";
 import { PhotoView } from "../photo";
@@ -12,6 +15,8 @@ export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing
   const sold = listing.status === "satildi";
   const Heading = headingLevel;
   const keySpecs = listing.specs.slice(0, 3);
+  const db = useDb();
+  const favorites = db ? statsOf(db, listing.id).favorites : 0;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-line bg-canvas transition-colors duration-200 hover:border-line-strong">
       <div className="relative">
@@ -46,7 +51,16 @@ export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing
           <p className={cn("font-display text-xl font-bold tabular-nums", sold && "text-subtle line-through decoration-1")}>
             {formatPrice(listing.price)}
           </p>
-          <p className="text-xs text-subtle">Durum: {conditionLabel[listing.condition]}</p>
+          <p className="flex items-center gap-2.5 text-xs text-subtle">
+            {favorites > 0 && (
+              <span className="inline-flex items-center gap-1 tabular-nums text-muted" title={`${favorites} kişi favorilerine ekledi`}>
+                <Heart className="size-3.5 fill-current" aria-hidden />
+                {favorites}
+                <span className="sr-only">kişi favorilerine ekledi</span>
+              </span>
+            )}
+            Durum: {conditionLabel[listing.condition]}
+          </p>
         </div>
       </div>
       <span

@@ -7,6 +7,10 @@ import {
   partRequestsOf,
   setPartRequestHandled,
   upgradeDb,
+  deleteListing,
+  recordFavorite,
+  recordListingView,
+  statsOf,
   addInternalNote,
   addSellerReply,
   changeOfferStatus,
@@ -203,5 +207,24 @@ describe("part requests", () => {
     expect(matchingListings(db, request).map((listing) => listing.id)).toEqual(["ornek-rtx-3070"]);
     expect(matchingListings(db, { ...request, maxBudget: 10000 })).toHaveLength(0);
     expect(matchingListings(db, { ...request, part: "RX 7900" })).toHaveLength(0);
+  });
+});
+
+describe("listing stats", () => {
+  it("counts views and favorites per listing, never below zero, and forgets deleted listings", () => {
+    let db = seedDb(new Date("2026-12-10T10:00:00.000Z"));
+    const id = db.listings[0]!.id;
+    expect(statsOf(db, id)).toEqual({ views: 0, favorites: 0 });
+    db = recordListingView(recordListingView(db, id), id);
+    db = recordFavorite(db, id, true);
+    db = recordFavorite(recordFavorite(db, id, false), id, false);
+    expect(statsOf(db, id)).toEqual({ views: 2, favorites: 0 });
+    expect(recordListingView(db, "yok")).toBe(db);
+    expect(deleteListing(db, id).stats[id]).toBeUndefined();
+  });
+
+  it("starts old saved data with empty stats", () => {
+    const old = { ...emptyDb(), stats: undefined } as unknown as Db;
+    expect(upgradeDb(old).stats).toEqual({});
   });
 });

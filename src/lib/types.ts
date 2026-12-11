@@ -113,6 +113,9 @@ export type PartRequest = {
   handled: boolean;
 };
 
+/** Per-listing counters. Only real events are counted; nothing is seeded. */
+export type ListingStats = { views: number; favorites: number };
+
 export type Db = {
   version: 1;
   offerSeq: number;
@@ -120,4 +123,6 @@ export type Db = {
   offers: Offer[];
   interests: Interest[];
   requests: PartRequest[];
+  /** Keyed by listing id. */
+  stats: Record<string, ListingStats>;
 };

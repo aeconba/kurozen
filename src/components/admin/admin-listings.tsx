@@ -1,12 +1,12 @@
 "use client";
 
-import { CopyPlus, Eye, ImageOff, PackageOpen, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { CopyPlus, Eye, Heart, ImageOff, PackageOpen, Pencil, Plus, Search, Star, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { withBase } from "@/lib/base-path";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { deleteListing, duplicateListing, fold, newId, setListingStatus } from "@/lib/domain";
+import { deleteListing, duplicateListing, fold, newId, setListingStatus, statsOf } from "@/lib/domain";
 import { categories, categoryLabel, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
 import { removePhotos } from "@/lib/photos";
 import type { Listing, ListingCategory, ListingStatus } from "@/lib/types";
@@ -21,11 +21,13 @@ import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
 import { FilterTabs, RelativeTime } from "./admin-ui";
 
-type Sort = "guncel" | "fiyat-yuksek" | "fiyat-dusuk";
+type Sort = "guncel" | "fiyat-yuksek" | "fiyat-dusuk" | "en-cok-goruntulenen" | "en-cok-favori";
 const sortLabels: Record<Sort, string> = {
   guncel: "Son güncellenen",
   "fiyat-yuksek": "Fiyat (yüksek)",
   "fiyat-dusuk": "Fiyat (düşük)",
+  "en-cok-goruntulenen": "En çok görüntülenen",
+  "en-cok-favori": "En çok favorilenen",
 };
 
 const statusDot: Record<ListingStatus, string> = {
@@ -129,13 +131,13 @@ export const AdminListings = () => {
           (!category || listing.category === category) &&
           (!text || fold(`${listing.title} ${listing.summary}`).includes(text)),
       )
-      .sort((a, b) =>
-        sort === "fiyat-yuksek"
-          ? b.price - a.price
-          : sort === "fiyat-dusuk"
-            ? a.price - b.price
-            : b.updatedAt.localeCompare(a.updatedAt),
-      );
+      .sort((a, b) => {
+        if (sort === "fiyat-yuksek") return b.price - a.price;
+        if (sort === "fiyat-dusuk") return a.price - b.price;
+        if (sort === "en-cok-goruntulenen") return statsOf(db, b.id).views - statsOf(db, a.id).views;
+        if (sort === "en-cok-favori") return statsOf(db, b.id).favorites - statsOf(db, a.id).favorites;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
   }, [db, q, status, category, sort]);
 
   const confirmDelete = () => {
@@ -317,6 +319,18 @@ export const AdminListings = () => {
                     <th scope="col" className="px-4 py-3 font-medium">
                       Durum
                     </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      <span title="Görüntülenme" className="inline-flex items-center gap-1">
+                        <Eye className="size-3.5" aria-hidden />
+                        <span className="sr-only">Görüntülenme</span>
+                      </span>
+                    </th>
+                    <th scope="col" className="px-4 py-3 text-right font-medium">
+                      <span title="Favori" className="inline-flex items-center gap-1">
+                        <Heart className="size-3.5" aria-hidden />
+                        <span className="sr-only">Favori</span>
+                      </span>
+                    </th>
                     <th scope="col" className="px-4 py-3 font-medium">
                       Güncellendi
                     </th>
@@ -356,6 +370,8 @@ export const AdminListings = () => {
                       <td className="px-4 py-3">
                         <StatusSelect listing={listing} />
                       </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsOf(db!, listing.id).views}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsOf(db!, listing.id).favorites}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted">
                         <RelativeTime iso={listing.updatedAt} />
                       </td>
@@ -385,6 +401,18 @@ export const AdminListings = () => {
                       <p className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-subtle">
                         {categoryLabel[listing.category]}
                         <Flags listing={listing} />
+                      </p>
+                      <p className="mt-1 flex items-center gap-3 text-xs tabular-nums text-muted">
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="size-3.5" aria-hidden />
+                          {statsOf(db!, listing.id).views}
+                          <span className="sr-only">görüntülenme</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="size-3.5" aria-hidden />
+                          {statsOf(db!, listing.id).favorites}
+                          <span className="sr-only">favori</span>
+                        </span>
                       </p>
                     </div>
                   </div>

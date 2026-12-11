@@ -10,11 +10,20 @@ import type {
   OfferEvent,
   OfferFields,
   OfferStatus,
+  ListingStats,
   PartRequest,
   Photo,
 } from "./types";
 
-export const emptyDb = (): Db => ({ version: 1, offerSeq: 0, listings: [], offers: [], interests: [], requests: [] });
+export const emptyDb = (): Db => ({
+  version: 1,
+  offerSeq: 0,
+  listings: [],
+  offers: [],
+  interests: [],
+  requests: [],
+  stats: {},
+});
 
 /** Fills in collections added after a visitor's data was first saved, so older demo data keeps loading. */
 /** Sample photos used to be flat SVGs under /demo/; they are now category renders. */
@@ -45,6 +54,7 @@ export const upgradeDb = (db: Db): Db => ({
   listings: db.listings.map(upgradePhotos),
   offers: db.offers.map(upgradePhotos),
   requests: Array.isArray(db.requests) ? db.requests : [],
+  stats: db.stats && typeof db.stats === "object" ? db.stats : {},
 });
 
 export const newId = (prefix: string) =>
@@ -223,10 +233,36 @@ export const setListingStatus = (db: Db, id: string, status: ListingStatus, now:
   return saveListing(db, { id, input: { ...existing, status }, now }).db;
 };
 
-export const deleteListing = (db: Db, id: string): Db => ({
-  ...db,
-  listings: db.listings.filter((listing) => listing.id !== id),
-});
+export const deleteListing = (db: Db, id: string): Db => {
+  const { [id]: _removed, ...stats } = db.stats;
+  return { ...db, listings: db.listings.filter((listing) => listing.id !== id), stats };
+};
+
+/* ---------------------------------- Stats ---------------------------------- */
+
+const noStats: ListingStats = { views: 0, favorites: 0 };
+
+export const statsOf = (db: Db, listingId: string): ListingStats => db.stats[listingId] ?? noStats;
+
+const bumpStats = (db: Db, listingId: string, change: Partial<ListingStats>): Db => {
+  if (!db.listings.some((listing) => listing.id === listingId)) return db;
+  const current = statsOf(db, listingId);
+  return {
+    ...db,
+    stats: {
+      ...db.stats,
+      [listingId]: {
+        views: Math.max(0, current.views + (change.views ?? 0)),
+        favorites: Math.max(0, current.favorites + (change.favorites ?? 0)),
+      },
+    },
+  };
+};
+
+export const recordListingView = (db: Db, listingId: string): Db => bumpStats(db, listingId, { views: 1 });
+
+export const recordFavorite = (db: Db, listingId: string, added: boolean): Db =>
+  bumpStats(db, listingId, { favorites: added ? 1 : -1 });
 
 export const isPublic = (listing: Listing) => listing.status === "yayinda" || listing.status === "satildi";
 

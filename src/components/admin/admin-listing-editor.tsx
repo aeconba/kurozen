@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Plus, Share2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Plus, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { newId, saveListing } from "@/lib/domain";
+import { newId, saveListing, statsOf } from "@/lib/domain";
 import {
   categories,
   categoryLabel,
@@ -56,6 +56,33 @@ const toDraft = (listing?: Listing): Draft => ({
   status: listing?.status ?? "taslak",
   featured: listing?.featured ?? false,
 });
+
+const StatsPanel = ({ listingId }: { listingId: string }) => {
+  const db = useDb();
+  const stats = db ? statsOf(db, listingId) : { views: 0, favorites: 0 };
+  return (
+    <Panel title="İlgi">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-line">
+        {[
+          { label: "Görüntülenme", value: stats.views, icon: Eye },
+          { label: "Favoriye ekleyen", value: stats.favorites, icon: Heart },
+        ].map(({ label, value, icon: Icon }) => (
+          <div key={label} className="bg-canvas px-5 py-4">
+            <dt className="flex items-center gap-1.5 text-xs text-muted">
+              <Icon className="size-3.5" aria-hidden />
+              {label}
+            </dt>
+            <dd className="mt-1.5 font-display text-2xl font-bold tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="border-t border-line px-5 py-3 text-xs text-subtle">
+        Favori sayısı ilan sayfasında herkese görünür (0 iken gösterilmez). Demo sürümde sayılar yalnızca bu tarayıcıdaki
+        ziyaretlerden gelir.
+      </p>
+    </Panel>
+  );
+};
 
 const Editor = ({ listing }: { listing?: Listing }) => {
   const router = useRouter();
@@ -493,6 +520,8 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               ))}
             </ul>
           </Panel>
+
+          {listing && <StatsPanel listingId={listing.id} />}
 
           <Panel title="Kart önizlemesi">
             <div className="p-5">

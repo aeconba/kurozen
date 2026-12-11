@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { seedDb } from "./seed";
-import { upgradeDb } from "./domain";
+import { recordFavorite, recordListingView, upgradeDb } from "./domain";
 import type { Db } from "./types";
 
 /**
@@ -184,7 +184,28 @@ export const toggleFavorite = (listingId: string) => {
   const current = favoritesValue.read();
   const isFavorite = current.includes(listingId);
   favoritesValue.write(isFavorite ? current.filter((id) => id !== listingId) : [listingId, ...current]);
+  try {
+    mutateDb((db) => recordFavorite(db, listingId, !isFavorite));
+  } catch {
+    // The counter is best effort; the visitor's own favorite list is already saved.
+  }
   return !isFavorite;
+};
+
+/* ---------------------------------- Views ---------------------------------- */
+
+const VIEWED_KEY = "kurozen:goruntulenen";
+
+/** Counts one view per listing per browser tab session, so refreshing does not inflate the number. */
+export const recordView = (listingId: string) => {
+  try {
+    const seen = parseJson<string[]>(window.sessionStorage.getItem(VIEWED_KEY)) ?? [];
+    if (seen.includes(listingId)) return;
+    window.sessionStorage.setItem(VIEWED_KEY, JSON.stringify([...seen, listingId]));
+    mutateDb((db) => recordListingView(db, listingId));
+  } catch {
+    // Storage unavailable: skip counting rather than break the page.
+  }
 };
 
 export const clearFavorites = () => favoritesValue.write(null);
