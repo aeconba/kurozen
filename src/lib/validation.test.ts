@@ -3,6 +3,9 @@ import {
   validatePartRequest,
   emptyOfferFields,
   formatTrPhone,
+  formatPhoneIntl,
+  normalizePhone,
+  phoneHref,
   maskPhone,
   normalizeTrPhone,
   parsePrice,
@@ -109,5 +112,28 @@ describe("validatePartRequest", () => {
     expect(Object.keys(validatePartRequest({ part: "x", maxBudget: "çok", name: "", phone: "123", consent: false })).sort()).toEqual(
       ["consent", "maxBudget", "name", "part", "phone"],
     );
+  });
+});
+
+describe("international phone numbers", () => {
+  it("keeps Turkish numbers in the 10-digit form", () => {
+    expect(normalizePhone("0532 123 45 67", "90")).toBe("5321234567");
+    expect(normalizePhone("0532 123 45 67")).toBe("5321234567");
+  });
+
+  it("stores other countries with their dial code", () => {
+    expect(normalizePhone("01512 3456789", "49")).toBe("+4915123456789");
+    expect(normalizePhone("+49 1512 3456789", "49")).toBe("+4915123456789");
+    expect(normalizePhone("+31 612345678", "49")).toBeNull();
+    expect(normalizePhone("123", "49")).toBeNull();
+  });
+
+  it("formats, masks and links both forms", () => {
+    expect(formatTrPhone("+4915123456789")).toBe("+49 151 234 567 89");
+    expect(maskPhone("+4915123456789")).toBe("+49 *** 89");
+    expect(maskPhone("5321234567")).toBe("0532 *** ** 67");
+    expect(formatPhoneIntl("5321234567")).toBe("+90 532 123 45 67");
+    expect(phoneHref("5321234567")).toBe("tel:+905321234567");
+    expect(phoneHref("+4915123456789")).toBe("tel:+4915123456789");
   });
 });

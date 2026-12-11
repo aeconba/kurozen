@@ -23,7 +23,7 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
   if (!db || !requests) return null;
 
   return (
-    <section aria-labelledby="taleplerim">
+    <section id="parca-taleplerim" aria-labelledby="taleplerim" className="scroll-mt-32">
       <div className="flex items-end justify-between gap-4">
         <h2 id="taleplerim" className="font-display text-2xl font-bold">
           Parça taleplerim

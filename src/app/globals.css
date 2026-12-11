@@ -185,6 +185,77 @@
   }
 }
 
+/*
+ * Logo splash. Plain page background + the wordless mark; a two-beat scale pulse, no glow.
+ * "boot": server-rendered first paint, with a CSS failsafe so it can never stick if scripts fail.
+ */
+.kz-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s linear 0s;
+}
+.kz-splash[data-state="boot"] {
+  animation: kz-splash-failsafe 300ms ease-out 8s forwards;
+}
+.kz-splash[data-state="hidden"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 320ms var(--ease-out-soft),
+    visibility 0s linear 320ms;
+}
+.kz-splash__mark {
+  width: clamp(84px, 22vw, 128px);
+  animation: kz-heartbeat 1.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+  will-change: transform;
+}
+.kz-splash__mark img {
+  width: 100%;
+  height: auto;
+}
+
+@keyframes kz-heartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.07);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.045);
+  }
+  60% {
+    transform: scale(1);
+  }
+}
+
+@keyframes kz-splash-failsafe {
+  to {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kz-splash__mark {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

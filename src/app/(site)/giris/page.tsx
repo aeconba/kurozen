@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PhoneLogin } from "@/components/account/phone-login";
+import { Logo } from "@/components/brand";
 import { Container } from "@/components/section";
 import { LoadingBlock } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
+import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
   title: "Giriş yap",
@@ -12,25 +14,41 @@ export const metadata: Metadata = pageMeta({
   noindex: true,
 });
 
+const points = [
+  "Numaran hesabının kimliğidir; aynı numarayla her girişte tekliflerini görürsün.",
+  "Teklif göndermek ve durumunu takip etmek için giriş yeterli.",
+  "Demo sürümde SMS gönderilmez, kod ekranda gösterilir.",
+];
+
 export default function LoginPage() {
   return (
-    <Container className="grid gap-12 py-14 lg:grid-cols-[1fr_1.1fr] lg:py-20">
-      <div>
-        <p className="eyebrow">Hesap</p>
-        <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl">Telefonunla giriş yap</h1>
-        <p className="mt-4 max-w-md text-base leading-relaxed text-muted">
-          Şifre yok. Numarana gelen tek kullanımlık kodla giriş yaparsın; teklif göndermek ve tekliflerinin durumunu görmek
-          için hesabını kullanırsın.
-        </p>
-        <ul className="mt-8 flex max-w-md flex-col gap-3 border-t border-line pt-6 text-sm text-muted">
-          <li>Numaran hesabının kimliğidir; aynı numarayla her girişte tekliflerini görürsün.</li>
-          <li>Demo sürümde SMS gönderilmez, kod ekranda gösterilir.</li>
-        </ul>
-      </div>
-      <div className="rounded-2xl border border-line p-6 sm:p-8">
-        <Suspense fallback={<LoadingBlock rows={2} />}>
-          <PhoneLogin />
-        </Suspense>
+    <Container className="py-8 sm:py-14 lg:py-20">
+      <div className="grid overflow-hidden rounded-2xl border border-line lg:grid-cols-[0.9fr_1.1fr]">
+        <aside className="dark flex flex-col justify-between gap-10 bg-canvas p-6 text-fg sm:p-10 lg:p-12">
+          <div>
+            <p className="eyebrow">Hesap</p>
+            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+              Telefonunla giriş yap
+            </h1>
+            <ul className="mt-6 hidden max-w-sm flex-col gap-3 text-sm leading-relaxed text-muted sm:flex">
+              {points.map((point) => (
+                <li key={point} className="flex gap-3">
+                  <span aria-hidden className="mt-2 h-px w-3 shrink-0 bg-line-strong" />
+                  {point}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex items-center gap-5 lg:flex-col lg:items-start lg:gap-6">
+            <Logo kind="mark" tone="white" alt="" className="w-16 sm:w-20 lg:w-28" />
+            <p className="font-display text-xl font-extrabold tracking-tight sm:text-2xl">{site.slogan}</p>
+          </div>
+        </aside>
+        <div className="p-6 sm:p-10 lg:p-12">
+          <Suspense fallback={<LoadingBlock rows={2} />}>
+            <PhoneLogin />
+          </Suspense>
+        </div>
       </div>
     </Container>
   );

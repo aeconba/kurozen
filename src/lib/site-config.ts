@@ -7,6 +7,8 @@ export const site = {
   name: "Kurozen Gear",
   domain: "kurozen.tr",
   url: "https://kurozen.tr",
+  /** Marka sloganı. Noktalama ve büyük/küçük harf aynen korunur; CSS ile büyük harfe çevrilmez. */
+  slogan: "Rule the dark.",
   serviceArea: "Antalya",
   description:
     "Kurozen Gear, Antalya'da ikinci el bilgisayar sistemleri ve donanım parçaları alır, satar. Sistemini bilgileriyle gönder ya da yayındaki ilanlara göz at.",

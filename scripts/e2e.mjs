@@ -49,6 +49,45 @@ const SELLER = "0532 111 22 33";
 const TITLE = "E2E Test Sistemi i5 RTX";
 let offerNumber = "";
 
+await step("Açılış logosu: yalnızca logo, erişilebilir durum, sayfa hazır olunca kaybolur", async () => {
+  await page.goto(`${BASE}/`, { waitUntil: "commit" });
+  const splash = page.locator("#kz-splash");
+  if ((await splash.getAttribute("role")) !== "status") throw new Error("splash role=status değil");
+  const text = (await splash.innerText()).trim();
+  if (/Rule the dark/i.test(text)) throw new Error("splash içinde slogan var");
+  await page.waitForSelector("#kz-splash[data-state=hidden]", { state: "attached", timeout: 5000 });
+  if (await splash.isVisible()) throw new Error("splash gizlenmedi");
+});
+
+await step("Hareketi azalt ayarında logo sabit durur", async () => {
+  const reduced = await browser.newContext({ reducedMotion: "reduce" });
+  const reducedPage = await reduced.newPage();
+  await reducedPage.goto(`${BASE}/`, { waitUntil: "commit" });
+  const animation = await reducedPage.locator(".kz-splash__mark").evaluate((node) => getComputedStyle(node).animationName);
+  await reduced.close();
+  if (animation !== "none") throw new Error(`animasyon: ${animation}`);
+});
+
+await step("Slogan ana sayfada, girişte ve footer'da; sürüm footer'da", async () => {
+  await go("/");
+  if ((await page.getByText("Rule the dark.", { exact: true }).count()) < 2) throw new Error("ana sayfada slogan eksik");
+  await expectVisible(page.getByText(/^Sürüm v\d+\.\d+\.\d+ · demo$/));
+  await go("/giris/");
+  if ((await page.getByText("Rule the dark.", { exact: true }).count()) < 2) throw new Error("girişte slogan eksik");
+});
+
+await step("Giriş: ülke kodu varsayılan +90, değiştirilebilir, adım göstergesi", async () => {
+  await go("/giris/");
+  const dial = page.getByLabel("Ülke kodu");
+  if ((await dial.inputValue()) !== "90") throw new Error("varsayılan ülke kodu +90 değil");
+  await expectVisible(page.locator('[aria-current="step"]', { hasText: "Telefon" }));
+  await dial.selectOption("49");
+  await page.getByLabel("Cep telefonu numaran").fill("12");
+  await page.getByLabel("Cep telefonu numaran").blur();
+  await expectVisible(page.getByText(/ülke kodu olmadan, 6–12 rakam/));
+  await dial.selectOption("90");
+});
+
 await step("Tema ilk ziyarette cihaz ayarını izler, değişiklik hatırlanır", async () => {
   await go("/");
   if (await page.evaluate(() => document.documentElement.classList.contains("dark"))) throw new Error("açık temada başlamalıydı");
@@ -94,10 +133,10 @@ await step("Telefonla giriş (zorunlu onay olmadan ilerlemez, demo kodu)", async
   await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
   await expectVisible(page.getByText("Demo modu: SMS gönderilmedi"));
   await page.getByLabel("Doğrulama kodu").fill("000000");
-  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.getByRole("button", { name: "Doğrula ve giriş yap" }).click();
   await expectVisible(page.getByText(/Kod hatalı/i));
   await page.getByRole("button", { name: "Kodu otomatik doldur" }).click();
-  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.getByRole("button", { name: "Doğrula ve giriş yap" }).click();
   await page.waitForURL(/\/hesabim\//);
 });
 
@@ -304,10 +343,16 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
   if (missing?.status() !== 404) throw new Error("404 sayfası dönmedi");
 });
 
-await step("Çıkış yapılınca hesap sayfası girişe yönlendirir", async () => {
+await step("Çıkış: oturum ve taslak silinir, ana sayfaya döner, bildirim görünür", async () => {
   await go("/hesabim/");
+  await page.evaluate(() => localStorage.setItem("kurozen:offer-draft", JSON.stringify({ fields: { title: "taslak" }, photos: [] })));
   await page.getByRole("button", { name: /Çıkış yap/ }).click();
-  await expectVisible(page.getByRole("link", { name: /Giriş yap/ }));
+  await page.waitForURL(`${BASE}/`);
+  await expectVisible(page.getByText(/Çıkış yapıldı/));
+  const left = await page.evaluate(() => [localStorage.getItem("kurozen:session"), localStorage.getItem("kurozen:offer-draft"), sessionStorage.getItem("kurozen:otp")]);
+  if (left.some((value) => value !== null && value !== "null")) throw new Error(`temizlenmeyen veri: ${left}`);
+  await go("/hesabim/");
+  await expectVisible(page.getByRole("link", { name: /Telefonla giriş yap/ }));
 });
 
 await step("Site verilerini silme (çerez tercihleri)", async () => {

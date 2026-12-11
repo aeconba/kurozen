@@ -8,7 +8,7 @@ import { mutateDb, useDb } from "@/lib/client-store";
 import { addInternalNote, changeOfferStatus } from "@/lib/domain";
 import { formatDateTime, formatPrice, offerStatusLabel } from "@/lib/labels";
 import type { Offer, OfferStatus } from "@/lib/types";
-import { formatTrPhone, parsePrice } from "@/lib/validation";
+import { formatTrPhone, parsePrice, phoneHref } from "@/lib/validation";
 import { OfferSummary } from "../offers/offer-summary";
 import { Timeline } from "../offers/timeline";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
@@ -213,7 +213,7 @@ export const AdminOfferReview = () => {
             </p>
             <h1 className="mt-1.5 font-display text-2xl font-bold sm:text-3xl">{offer.fields.title}</h1>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
-              <a href={`tel:+90${offer.ownerPhone}`} className="inline-flex items-center gap-1.5 tabular-nums hover:text-fg">
+              <a href={phoneHref(offer.ownerPhone)} className="inline-flex items-center gap-1.5 tabular-nums hover:text-fg">
                 <Phone className="size-4" aria-hidden />
                 {formatTrPhone(offer.ownerPhone)}
               </a>

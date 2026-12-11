@@ -58,3 +58,6 @@ export const verifyDemoCode = (phone: string, code: string, now = Date.now()): V
   writePending({ ...pending, attempts });
   return "wrong";
 };
+
+/** Forgets any code waiting to be entered (used on sign-out). */
+export const clearPendingCode = () => writePending(null);

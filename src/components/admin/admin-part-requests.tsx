@@ -7,7 +7,7 @@ import { mutateDb, useDb } from "@/lib/client-store";
 import { deletePartRequest, matchingListings, setPartRequestHandled } from "@/lib/domain";
 import { categoryLabel, formatDateTime, formatPrice } from "@/lib/labels";
 import type { PartRequest } from "@/lib/types";
-import { formatTrPhone } from "@/lib/validation";
+import { formatTrPhone, phoneHref } from "@/lib/validation";
 import { Badge } from "../ui/badge";
 import { Button, IconButton } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -90,7 +90,7 @@ export const AdminPartRequests = () => {
                       </p>
                       <p className="mt-2 text-sm">
                         {request.name}{" "}
-                        <a href={`tel:+90${request.phone}`} className="ml-1 inline-flex items-center gap-1 tabular-nums text-muted hover:text-fg">
+                        <a href={phoneHref(request.phone)} className="ml-1 inline-flex items-center gap-1 tabular-nums text-muted hover:text-fg">
                           <Phone className="size-3.5" aria-hidden />
                           {formatTrPhone(request.phone)}
                         </a>

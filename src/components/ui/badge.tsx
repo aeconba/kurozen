@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { listingStatusLabel, offerStatusLabel } from "@/lib/labels";
 import type { ListingStatus, OfferStatus } from "@/lib/types";
+import { offerStatusStyle } from "../offers/offer-status-style";
 import { cn } from "./cn";
 
 type Tone = "neutral" | "ok" | "warn" | "danger" | "inverse" | "outline";
@@ -33,12 +34,15 @@ const offerTone: Record<OfferStatus, Tone> = {
   reddedildi: "danger",
 };
 
-export const OfferStatusBadge = ({ status }: { status: OfferStatus }) => (
-  <Badge tone={offerTone[status]}>
-    <span aria-hidden className="size-1.5 rounded-full bg-current" />
-    {offerStatusLabel[status]}
-  </Badge>
-);
+export const OfferStatusBadge = ({ status }: { status: OfferStatus }) => {
+  const Icon = offerStatusStyle[status].icon;
+  return (
+    <Badge tone={offerTone[status]}>
+      <Icon aria-hidden className="size-3.5" strokeWidth={2.25} />
+      {offerStatusLabel[status]}
+    </Badge>
+  );
+};
 
 const listingTone: Record<ListingStatus, Tone> = {
   taslak: "outline",

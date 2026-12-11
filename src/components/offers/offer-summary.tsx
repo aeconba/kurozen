@@ -1,6 +1,7 @@
 import type { OfferFields, Photo } from "@/lib/types";
 import { formatPrice } from "@/lib/labels";
 import { parsePrice } from "@/lib/validation";
+import { PhotoGallery } from "../admin/photo-gallery";
 import { PhotoView } from "../photo";
 
 const rows: Array<[keyof OfferFields, string]> = [
@@ -23,7 +24,8 @@ export const expectedPriceText = (fields: OfferFields) => {
 };
 
 /** Read-only view of an offer's details, used before sending and on the offer page. */
-export const OfferSummary = ({ fields, photos }: { fields: OfferFields; photos: Photo[] }) => (
+/** `zoomable` lets the seller open each photo larger (offer page); the form preview keeps plain thumbnails. */
+export const OfferSummary = ({ fields, photos, zoomable = false }: { fields: OfferFields; photos: Photo[]; zoomable?: boolean }) => (
   <div className="flex flex-col gap-6">
     <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
       <p className="font-display text-xl font-bold">{fields.title}</p>
@@ -47,7 +49,13 @@ export const OfferSummary = ({ fields, photos }: { fields: OfferFields; photos: 
         </dd>
       </div>
     </dl>
-    {photos.length > 0 && (
+    {zoomable && photos.length > 0 && (
+      <div>
+        <p className="mb-3 text-sm text-subtle">{photos.length} fotoğraf · büyütmek için birine dokun</p>
+        <PhotoGallery photos={photos} title={fields.title} />
+      </div>
+    )}
+    {!zoomable && photos.length > 0 && (
       <div>
         <p className="text-sm text-subtle">{photos.length} fotoğraf</p>
         <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">

@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
 import { setInterestHandled } from "@/lib/domain";
 import { formatDateTime } from "@/lib/labels";
-import { formatTrPhone } from "@/lib/validation";
+import { formatTrPhone, phoneHref } from "@/lib/validation";
 import { cn } from "../ui/cn";
 import { EmptyState, LoadingBlock } from "../ui/states";
 import { AdminPageHeader } from "./admin-shell";
@@ -72,7 +72,7 @@ export const AdminInterests = () => {
                     <p className="text-xs text-subtle">{formatDateTime(interest.createdAt)}</p>
                     <p className="mt-1 font-semibold">
                       {interest.name}{" "}
-                      <a href={`tel:+90${interest.phone}`} className="ml-1 inline-flex items-center gap-1 text-sm font-normal tabular-nums text-muted hover:text-fg">
+                      <a href={phoneHref(interest.phone)} className="ml-1 inline-flex items-center gap-1 text-sm font-normal tabular-nums text-muted hover:text-fg">
                         <Phone className="size-3.5" aria-hidden />
                         {formatTrPhone(interest.phone)}
                       </a>

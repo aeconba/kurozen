@@ -40,13 +40,24 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 ## Demoyu denemek
 
 - **Giriş:** `/giris/` sayfasında herhangi bir 05xx numarası ya da örnek tekliflerin olduğu demo numarası
-  **0555 000 11 22**. Kod ekranda "Demo modu: SMS gönderilmedi" kutusunda gösterilir.
+  **0555 000 11 22**. Kod ekranda "Demo modu: SMS gönderilmedi" kutusunda gösterilir. Ülke kodu varsayılan +90
+  Türkiye'dir, listeden değiştirilebilir.
 - **Yönetim paneli:** `/yonetim/` → "Demo yönetici olarak devam et".
 - **Sıfırlama:** Yönetim paneli genel bakış sayfasındaki "Demo verilerini sıfırla" ya da `/yasal/cerez/` sayfasındaki
   "Bu tarayıcıdaki site verilerini sil".
 
 ## Neler var
 
+- **Marka:** slogan "Rule the dark." (`site-config.ts` → `slogan`) ana sayfada, giriş ekranında ve footer'da.
+  İlk açılışta, sayfa yenilemede ve giriş / çıkışta yalnızca kelimesiz logo (koyu temada beyaz, açık temada siyah) kısa
+  bir kalp atışı ritmiyle görünür ve sayfa hazır olunca kaybolur. "Hareketi azalt" ayarında logo sabit durur; ekran
+  okuyucuya "Sayfa yükleniyor" / "Giriş yapılıyor" / "Çıkış yapılıyor" bildirilir. Kod: `src/components/splash.tsx`,
+  `src/lib/splash.ts`.
+- **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
+  renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
+  notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
+- **Sürüm:** footer'da "Sürüm v0.2.0 · demo". Tek kaynak `package.json` içindeki `version` alanıdır
+  (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **İlanlar:** arama, kategori / kondisyon / fiyat filtreleri, satılanları gösterme, sıralama; filtreler adres çubuğuna
   yazılır, paylaşılabilir. Detay sayfasında galeri, özellikler, "İlgileniyorum" formu, Instagram DM, bağlantı kopyalama.
@@ -91,6 +102,11 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 - Tüm veriler (`localStorage` ve fotoğraflar için `IndexedDB`) **yalnızca o tarayıcıda** durur. Satıcının gönderdiği
   teklifi yönetici başka bir cihazdan göremez.
 - Doğrulama kodu tarayıcıda üretilir ve ekranda gösterilir; numara sahipliği doğrulanmaz.
+- **Oturum yönetimi gerçek bir sunucu güvenliği sağlamaz.** "Giriş yapıldı" bilgisi yalnızca tarayıcının
+  `localStorage` alanında (`kurozen:session`) tutulur; herkes bunu tarayıcı araçlarıyla değiştirebilir. Çıkış yap; bu
+  kaydı, bekleyen doğrulama kodunu ve gönderilmemiş teklif taslağını (fotoğraflarıyla) bu tarayıcıdan siler, ama iptal
+  edilecek bir sunucu oturumu yoktur. Canlıda oturum sunucuda tutulmalı, `HttpOnly` + `Secure` çerezle taşınmalı ve
+  çıkışta sunucuda geçersiz kılınmalıdır.
 - Yönetim paneline herkes girebilir. Tarayıcıdaki "demo yönetici" işareti bir güvenlik önlemi **değildir**.
 - İlan detayları istemci tarafında `?id=` ile yüklendiği için ilanlar arama motorlarında tek tek indekslenmez.
 - Örnek ilan görselleri temsili çizimlerdir ve üzerlerinde "ÖRNEK GÖRSEL" yazar.

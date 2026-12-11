@@ -6,6 +6,7 @@ import { Notice } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
 import { DEMO_SELLER_PHONE } from "@/lib/seed";
 import { formatTrPhone } from "@/lib/validation";
+import { APP_VERSION } from "@/lib/version";
 
 export const metadata: Metadata = pageMeta({
   title: "Demo hakkında",
@@ -23,12 +24,20 @@ const limits = [
     text: "Telefonla girişte doğrulama kodu ekranda gösterilir. Gerçek bir SMS gönderilmez ve numaranın sana ait olduğu doğrulanmaz.",
   },
   {
+    title: "Oturum yalnızca tarayıcıda",
+    text: "Giriş bilgisi bu tarayıcının depolamasında tutulur ve sunucu tarafında bir güvenlik sağlamaz. Çıkış yaptığında oturum, bekleyen kod ve gönderilmemiş teklif taslağı bu tarayıcıdan silinir.",
+  },
+  {
     title: "Yönetim paneli güvenli değil",
     text: "Yönetim paneline herkes girebilir; erişim kontrolü yalnızca tarayıcıda yapılır. Canlı kullanımda yetkilendirme sunucu tarafında kurulmalıdır.",
   },
   {
     title: "İlanlar ve teklifler örnek",
     text: "“Örnek” etiketli ilanlar ve teklifler gerçek değildir; görseller de temsilidir. Fiyatlar yalnızca arayüzü göstermek içindir.",
+  },
+  {
+    title: `Sürüm v${APP_VERSION}`,
+    text: "Alt bilgideki sürüm numarası yalnızca hangi demo derlemesinin yayında olduğunu gösterir. Bir üretim sürümü ya da güvenlik garantisi anlamına gelmez.",
   },
   {
     title: "Yasal metinler taslak",

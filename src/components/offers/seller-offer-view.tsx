@@ -142,10 +142,10 @@ export const SellerOfferView = ({ session }: { session: Session }) => {
           {offer.status === "bilgi-bekleniyor" && <ReplyForm offer={offer} session={session} />}
           <section aria-labelledby="teklif-bilgileri">
             <h2 id="teklif-bilgileri" className="font-display text-xl font-bold">
-              Gönderdiğin bilgiler
+              Gönderdiğin bileşenler ve fotoğraflar
             </h2>
             <div className="mt-5">
-              <OfferSummary fields={offer.fields} photos={offer.photos} />
+              <OfferSummary fields={offer.fields} photos={offer.photos} zoomable />
             </div>
           </section>
         </div>

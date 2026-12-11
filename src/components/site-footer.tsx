@@ -2,6 +2,7 @@ import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { legalDocs } from "@/content/legal-index";
 import { site } from "@/lib/site-config";
+import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
 import { BusinessField } from "./ui/states";
 
@@ -34,7 +35,8 @@ export const SiteFooter = () => (
     <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-12 lg:px-8">
       <div className="lg:col-span-4">
         <Logo kind="horizontal" className="h-8" />
-        <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted">
+        <p className="mt-6 font-display text-xl font-extrabold tracking-tight text-fg">{site.slogan}</p>
+        <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
           {site.serviceArea} içinde ikinci el bilgisayar sistemleri ve donanım parçaları. Sistemini bilgileriyle gönder ya
           da yayındaki ilanlara göz at.
         </p>
@@ -89,7 +91,16 @@ export const SiteFooter = () => (
           © {new Date().getFullYear()} Kurozen Gear · <BusinessField field="legalName" label="İşletme unvanı" /> ·{" "}
           <BusinessField field="address" label="Adres" />
         </p>
-        <p>Bu site bir demo sürümüdür. İlanlar ve teklifler örnektir.</p>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Bu site bir demo sürümüdür. İlanlar ve teklifler örnektir.</span>
+          <Link
+            href="/demo-hakkinda/"
+            title="Demo derlemesinin sürümü. Üretim ya da güvenlik garantisi anlamına gelmez."
+            className="rounded border border-line px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-subtle transition-colors hover:text-fg"
+          >
+            {versionLabel}
+          </Link>
+        </p>
       </div>
     </div>
   </footer>

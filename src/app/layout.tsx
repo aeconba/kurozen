@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { Splash } from "@/components/splash";
+import { SplashController } from "@/components/splash-controller";
 import { ToastProvider } from "@/components/ui/toast";
 import { site } from "@/lib/site-config";
 import { themeBootScript } from "@/lib/theme";
@@ -43,6 +45,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="tr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <noscript>
+          <style>{`.kz-splash{display:none}`}</style>
+        </noscript>
       </head>
       <body className="min-h-dvh bg-canvas text-fg">
         <a
@@ -51,7 +56,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         >
           İçeriğe geç
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <Splash />
+        <ToastProvider>
+          <SplashController />
+          {children}
+        </ToastProvider>
       </body>
     </html>
   );

@@ -9,10 +9,63 @@ export const normalizeTrPhone = (input: string): string | null => {
   return /^5\d{9}$/.test(digits) ? digits : null;
 };
 
-export const formatTrPhone = (phone: string) =>
-  `0${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 8)} ${phone.slice(8, 10)}`;
+/** Dial codes offered on the login screen. Türkiye is the default. */
+export const dialCodes = [
+  { code: "90", label: "Türkiye" },
+  { code: "49", label: "Almanya" },
+  { code: "31", label: "Hollanda" },
+  { code: "44", label: "Birleşik Krallık" },
+  { code: "994", label: "Azerbaycan" },
+  { code: "7", label: "Rusya" },
+  { code: "380", label: "Ukrayna" },
+  { code: "1", label: "ABD / Kanada" },
+] as const;
 
-export const maskPhone = (phone: string) => `0${phone.slice(0, 3)} *** ** ${phone.slice(8, 10)}`;
+export const DEFAULT_DIAL_CODE = "90";
+
+/**
+ * Account phone numbers are stored as the 10-digit Turkish mobile number (5xxxxxxxxx)
+ * or, for other countries, as "+<dial code><national number>".
+ */
+export const normalizePhone = (input: string, dialCode: string = DEFAULT_DIAL_CODE): string | null => {
+  if (dialCode === DEFAULT_DIAL_CODE) return normalizeTrPhone(input);
+  let digits = input.replace(/[\s()\-.]/g, "");
+  if (digits.startsWith("+")) {
+    if (!digits.startsWith(`+${dialCode}`)) return null;
+    digits = digits.slice(dialCode.length + 1);
+  }
+  digits = digits.replace(/^0+/, "");
+  return /^\d{6,12}$/.test(digits) ? `+${dialCode}${digits}` : null;
+};
+
+const splitInternational = (phone: string) => {
+  const match = [...dialCodes]
+    .sort((a, b) => b.code.length - a.code.length)
+    .find((dial) => phone.startsWith(`+${dial.code}`));
+  const code = match?.code ?? phone.slice(1, 3);
+  return { code, national: phone.slice(code.length + 1) };
+};
+
+export const formatTrPhone = (phone: string) => {
+  if (phone.startsWith("+")) {
+    const { code, national } = splitInternational(phone);
+    return `+${code} ${(national.match(/\d{1,3}/g) ?? []).join(" ")}`;
+  }
+  return `0${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 8)} ${phone.slice(8, 10)}`;
+};
+
+/** Same as formatTrPhone but with the international prefix, e.g. "+90 532 123 45 67". */
+export const formatPhoneIntl = (phone: string) => (phone.startsWith("+") ? formatTrPhone(phone) : `+90 ${formatTrPhone(phone).slice(1)}`);
+
+export const maskPhone = (phone: string) => {
+  if (phone.startsWith("+")) {
+    const { code, national } = splitInternational(phone);
+    return `+${code} *** ${national.slice(-2)}`;
+  }
+  return `0${phone.slice(0, 3)} *** ** ${phone.slice(8, 10)}`;
+};
+
+export const phoneHref = (phone: string) => `tel:${phone.startsWith("+") ? phone : `+90${phone}`}`;
 
 /** Reads a Turkish-formatted whole lira amount ("12.500", "12 500 ₺"). */
 export const parsePrice = (input: string): number | null => {

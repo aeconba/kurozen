@@ -91,84 +91,64 @@ const principles = [
   },
 ];
 
-const HeroVisual = () => (
-  <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-line bg-surface sm:aspect-[5/4]">
-    <div aria-hidden className="grid-lines absolute inset-0 opacity-70" />
-    <div aria-hidden className="absolute inset-x-0 top-[10%] flex justify-center sm:top-[9%]">
-      <Logo kind="mark" alt="" className="w-[64%] max-w-[360px] sm:w-[46%]" />
-    </div>
-    <div className="absolute inset-x-4 bottom-4 rounded-xl border border-line bg-canvas p-4 shadow-xl sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-80 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="eyebrow">Örnek görünüm</p>
-        <OfferStatusBadge status="inceleniyor" />
+const heroFacts = [
+  { icon: MapPin, label: `${site.serviceArea} içi alım ve satış` },
+  { icon: Wallet, label: "Sitede ödeme alınmaz" },
+  { icon: ClipboardList, label: "Teklifin hesabında takip edilir" },
+];
+
+/** Always dark, whatever the theme: the brand's black field with the white mark and the slogan. */
+const Hero = () => (
+  <section aria-labelledby="hero-baslik" className="dark border-b border-line bg-canvas text-fg">
+    <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.45fr_1fr] lg:gap-16 lg:py-28">
+      <div className="animate-[rise-in_500ms_var(--ease-out-soft)_both]">
+        <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
+        <h1
+          id="hero-baslik"
+          className="mt-6 font-display text-[2.75rem] font-extrabold uppercase leading-[0.98] tracking-tight sm:text-6xl lg:text-[3.5rem] xl:text-[4rem]"
+        >
+          Sistemini sat.
+          <br />
+          <span className="text-subtle">Parçanı bul.</span>
+        </h1>
+        <p className="mt-7 max-w-lg text-lg leading-relaxed text-muted">
+          Kurozen Gear, {site.serviceArea}&rsquo;da ikinci el bilgisayar sistemleri ve parçaları alıp satar. Sistemini
+          bilgileri ve fotoğraflarıyla gönder, inceleyelim; ya da yayındaki ilanlara göz at.
+        </p>
+        <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <ButtonLink href="/sistemini-sat/" size="lg">
+            Sistemini sat
+            <ArrowRight className="size-4" aria-hidden />
+          </ButtonLink>
+          <ButtonLink href="/ilanlar/" size="lg" variant="secondary">
+            İlanları keşfet
+          </ButtonLink>
+        </div>
       </div>
-      <p className="mt-3 font-display text-sm font-bold">RX 6600 başlangıç oyun sistemi</p>
-      <ol className="mt-4 flex flex-col gap-2.5 text-[13px]">
-        <li className="flex items-center gap-2.5 text-muted">
-          <span aria-hidden className="size-2 rounded-full bg-fg" />
-          Teklif gönderildi
-        </li>
-        <li className="flex items-center gap-2.5 font-semibold text-fg">
-          <span aria-hidden className="size-2 rounded-full bg-fg ring-4 ring-fg/15" />
-          Bilgiler inceleniyor
-        </li>
-        <li className="flex items-center gap-2.5 text-subtle">
-          <span aria-hidden className="size-2 rounded-full border border-line-strong" />
-          Sonuç hesabında
-        </li>
-      </ol>
+      <figure className="flex animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both] flex-col items-center gap-8 border-line py-4 sm:gap-10 lg:items-start lg:border-l lg:py-10 lg:pl-16">
+        <Logo kind="mark" tone="white" alt="" className="w-[52%] max-w-[300px] sm:w-[40%] lg:w-[78%]" />
+        <figcaption className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">{site.slogan}</figcaption>
+      </figure>
+    </Container>
+    <div className="border-t border-line">
+      <Container>
+        <ul className="grid divide-y divide-line text-sm text-muted sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          {heroFacts.map((fact) => (
+            <li key={fact.label} className="flex items-center gap-3 py-4 sm:justify-center sm:px-4 sm:first:justify-start sm:first:pl-0 sm:last:justify-end sm:last:pr-0">
+              <fact.icon className="size-4 shrink-0 text-fg" aria-hidden />
+              {fact.label}
+            </li>
+          ))}
+        </ul>
+      </Container>
     </div>
-  </div>
+  </section>
 );
 
 export default function HomePage() {
   return (
     <>
-      <section aria-labelledby="hero-baslik" className="overflow-hidden">
-        <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-24">
-          <div className="animate-[rise-in_500ms_var(--ease-out-soft)_both]">
-            <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
-            <h1
-              id="hero-baslik"
-              className="mt-5 font-display text-[2.6rem] font-bold uppercase leading-[1.02] tracking-tight sm:text-6xl xl:text-7xl"
-            >
-              Sistemini sat.
-              <br />
-              <span className="text-subtle">Parçanı bul.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              Kurozen Gear, {site.serviceArea}&rsquo;da ikinci el bilgisayar sistemleri ve parçaları alıp satar. Sistemini
-              bilgileri ve fotoğraflarıyla gönder, inceleyelim; ya da yayındaki ilanlara göz at.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href="/sistemini-sat/" size="lg">
-                Sistemini sat
-                <ArrowRight className="size-4" aria-hidden />
-              </ButtonLink>
-              <ButtonLink href="/ilanlar/" size="lg" variant="secondary">
-                İlanları keşfet
-              </ButtonLink>
-            </div>
-            <ul className="mt-10 grid max-w-xl grid-cols-1 gap-3 border-t border-line pt-6 text-sm text-muted sm:grid-cols-3">
-              <li className="flex items-center gap-2">
-                <MapPin className="size-4 text-fg" aria-hidden />
-                {site.serviceArea} içi
-              </li>
-              <li className="flex items-center gap-2">
-                <Wallet className="size-4 text-fg" aria-hidden />
-                Sitede ödeme yok
-              </li>
-              <li className="flex items-center gap-2">
-                <ClipboardList className="size-4 text-fg" aria-hidden />
-                Teklif takibi
-              </li>
-            </ul>
-          </div>
-          <div className="animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both]">
-            <HeroVisual />
-          </div>
-        </Container>
-      </section>
+      <Hero />
 
       <section aria-labelledby="hizmetler" className="py-12 sm:py-16">
         <Container>
