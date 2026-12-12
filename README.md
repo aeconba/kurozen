@@ -65,14 +65,18 @@ anında gönderilir; başlıkta "Kaydediliyor…" / "Kaydedilemedi" görünür. 
 sonra gelen reddedilir ve sayfa güncel hâliyle yenilenir. Fotoğraflar sunucuda yeniden kodlanır (WebP, uzun kenar en
 fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese açık değildir.
 
-**Müşteriler, SMS kapalıyken (varsayılan):** `config.php` içinde `sms` bölümü yoksa telefonla giriş kod sormaz ve
+**SMS anahtarı:** SMS, `config.php`'de NetGSM bilgileri olsa bile yönetim **Genel bakış** sayfasındaki **SMS ile giriş
+ve bildirim** anahtarı açılana kadar kapalıdır (varsayılan kapalı). Bilgiler girilmeden anahtar açılmaz. NetGSM'de bir
+sorun olursa anahtar kapatılınca site hemen numarayla girişe döner; kim, ne zaman değiştirdi panelde görünür.
+
+**Müşteriler, SMS kapalıyken (varsayılan):** SMS kapalıyken telefonla giriş kod sormaz ve
 numara **doğrulanmaz**; numara yalnızca iletişim için teklife yazılır. Teklif ya da parça talebi gönderildiğinde sunucu
 o kayda özel gizli bir anahtar üretir ve tarayıcı bunu saklar. Satıcıya bir **takip bağlantısı** gösterilir
 (`/hesabim/teklif/?id=…&k=…`); başka cihazdan teklifi bu bağlantıyla açar. Bağlantıyı bilen herkes teklifi görebilir,
 bu yüzden ekranda paylaşmaması söylenir. Satıcı yönetici dahili notlarını görmez. Formlar IP başına günlük sınırlıdır.
 Ticari elektronik ileti izni sunucuda saklanmadığı için bu derlemede sorulmaz.
 
-**Müşteriler, SMS açıkken:** `sms` bölümü doldurulunca giriş NetGSM üzerinden gelen 6 haneli kodla yapılır ve teklif /
+**Müşteriler, SMS açıkken:** `sms` bölümü doldurulup anahtar açılınca giriş NetGSM üzerinden gelen 6 haneli kodla yapılır ve teklif /
 parça talebi bırakmak için giriş şart olur. Kayıtlar doğrulanmış numaraya bağlanır, takip bağlantısına gerek kalmaz;
 müşteri hangi cihazdan girerse girsin kendi kayıtlarını görür. Kurallar: kod 5 dakika geçerli, 5 yanlış denemede
 kilitlenir, yeni kod 60 saniyede bir istenir; numara başına saatte 5, IP başına saatte 10 kod. Veritabanında kodun

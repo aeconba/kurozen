@@ -97,6 +97,10 @@ await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "Ali
 
 const seller = browser();
 const stranger = browser();
+check("SMS ayarlı olsa da panelden açılana kadar kapalıdır", (await seller.call("auth/config")).data?.sms === false);
+check("ziyaretçi SMS'i açamaz", (await stranger.call("admin/sms-switch", { body: { on: true } })).status === 401);
+const switched = await ali.call("admin/sms-switch", { body: { on: true } });
+check("yönetici SMS'i panelden açar", switched.status === 200 && switched.data.sms.on === true && switched.data.sms.changedBy === "Ali Eren");
 check("SMS açık bilgisi döner", (await seller.call("auth/config")).data?.sms === true);
 const offerFields = {
   title: "SMS sistemi", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB NVMe", motherboard: "",
@@ -193,6 +197,20 @@ check("iptal edilen kod artık geçmez", (await other.call("customer/otp/verify"
 
 check("çıkış yapınca müşteri oturumu kapanır", (await seller.call("customer/logout", { body: {} })).status === 200
   && (await seller.call("customer/records", { body: {} })).data.customer === null);
+
+// Switching SMS off again: number-only sign-in, and a leftover session never claims another number.
+const leftover = browser();
+await leftover.call("customer/otp/send", { body: { phone: "5361112233" } });
+await leftover.call("customer/otp/verify", { body: { phone: "5361112233", code: lastCode() } });
+await ali.call("admin/sms-switch", { body: { on: false } });
+const leftoverPhoto = (await leftover.upload(PNG)).data;
+const typed = await leftover.call("offers/create", { body: { phone: "5369998877", fields: offerFields, photos: [leftoverPhoto] } });
+check("SMS kapalıyken eski oturum başka numarayı sahiplenemez", typed.status === 200 && typed.data.offer.phoneVerified !== true && typed.data.offer.ownerPhone === "5369998877");
+check("SMS kapatılınca kod istenmez", (await browser().call("auth/config")).data?.sms === false);
+const plain = browser();
+const plainPhoto = (await plain.upload(PNG)).data;
+const plainOffer = await plain.call("offers/create", { body: { phone: "5357778899", fields: offerFields, photos: [plainPhoto] } });
+check("SMS kapalıyken numarayla teklif gönderilir", plainOffer.status === 200 && typeof plainOffer.data.key === "string" && plainOffer.data.offer.phoneVerified !== true);
 
 console.log(failures ? `\n${failures} kontrol başarısız.` : "\nTüm SMS kontrolleri geçti.");
 process.exit(failures ? 1 : 0);

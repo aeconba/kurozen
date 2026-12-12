@@ -236,6 +236,8 @@ check("müşteri istenen bilgiyi yanıtlar", reply.status === 200 && reply.data.
 check("bilgi beklenmezken yanıt verilemez", (await seller.call("offers/reply", { body: { id: offerId, key: offerKey, message: "Tekrar" } })).status === 422);
 check("yanlış anahtarla yanıt verilemez", (await outsider.call("offers/reply", { body: { id: offerId, key: "yanlis", message: "x" } })).status === 404);
 
+check("NetGSM ayarı yokken SMS açılamaz", (await ali.call("admin/sms-switch", { body: { on: true } })).status === 422);
+
 // Price offer: the seller accepts or declines it with the offer's key.
 check("fiyat teklifi yokken karar verilemez", (await seller.call("offers/decide", { body: { id: offerId, key: offerKey, accept: true } })).status === 422);
 snapshot = (await ali.call("admin/snapshot")).data;

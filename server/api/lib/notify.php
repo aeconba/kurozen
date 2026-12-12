@@ -21,8 +21,18 @@ function sms_config(): array
     return is_array($sms) ? $sms : [];
 }
 
-/** SMS is on when a provider is configured with its credentials and an approved sender name. */
+/**
+ * SMS is used only when it is configured in config.php AND switched on in the admin panel (off by default),
+ * so the site keeps working with plain number sign-in until NetGSM has been tested.
+ */
 function sms_enabled(): bool
+{
+    static $enabled = null;
+    return $enabled ??= sms_configured() && setting('sms_on') === '1';
+}
+
+/** A provider is configured with its credentials and an approved sender name (not the sample placeholders). */
+function sms_configured(): bool
 {
     $sms = sms_config();
     $provider = $sms['provider'] ?? '';
@@ -31,10 +41,35 @@ function sms_enabled(): bool
         // so a leftover test setting can never accept logins on the live site.
         return PHP_SAPI === 'cli-server';
     }
-    return $provider === 'netgsm'
-        && is_string($sms['usercode'] ?? null) && $sms['usercode'] !== ''
-        && is_string($sms['password'] ?? null) && $sms['password'] !== ''
-        && is_string($sms['header'] ?? null) && $sms['header'] !== '';
+    $filled = static fn (mixed $value): bool => is_string($value) && trim($value) !== '' && !str_contains($value, '…')
+        && !in_array($value, ['NETGSM-KULLANICI-KODU', 'NETGSM-API-SIFRESI', 'ONAYLI-BASLIK'], true);
+    return $provider === 'netgsm' && $filled($sms['usercode'] ?? null) && $filled($sms['password'] ?? null) && $filled($sms['header'] ?? null);
+}
+
+/** Admin panel: what the SMS switch shows. */
+function sms_status(): array
+{
+    return [
+        'configured' => sms_configured(),
+        'on' => setting('sms_on') === '1',
+        'changedBy' => setting('sms_on_by'),
+        'changedAt' => setting('sms_on_at'),
+    ];
+}
+
+/** Turns SMS on or off from the panel. It can only be turned on when config.php has the NetGSM details. */
+function admin_sms_switch(): array
+{
+    $user = require_user();
+    $on = (input()['on'] ?? null) === true;
+    if ($on && !sms_configured()) {
+        throw new HttpError(422, 'Önce config.php içine NetGSM bilgilerini gir; ardından SMS açılabilir.');
+    }
+    $save = db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+    $save->execute(['sms_on', $on ? '1' : '0']);
+    $save->execute(['sms_on_by', (string) $user['display_name']]);
+    $save->execute(['sms_on_at', gmdate('Y-m-d\TH:i:s\Z')]);
+    return ['sms' => sms_status()];
 }
 
 /** SMS goes only to Turkish mobile numbers (5xx xxx xx xx); the provider is a Turkish operator. */

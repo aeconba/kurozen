@@ -168,9 +168,11 @@ export const PhoneLogin = () => {
     setTermsError(termsProblem);
     if (!normalized || termsProblem) return;
     if (noCode) {
-      // No SMS provider configured: the number is only used to reach the visitor, so it is taken as given.
+      // SMS is off: the number is only used to reach the visitor, so it is taken as given. A verified session
+      // left from when SMS was on is closed first, so new records never go to that other number.
       const phone = normalized;
       setSending(true);
+      void apiPost("customer/logout", {}).catch(() => undefined);
       void runAuthTransition("Devam ediliyor", () => {
         signIn(phone);
         router.replace(next);

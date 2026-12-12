@@ -21,7 +21,9 @@ type SyncStatus = "idle" | "saving" | "error";
 
 /** Admin-only extras from the snapshot: whether SMS and e-mail are set up, and the latest send results. */
 export type ServerNotification = { channel: "sms" | "mail"; purpose: string; record: string; status: "sent" | "failed" | "skipped"; detail: string; at: string };
-export type ServerMeta = { sms: boolean; mail: boolean; notifications: ServerNotification[] };
+/** The panel's SMS switch: SMS works only when configured in config.php and switched on. */
+export type SmsStatus = { configured: boolean; on: boolean; changedBy: string | null; changedAt: string | null };
+export type ServerMeta = { sms: boolean; smsStatus?: SmsStatus; mail: boolean; notifications: ServerNotification[] };
 
 type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus; meta: ServerMeta | null };
 
@@ -288,6 +290,11 @@ export const useServerMeta = () =>
     () => state.meta,
     () => null,
   );
+
+/** After the panel switched SMS on or off. */
+export const setServerSmsStatus = (smsStatus: SmsStatus) => {
+  if (state.meta) setState({ meta: { ...state.meta, smsStatus, sms: smsStatus.configured && smsStatus.on } });
+};
 
 /** Replaces the latest send results (after the panel sent an SMS itself). */
 export const setServerNotifications = (notifications: ServerNotification[]) => {

@@ -373,7 +373,7 @@ function admin_snapshot(): array
         $result['versions'][$row['kind'] . ':' . $row['id']] = (int) $row['version'];
     }
     $result['offerSeq'] = (int) (setting('offer_seq') ?? 0);
-    $result['meta'] = ['sms' => sms_enabled(), 'mail' => mail_from() !== null, 'notifications' => recent_notifications()];
+    $result['meta'] = ['sms' => sms_enabled(), 'smsStatus' => sms_status(), 'mail' => mail_from() !== null, 'notifications' => recent_notifications()];
     $result['versions'] = (object) $result['versions'];
     return $result;
 }
@@ -473,16 +473,27 @@ function seller_view(array $offer): array
     return $offer;
 }
 
+/**
+ * The number a new offer or request belongs to, and whether it was confirmed by SMS. With SMS on it is the
+ * signed-in number (required). With SMS off it is the number typed in the form; it counts as verified only when
+ * it matches an SMS session left from when SMS was on.
+ */
+function customer_phone(array $in, string $signInMessage): array
+{
+    $session = current_customer();
+    if (sms_enabled()) {
+        return $session !== null ? [$session, true] : throw new HttpError(401, $signInMessage);
+    }
+    $phone = valid_phone($in['phone'] ?? null);
+    return [$phone, $session !== null && $session === $phone];
+}
+
 function offers_create(): array
 {
     rate_limit('offer', 10, 86400);
     $in = input();
     // With SMS sign-in the number comes from the verified session; without it, from the form (unverified).
-    $verified = current_customer();
-    if (sms_enabled() && $verified === null) {
-        throw new HttpError(401, 'Teklif göndermek için telefonunla giriş yap.');
-    }
-    $phone = $verified ?? valid_phone($in['phone'] ?? null);
+    [$phone, $verified] = customer_phone($in, 'Teklif göndermek için telefonunla giriş yap.');
     turnstile_check();
     $rawFields = is_array($in['fields'] ?? null) ? $in['fields'] : throw new HttpError(400, 'Geçersiz teklif.');
     $fields = [];
@@ -517,7 +528,7 @@ function offers_create(): array
             'quotedPrice' => null,
             'events' => [['id' => $id . '_e0', 'at' => $now, 'kind' => 'olusturuldu', 'status' => 'inceleniyor']],
             'isSample' => false,
-            'phoneVerified' => $verified !== null,
+            'phoneVerified' => $verified,
         ];
         write_record('offer', $id, $offer, null);
         $key = store_key('offer', $id);
@@ -665,10 +676,7 @@ function requests_create(): array
     rate_limit('request', 20, 86400);
     $in = input();
     // With SMS on, a request is tied to a verified number so "part found" texts only reach people who asked.
-    $verified = current_customer();
-    if (sms_enabled() && $verified === null) {
-        throw new HttpError(401, 'Talep bırakmak için telefonunla giriş yap.');
-    }
+    [$phone, $verified] = customer_phone($in, 'Talep bırakmak için telefonunla giriş yap.');
     turnstile_check();
     $category = $in['category'] ?? null;
     if (!in_array($category, LISTING_CATEGORIES, true)) {
@@ -690,10 +698,10 @@ function requests_create(): array
         'maxBudget' => $budget,
         'note' => text_field($in, 'note', 1000),
         'name' => $name,
-        'phone' => $verified ?? valid_phone($in['phone'] ?? null),
+        'phone' => $phone,
         'createdAt' => iso_now(),
         'handled' => false,
-        'phoneVerified' => $verified !== null,
+        'phoneVerified' => $verified,
     ];
     write_record('request', $request['id'], $request, null);
     $key = store_key('request', $request['id']);
