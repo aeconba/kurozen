@@ -49,13 +49,12 @@ const formatThousands = (value: string) => {
   return parsed ? parsed.toLocaleString("tr-TR") : value;
 };
 
-const Group = ({ index, title, text, children }: { index: string; title: string; text?: string; children: ReactNode }) => {
-  const headingId = `grup-${index}`;
+const Group = ({ id, title, text, children }: { id: string; title: string; text?: string; children: ReactNode }) => {
+  const headingId = `grup-${id}`;
   return (
     <div role="group" aria-labelledby={headingId} className="grid gap-6 border-t border-line pt-8 lg:grid-cols-[220px_1fr] lg:gap-10">
       <div>
-        <p className="eyebrow">{index}</p>
-        <h2 id={headingId} className="mt-2 font-display text-lg font-bold">
+        <h2 id={headingId} className="font-display text-lg font-bold">
           {title}
         </h2>
         {text && <p className="mt-1.5 text-sm text-muted">{text}</p>}
@@ -316,11 +315,11 @@ export const OfferForm = ({ session }: { session: Session }) => {
         </div>
       )}
 
-      <Group index="01" title="Sistem" text="Teklifini listede tanıyabileceğin kısa bir ad.">
+      <Group id="sistem" title="Sistem" text="Teklifini listede tanıyabileceğin kısa bir ad.">
         {text("title", "Sistem adı veya kısa başlık", { placeholder: "Örn. Ryzen 5 + RTX 3060 oyun sistemi" })}
       </Group>
 
-      <Group index="02" title="Bileşenler" text="Modelleri bildiğin kadar ayrıntılı yaz.">
+      <Group id="bilesenler" title="Bileşenler" text="Modelleri bildiğin kadar ayrıntılı yaz.">
         <div className="grid gap-5 sm:grid-cols-2">
           {text("cpu", "İşlemci", { placeholder: "Örn. AMD Ryzen 5 5600" })}
           {text("gpu", "Ekran kartı", { placeholder: "Örn. RTX 3060 12 GB" })}
@@ -332,7 +331,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {area("caseAndOther", "Kasa ve diğer bileşenler", { optional: true, rows: 2, hint: "Kasa modeli, fanlar, soğutucu, Wi-Fi kartı gibi." })}
       </Group>
 
-      <Group index="03" title="Durum" text="Açık ve dürüst bilgi, incelemeyi hızlandırır.">
+      <Group id="durum" title="Durum" text="Açık ve dürüst bilgi, incelemeyi hızlandırır.">
         {area("usage", "Kullanım durumu", { hint: "Ne kadar süre, nasıl kullanıldı? Örn. iki yıl, ağırlıklı oyun." })}
         {area("knownIssues", "Bilinen arızalar", { optional: true, hint: "Yoksa boş bırakabilirsin." })}
         <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
@@ -347,7 +346,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {text("accessories", "Aksesuarlar", { optional: true, placeholder: "Örn. ekran kartı kutusu, ek kablolar" })}
       </Group>
 
-      <Group index="04" title="Fiyat ve açıklama">
+      <Group id="fiyat" title="Fiyat ve açıklama">
         <Field
           id={fieldId("expectedPrice")}
           label="Beklediğin fiyat"
@@ -377,7 +376,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {area("description", "Açıklama", { optional: true, rows: 4, hint: "Eklemek istediğin başka bir şey varsa." })}
       </Group>
 
-      <Group index="05" title="Fotoğraflar" text="Önden, yandan, içeriden ve etiketlerden net fotoğraflar ekle.">
+      <Group id="fotograflar" title="Fotoğraflar" text="Önden, yandan, içeriden ve etiketlerden net fotoğraflar ekle.">
         <div id={fieldId("photos")} tabIndex={-1} className="outline-none">
           <PhotoPicker
             photos={photos}

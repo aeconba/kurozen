@@ -13,13 +13,12 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { InstagramIcon } from "@/components/icons";
 import { Mark } from "@/components/brand";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
 import { Container, SectionHeader } from "@/components/section";
 import { OfferStatusBadge } from "@/components/ui/badge";
-import { ButtonAnchor, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 import { faqs } from "@/content/faq";
@@ -153,7 +152,7 @@ export default function HomePage() {
 
       <section aria-labelledby="hizmetler" className="py-12 sm:py-16">
         <Container>
-          <SectionHeader index="01" eyebrow="Ne yapıyoruz" title="İkinci el donanım için iki yol" id="hizmetler">
+          <SectionHeader eyebrow="Ne yapıyoruz" title="İkinci el donanım için iki yol" id="hizmetler">
             Elindeki sistemi bize sunabilir ya da Kurozen Gear&rsquo;ın yayınladığı ilanlardan alışveriş yapabilirsin.
           </SectionHeader>
           <ul className="mt-12 grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
@@ -171,7 +170,6 @@ export default function HomePage() {
       <section id="nasil-isler" aria-labelledby="surec" className="py-12 sm:py-16">
         <Container>
           <SectionHeader
-            index="02"
             eyebrow="Nasıl işler"
             title="Üç adımda teklif"
             id="surec"
@@ -186,7 +184,7 @@ export default function HomePage() {
               <li key={step.title} className="relative">
                 <div className="flex items-center gap-4">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-inverse font-display text-sm font-bold text-inverse-fg tabular-nums">
-                    {String(index + 1).padStart(2, "0")}
+                    {index + 1}
                   </span>
                   <span aria-hidden className="hidden h-px flex-1 bg-line-strong md:block" />
                 </div>
@@ -221,7 +219,6 @@ export default function HomePage() {
       <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
         <Container>
           <SectionHeader
-            index="03"
             eyebrow="İlanlar"
             title="Öne çıkan ilanlar"
             id="one-cikanlar"
@@ -246,7 +243,7 @@ export default function HomePage() {
 
       <section aria-labelledby="acik-kurallar" className="py-12 sm:py-16">
         <Container>
-          <SectionHeader index="04" eyebrow="Güven ve açıklık" title="Nasıl çalıştığımızı açıkça yazıyoruz" id="acik-kurallar" />
+          <SectionHeader eyebrow="Güven ve açıklık" title="Nasıl çalıştığımızı açıkça yazıyoruz" id="acik-kurallar" />
           <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2">
             {principles.map((item) => (
               <li key={item.title} className="flex gap-5">
@@ -264,9 +261,13 @@ export default function HomePage() {
       <section id="sss" aria-labelledby="sss-baslik" className="py-12 sm:py-16">
         <Container className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
           <div>
-            <SectionHeader index="05" eyebrow="Sık sorulan sorular" title="Merak edilenler" id="sss-baslik" />
+            <SectionHeader eyebrow="Sık sorulan sorular" title="Merak edilenler" id="sss-baslik" />
             <p className="mt-6 text-[15px] leading-relaxed text-muted">
-              Burada cevabını bulamadığın bir soru varsa Instagram&rsquo;dan yazabilirsin.
+              Cevabını bulamadığın bir soru için{" "}
+              <Link href="/iletisim/" className="font-medium text-fg underline underline-offset-4">
+                iletişim sayfasına
+              </Link>{" "}
+              göz at.
             </p>
           </div>
           <div className="divide-y divide-line border-y border-line">
@@ -286,30 +287,6 @@ export default function HomePage() {
         </Container>
       </section>
 
-      <section aria-labelledby="iletisim-cta" className="pt-8">
-        <Container>
-          <div className="flex flex-col gap-8 rounded-2xl bg-inverse px-6 py-10 text-inverse-fg sm:px-12 sm:py-14 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <h2 id="iletisim-cta" className="font-display text-2xl font-bold sm:text-3xl">
-                Aklına takılan bir şey mi var?
-              </h2>
-              <p className="mt-3 leading-relaxed opacity-80">
-                Instagram&rsquo;dan @{site.instagram.handle} hesabına yazabilir ya da iletişim sayfasına göz atabilirsin.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <ButtonAnchor href={site.instagram.dm} size="lg" variant="onInverse">
-                <InstagramIcon className="size-4" />
-                Instagram&rsquo;dan yaz
-                <span className="sr-only">(yeni sekmede açılır)</span>
-              </ButtonAnchor>
-              <ButtonLink href="/iletisim/" size="lg" variant="onInverseOutline">
-                İletişim
-              </ButtonLink>
-            </div>
-          </div>
-        </Container>
-      </section>
     </>
   );
 }

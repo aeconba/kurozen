@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { legalDocs } from "@/content/legal-index";
@@ -6,7 +6,6 @@ import { categoryLabel } from "@/lib/labels";
 import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
-import { ButtonLink } from "./ui/button";
 
 /** Turkish title case for menu labels: every word capitalised, short conjunctions kept lower case. */
 const lowerWords = new Set(["ve", "ile", "ya", "da", "de", "veya"]);
@@ -70,27 +69,6 @@ const businessRows = [
 
 export const SiteFooter = () => (
   <footer className="dark mt-24 bg-canvas text-fg">
-    {/* Call to action band */}
-    <div className="border-b border-line">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
-        <div>
-          <p className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Elindeki sistemi değerlendirelim.</p>
-          <p className="mt-2 max-w-xl text-sm text-muted">
-            Parçalarını ve fotoğraflarını gönder, inceleyip teklifimizi hesabına yazalım. {site.serviceArea} içinde.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <ButtonLink href="/sistemini-sat/" size="lg">
-            Sistemini Sat
-            <ArrowRight className="size-4" aria-hidden />
-          </ButtonLink>
-          <ButtonLink href="/ilanlar/" size="lg" variant="secondary">
-            İlanları Keşfet
-          </ButtonLink>
-        </div>
-      </div>
-    </div>
-
     {/* Brand and menus */}
     <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8">
       <div className="lg:col-span-4">
@@ -105,14 +83,11 @@ export const SiteFooter = () => (
             href={site.instagram.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="group inline-flex items-center gap-2.5 rounded-full border border-line-strong py-2 pl-2 pr-4 text-sm font-semibold transition-colors hover:border-fg"
+            className="inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-fg"
           >
-            <span className="flex size-7 items-center justify-center rounded-full bg-fg text-canvas">
-              <InstagramIcon className="size-4" />
-            </span>
+            <InstagramIcon className="size-4" />
             @{site.instagram.handle}
-            <ArrowUpRight className="size-4 text-subtle transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
-            <span className="sr-only">(yeni sekmede açılır)</span>
+            <span className="sr-only">(Instagram, yeni sekmede açılır)</span>
           </a>
           <span className="inline-flex items-center gap-1.5 text-sm text-muted">
             <MapPin className="size-4" aria-hidden />

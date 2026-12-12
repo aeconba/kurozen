@@ -130,7 +130,9 @@ const NoOffers = () => (
       {["Bileşenleri ve kullanım durumunu yaz", "Fotoğrafları ekle, beklediğin fiyatı belirt", "Durumunu Hesabım'dan takip et"].map(
         (text, index) => (
           <li key={text} className="flex items-center gap-4 py-3.5">
-            <span className="font-display text-xs font-bold tabular-nums text-subtle">{String(index + 1).padStart(2, "0")}</span>
+            <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line-strong font-display text-xs font-bold tabular-nums text-subtle">
+              {index + 1}
+            </span>
             {text}
           </li>
         ),

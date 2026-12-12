@@ -6,14 +6,12 @@ export const Container = ({ className, children }: { className?: string; childre
 );
 
 export const SectionHeader = ({
-  index,
   eyebrow,
   title,
   children,
   action,
   id,
 }: {
-  index?: string;
   eyebrow: string;
   title: string;
   children?: ReactNode;
@@ -22,11 +20,7 @@ export const SectionHeader = ({
 }) => (
   <div className="flex flex-col gap-6 border-t border-line pt-6 md:flex-row md:items-end md:justify-between">
     <div className="max-w-2xl">
-      <p className="eyebrow">
-        {index && <span className="text-fg tabular-nums">{index}</span>}
-        {index && <span aria-hidden> — </span>}
-        {eyebrow}
-      </p>
+      <p className="eyebrow">{eyebrow}</p>
       <h2 id={id} className="mt-4 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
         {title}
       </h2>
