@@ -20,7 +20,7 @@ type PhotoPickerProps = {
   max?: number;
 };
 
-const photoKey = (photo: Photo, index: number) => (photo.kind === "stored" ? photo.id : `${photo.src}-${index}`);
+const photoKey = (photo: Photo, index: number) => (photo.kind === "url" ? `${photo.src}-${index}` : photo.id);
 
 export const PhotoPicker = ({ photos, onChange, onRemove, altPrefix, error, label = "Fotoğraflar", max = MAX_PHOTOS }: PhotoPickerProps) => {
   const inputRef = useRef<HTMLInputElement>(null);

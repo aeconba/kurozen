@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { serverMode } from "@/lib/api";
 import { SellerOfferView } from "../offers/seller-offer-view";
 import { LoadingBlock } from "../ui/states";
 import { AccountDashboard } from "./account-dashboard";
@@ -12,7 +13,13 @@ export const AccountView = () => (
   </RequireSession>
 );
 
-export const AccountOfferView = () => (
+export const AccountOfferView = () =>
+  serverMode ? (
+    // The server build opens an offer with its private key (kept in this browser or in the link), not a login.
+    <Suspense fallback={<LoadingBlock />}>
+      <SellerOfferView session={null} />
+    </Suspense>
+  ) : (
   <RequireSession title="Teklifini görmek için giriş yap">
     {(session) => (
       <Suspense fallback={<LoadingBlock />}>

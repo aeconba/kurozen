@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getSession, mutateDb } from "@/lib/client-store";
+import { apiPost, errorText, serverMode } from "@/lib/api";
+import { rememberRequest } from "@/lib/my-records";
+import { updateServerDb } from "@/lib/server-db";
 import { addPartRequest, newId } from "@/lib/domain";
 import { categories, categoryLabel } from "@/lib/labels";
-import type { ListingCategory } from "@/lib/types";
+import type { ListingCategory, PartRequest } from "@/lib/types";
 import {
   formatTrPhone,
   normalizeTrPhone,
@@ -71,13 +74,37 @@ export const PartRequestForm = () => {
 
   const shown = (key: keyof PartRequestErrors) => (touched[key] ? errors[key] : undefined);
 
-  const submit = (event: FormEvent) => {
+  const [sending, setSending] = useState(false);
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const found = validatePartRequest(values);
     setErrors(found);
     setTouched({ part: true, maxBudget: true, name: true, phone: true, consent: true });
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || sending) return;
     const phone = normalizeTrPhone(values.phone) ?? values.phone;
+    if (serverMode) {
+      setSending(true);
+      try {
+        const { request, key } = await apiPost<{ request: PartRequest; key: string }>("requests/create", {
+          part: values.part,
+          category: values.category,
+          maxBudget: values.maxBudget.trim() ? parsePrice(values.maxBudget) : null,
+          note: values.note,
+          name: values.name,
+          phone,
+        });
+        rememberRequest(request, key);
+        updateServerDb((db) => ({ ...db, requests: [request, ...db.requests] }));
+        setSent({ phone: formatTrPhone(phone) });
+        window.scrollTo({ top: 0 });
+      } catch (error) {
+        setErrors({ form: errorText(error) });
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     try {
       mutateDb((db) =>
         addPartRequest(db, {
@@ -105,13 +132,17 @@ export const PartRequestForm = () => {
         <div>
           <h2 className="font-display text-xl font-bold">Talebin alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Aradığın parça elimize geçtiğinde seninle {sent.phone} numarasından iletişime geçeceğiz. Vazgeçersen bu
-            numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin.
+            Aradığın parça elimize geçtiğinde seninle {sent.phone} numarasından iletişime geçeceğiz. Vazgeçersen bu{" "}
+            {serverMode
+              ? "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."
+              : "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."}
           </p>
         </div>
-        <Notice tone="warn" title="Demo sürüm">
-          Bu talep hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
-        </Notice>
+        {!serverMode && (
+          <Notice tone="warn" title="Demo sürüm">
+            Bu talep hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
+          </Notice>
+        )}
         <div className="flex flex-wrap gap-3">
           <ButtonLink href="/ilanlar/">İlanlara dön</ButtonLink>
           <Button
@@ -227,7 +258,7 @@ export const PartRequestForm = () => {
       </Checkbox>
       <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-subtle">Talep bırakmak bir satın alma taahhüdü değildir.</p>
-        <Button type="submit" size="lg">
+        <Button type="submit" size="lg" disabled={sending}>
           Talebi gönder
         </Button>
       </div>

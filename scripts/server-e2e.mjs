@@ -1,0 +1,288 @@
+/**
+ * Uçtan uca test, sunucu sürümü: cPanel derlemesi + PHP API + boş bir test veritabanı.
+ *
+ *   npm run build:cpanel
+ *   cp server/api/config.php out/api/config.php      (test veritabanına bakan yerel config)
+ *   php -S 127.0.0.1:8090 -t out
+ *   DB_PASS=... E2E_BASE_URL=http://127.0.0.1:8090 node scripts/server-e2e.mjs
+ *
+ * Kurulum yapar ve hesap açar: yalnızca boş bir test veritabanında çalıştır, canlı siteye karşı asla.
+ */
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:8090";
+const DB_PASS = process.env.DB_PASS;
+if (!DB_PASS) {
+  console.error("DB_PASS ortam değişkeni gerekli.");
+  process.exit(1);
+}
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const photo = path.join(root, "public", "icon-512.png");
+const SHOTS = process.env.E2E_SHOTS;
+
+const results = [];
+const consoleErrors = [];
+const step = async (name, fn) => {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`✓ ${name}`);
+  } catch (error) {
+    results.push({ name, ok: false });
+    console.log(`✗ ${name}\n    ${String(error.message ?? error).split("\n").slice(0, 4).join("\n    ")}`);
+  }
+};
+const visible = (locator, timeout = 8000) => locator.first().waitFor({ state: "visible", timeout });
+
+const browser = await chromium.launch();
+const open = async (viewport = { width: 1280, height: 900 }) => {
+  const context = await browser.newContext({ viewport, colorScheme: "light" });
+  await context.addInitScript(() => localStorage.setItem("kurozen:storage-notice", "true"));
+  const page = await context.newPage();
+  page.on("pageerror", (error) => consoleErrors.push(`${page.url()} → ${error.message}`));
+  page.on("console", (message) => {
+    // 401/404 answers are expected in some steps (signed-out checks, removed records).
+    if (message.type() === "error" && !/status of 40[134]/.test(message.text())) consoleErrors.push(`${page.url()} → ${message.text()}`);
+  });
+  const go = (pathname) => page.goto(`${BASE}${pathname}`, { waitUntil: "networkidle" });
+  return { context, page, go };
+};
+
+/** Waits for admin changes to reach the server (the header shows "Kaydediliyor…" meanwhile). */
+const saved = async (page) => {
+  await page.waitForTimeout(150);
+  await page.getByText("Kaydediliyor…").waitFor({ state: "detached", timeout: 10000 }).catch(() => undefined);
+  if (await page.getByText("Kaydedilemedi").count()) throw new Error("kaydedilemedi");
+};
+
+const imagesLoaded = (page, scope) =>
+  page.locator(scope).locator("img").evaluateAll((images) => images.length > 0 && images.every((img) => img.complete && img.naturalWidth > 0));
+
+const adminLogin = async ({ page, go }, username, temporary, final) => {
+  await go("/yonetim/");
+  await page.getByLabel("Kullanıcı adı").fill(username);
+  await page.getByLabel("Şifre", { exact: true }).fill(temporary);
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await visible(page.getByRole("heading", { name: "Kendi şifreni belirle" }));
+  await page.getByLabel("Geçici şifre").fill(temporary);
+  await page.getByLabel("Yeni şifre", { exact: true }).fill(final);
+  await page.getByLabel("Yeni şifre (tekrar)").fill(final);
+  await page.getByRole("button", { name: "Şifremi kaydet" }).click();
+  await visible(page.getByRole("heading", { name: "Genel bakış" }));
+};
+
+const LISTING = "Sunucu Testi RTX 4060";
+const TITLE = "Sunucu Testi Oyun Sistemi";
+let trackingLink = "";
+let offerNumber = "";
+
+await step("Kurulum: iki yönetici hesabı açılır", async () => {
+  const body = new URLSearchParams({
+    db_pass: DB_PASS,
+    u1: "alierenconba", n1: "Ali Eren", p1: "Gecici-Sifre-1", r1: "Gecici-Sifre-1",
+    u2: "atakananilates", n2: "Atakan", p2: "Gecici-Sifre-2", r2: "Gecici-Sifre-2",
+  });
+  const html = await fetch(`${BASE}/api/setup.php`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }).then((r) => r.text());
+  if (!html.includes("Hesaplar oluşturuldu")) throw new Error("kurulum başarısız (veritabanı boş mu?)");
+});
+
+const admin = await open();
+const visitor = await open();
+const seller = await open({ width: 390, height: 844 });
+
+await step("Sunucu sürümünde demo şeridi ve örnek ilan yok", async () => {
+  await visitor.go("/");
+  if (await visitor.page.getByText("Demo sürüm.").count()) throw new Error("demo şeridi görünüyor");
+  await visitor.go("/ilanlar/");
+  await visible(visitor.page.getByText("0 ilan", { exact: true }));
+});
+
+await step("Yönetici girer, ilk girişte şifresini belirler", async () => {
+  await adminLogin(admin, "alierenconba", "Gecici-Sifre-1", "Ali-Kalici-Sifre-1");
+  if (await admin.page.getByRole("button", { name: "Demo yönetici olarak devam et" }).count()) throw new Error("demo girişi görünüyor");
+});
+
+await step("Yönetici fotoğraflı ilan yayınlar (fotoğraf sunucuya yüklenir)", async () => {
+  const { page, go } = admin;
+  await go("/yonetim/ilan/");
+  await page.getByLabel("Başlık").fill(LISTING);
+  await page.getByLabel("Fiyat (₺)").fill("11.500");
+  await page.getByLabel("Kısa özet").fill("Garantisi devam ediyor.");
+  await page.getByLabel("1. özellik adı").fill("Bellek");
+  await page.getByLabel("1. özellik değeri").fill("8 GB GDDR6");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await visible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("radio", { name: "Yayında", exact: true }).check();
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
+  await saved(page);
+  const src = await page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img").first().getAttribute("src");
+  if (!src?.includes("r=photos%2Fget") && !src?.includes("r=photos/get")) throw new Error(`fotoğraf sunucudan gelmiyor: ${src}`);
+});
+
+await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görür, ilgisini bildirir", async () => {
+  const { page, go } = visitor;
+  await go("/ilanlar/");
+  await visible(page.getByText("1 ilan", { exact: true }));
+  await page.getByRole("link", { name: new RegExp(LISTING) }).first().click();
+  await page.waitForURL(/\/ilan\/\?id=/);
+  await visible(page.getByRole("heading", { name: LISTING }));
+  await page.waitForLoadState("networkidle");
+  if (!(await imagesLoaded(page, "main"))) throw new Error("ilan fotoğrafı yüklenmedi");
+  await page.getByRole("button", { name: "İlgileniyorum" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Adın").fill("Ziyaretçi Kişi");
+  await dialog.getByLabel("Cep telefonu").fill("0533 222 33 44");
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
+  await visible(dialog.getByText("İlgin iletildi"));
+  if (await dialog.getByText("Demo sürüm").count()) throw new Error("demo uyarısı görünüyor");
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+});
+
+await step("Satıcı: numara ile devam eder, sahte kod adımı yok", async () => {
+  const { page, go } = seller;
+  await go("/giris/");
+  if (await page.getByText(/Demo/).count()) throw new Error("demo metni görünüyor");
+  if (await page.getByRole("checkbox", { name: /Kampanya ve duyurulardan/ }).count()) throw new Error("tarayıcıda kalan ileti izni soruluyor");
+  await page.getByLabel("Cep telefonu numaran").fill("0532 111 22 33");
+  await page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await page.waitForURL(/\/hesabim\//);
+});
+
+await step("Satıcı fotoğraflı teklif gönderir, takip bağlantısı alır", async () => {
+  const { page, go } = seller;
+  await go("/teklif-olustur/");
+  await page.getByLabel("Sistem adı veya kısa başlık").fill(TITLE);
+  await page.getByLabel("İşlemci").fill("Ryzen 5 7600");
+  await page.getByLabel("Ekran kartı").fill("RX 7600");
+  await page.getByLabel("RAM", { exact: true }).fill("32 GB DDR5");
+  await page.getByLabel("Depolama").fill("1 TB NVMe");
+  await page.getByLabel("Kullanım durumu").fill("Altı ay, oyun.");
+  await page.getByLabel("Beklediğin fiyat").fill("30000");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await visible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("button", { name: "Özeti gör" }).click();
+  await page.getByRole("button", { name: "Teklifi gönder" }).click();
+  const number = page.getByText(/KZ-\d{4}-0001/);
+  await visible(number, 15000);
+  offerNumber = (await number.first().textContent()).match(/KZ-\d{4}-\d{4}/)[0];
+  trackingLink = await page.getByLabel("Takip bağlantısı").inputValue();
+  if (!/\/hesabim\/teklif\/\?id=teklif_[0-9a-f]+&k=/.test(trackingLink)) throw new Error(`bağlantı: ${trackingLink}`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/teklif-gonderildi.png`, fullPage: true });
+});
+
+await step("Yönetici teklifi görür ve satıcıdan bilgi ister", async () => {
+  const { page, go } = admin;
+  await go("/yonetim/teklifler/");
+  await page.getByPlaceholder("No, başlık, bileşen ya da telefon ara").fill(offerNumber);
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await page.waitForURL(/\/yonetim\/teklif\/\?id=/);
+  await page.waitForLoadState("networkidle");
+  if (!(await imagesLoaded(page, "main"))) throw new Error("yönetici özel fotoğrafı göremiyor");
+  await page.locator("label", { hasText: "Bilgi iste" }).click();
+  await page.getByLabel("Satıcıya mesaj").fill("Kasanın içinden bir fotoğraf ekler misin?");
+  await page.getByLabel(/^Dahili not \(isteğe/).fill("Gizli: fiyat pazarlık payı var.");
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await visible(page.getByText("Bilgi bekleniyor"));
+  await saved(page);
+});
+
+await step("Satıcı isteği görür (dahili not yok), fotoğrafla yanıtlar", async () => {
+  const { page, go } = seller;
+  await go("/hesabim/");
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await visible(page.getByText("Kasanın içinden bir fotoğraf ekler misin?"));
+  if (await page.getByText("Gizli: fiyat pazarlık payı var.").count()) throw new Error("dahili not satıcıya görünüyor");
+  await page.getByLabel("Mesajın").fill("Ekledim.");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await visible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("button", { name: "Yanıtı gönder" }).click();
+  await visible(page.getByText("İnceleniyor"), 15000);
+});
+
+await step("Takip bağlantısı başka bir cihazda teklifi ve fotoğrafları açar", async () => {
+  const other = await open();
+  await other.page.goto(trackingLink, { waitUntil: "networkidle" });
+  await visible(other.page.getByRole("heading", { name: TITLE }));
+  await other.page.waitForLoadState("networkidle");
+  if (!(await imagesLoaded(other.page, "main"))) throw new Error("özel fotoğraflar anahtarla yüklenmedi");
+  if (other.page.url().includes("k=")) throw new Error("anahtar adres çubuğunda kaldı");
+  await other.context.close();
+});
+
+await step("Bağlantısız ve anahtarsız teklif açılmaz", async () => {
+  const stranger = await open();
+  const id = new URL(trackingLink).searchParams.get("id");
+  await stranger.go(`/hesabim/teklif/?id=${id}`);
+  await visible(stranger.page.getByText("Teklif bulunamadı"));
+  await stranger.context.close();
+});
+
+await step("İkinci yönetici aynı verileri görür (veriler sunucuda)", async () => {
+  const second = await open();
+  await adminLogin(second, "atakananilates", "Gecici-Sifre-2", "Atakan-Kalici-Sifre-1");
+  await second.go("/yonetim/ilgi/");
+  await visible(second.page.getByText("Ziyaretçi Kişi"));
+  await second.go("/yonetim/teklifler/");
+  await visible(second.page.getByRole("link", { name: new RegExp(TITLE) }));
+  await second.go("/yonetim/ilanlar/");
+  await visible(second.page.locator("[data-listing]", { hasText: LISTING }).filter({ visible: true }));
+  await second.context.close();
+});
+
+await step("Satıcı parça talebi bırakır ve geri çeker", async () => {
+  const { page, go } = seller;
+  await go("/parca-talebi/");
+  await page.getByLabel("Ne arıyorsun?").fill("RTX 3080 10 GB");
+  await page.getByLabel("Adın").fill("Satıcı Kişi");
+  await page.getByLabel("Cep telefonu").fill("0532 111 22 33");
+  await page.getByRole("checkbox").last().check();
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(page.getByText("Talebin alındı"));
+  await go("/yonetim/talepler/").catch(() => undefined);
+  await admin.go("/yonetim/talepler/");
+  await visible(admin.page.getByText("RTX 3080 10 GB"));
+  await go("/hesabim/");
+  await page.getByRole("button", { name: "Geri çek" }).first().click();
+  await page.getByRole("button", { name: "Talebi geri çek" }).click();
+  await visible(page.getByText("Parça talebin yok"));
+  await admin.page.waitForTimeout(11000);
+  await admin.go("/yonetim/talepler/");
+  await admin.page.getByText("RTX 3080 10 GB").waitFor({ state: "detached", timeout: 8000 });
+});
+
+await step("Satıcı çıkış yapınca teklifler bu tarayıcıdan gider, bağlantı çalışmaya devam eder", async () => {
+  const { page, go } = seller;
+  await go("/hesabim/");
+  await page.getByRole("button", { name: "Çıkış yap" }).click();
+  await page.waitForURL(`${BASE}/`);
+  const id = new URL(trackingLink).searchParams.get("id");
+  await go(`/hesabim/teklif/?id=${id}`);
+  await visible(page.getByText("Teklif bulunamadı"));
+  await page.goto(trackingLink, { waitUntil: "networkidle" });
+  await visible(page.getByRole("heading", { name: TITLE }));
+});
+
+await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
+  const { page, go } = admin;
+  await go("/yonetim/ilanlar/");
+  const row = page.locator("[data-listing]", { hasText: LISTING }).filter({ visible: true }).first();
+  await row.getByRole("button", { name: /sil/i }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /sil/i }).last().click();
+  await saved(page);
+  await visitor.go("/ilanlar/");
+  await visible(visitor.page.getByText("0 ilan", { exact: true }));
+});
+
+await browser.close();
+const failed = results.filter((result) => !result.ok);
+if (consoleErrors.length) console.log(`\nKonsol hataları:\n${consoleErrors.join("\n")}`);
+console.log(`\n${results.length - failed.length}/${results.length} adım geçti.`);
+process.exit(failed.length || consoleErrors.length ? 1 : 0);

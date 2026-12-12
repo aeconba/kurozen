@@ -47,8 +47,26 @@ const browser = () => {
     store(response);
     return { status: response.status, data: await response.json().catch(() => null) };
   };
-  return { call, jar };
+  const upload = async (bytes, query = "", type = "image/png") => {
+    const response = await fetch(`${BASE}/?r=photos/upload${query}`, {
+      method: "POST",
+      headers: { cookie: cookie(), "content-type": type, "x-kurozen": "1" },
+      body: bytes,
+    });
+    store(response);
+    return { status: response.status, data: await response.json().catch(() => null) };
+  };
+  const raw = async (route) => {
+    const response = await fetch(`${BASE}/?r=${route}`, { headers: { cookie: cookie() } });
+    return { status: response.status, type: response.headers.get("content-type"), cache: response.headers.get("cache-control") };
+  };
+  return { call, upload, raw, jar };
 };
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 const form = (fields) => new URLSearchParams(fields).toString();
 const postSetup = (fields) =>
@@ -149,6 +167,125 @@ check("yönetici görüntülenmeyi görür, aynı gün tekrar sayılmaz", adminS
 await visitor.call("stats/favorite", { body: { listing: "ornek-rtx-3070", on: false } });
 check("favoriden çıkınca sayı düşer", (await visitor.call("stats/get&ids=ornek-rtx-3070")).data.stats["ornek-rtx-3070"].favorites === 0);
 check("geçersiz ilan kimliği reddedilir", (await visitor.call("stats/view", { body: { listing: "../x" } })).status === 400);
+
+// ---- records: offers
+const seller = browser();
+const offerFields = {
+  title: "Oyun sistemi", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB NVMe", motherboard: "",
+  psu: "", caseAndOther: "", usage: "Günlük oyun", knownIssues: "", hasBox: true, hasInvoice: false, accessories: "",
+  expectedPrice: "25.000", description: "",
+};
+check("ziyaretçi ilan fotoğrafı yükleyemez", (await seller.upload(PNG, "&scope=listing")).status === 401);
+check("resim olmayan dosya reddedilir", (await seller.upload(Buffer.from("merhaba"), "", "image/png")).status === 422);
+const sellerPhoto = (await seller.upload(PNG)).data;
+check("müşteri teklif fotoğrafı yükler", typeof sellerPhoto?.id === "string" && typeof sellerPhoto?.claim === "string");
+check(
+  "fotoğrafsız teklif reddedilir",
+  (await seller.call("offers/create", { body: { phone: "5321234567", fields: offerFields, photos: [] } })).status === 422,
+);
+check(
+  "yanlış talep koduyla fotoğraf eklenemez",
+  (await seller.call("offers/create", { body: { phone: "5321234567", fields: offerFields, photos: [{ id: sellerPhoto.id, claim: "x" }] } })).status === 422,
+);
+check(
+  "zorunlu alan boşsa reddedilir",
+  (await seller.call("offers/create", { body: { phone: "5321234567", fields: { ...offerFields, cpu: " " }, photos: [{ ...sellerPhoto, alt: "ön" }] } })).status === 422,
+);
+const createdOffer = await seller.call("offers/create", {
+  body: { phone: "5321234567", fields: offerFields, photos: [{ ...sellerPhoto, alt: "ön" }] },
+});
+const offerId = createdOffer.data?.offer?.id;
+const offerKey = createdOffer.data?.key;
+check("teklif oluşur, numara ve anahtar döner", createdOffer.status === 200 && /^KZ-\d{4}-0001$/.test(createdOffer.data.offer.number) && typeof offerKey === "string");
+const mine = (await seller.call("offers/mine", { body: { items: [{ id: offerId, key: offerKey }, { id: offerId, key: "yanlis" }] } })).data;
+check("müşteri kendi teklifini anahtarla görür, yanlış anahtar boş döner", mine.offers.length === 1 && mine.missing.length === 1);
+check("özel fotoğraf anahtarsız açılmaz", (await outsider.raw(`photos/get&id=${sellerPhoto.id}`)).status === 404);
+const keyed = await outsider.raw(`photos/get&id=${sellerPhoto.id}&k=${offerKey}`);
+check("özel fotoğraf anahtarla açılır, metadata temizlenmiş webp", keyed.status === 200 && keyed.type === "image/webp" && keyed.cache.startsWith("private"));
+check("yönetici özel fotoğrafı görür", (await ali.raw(`photos/get&id=${sellerPhoto.id}`)).status === 200);
+check("ziyaretçi tüm verileri çekemez", (await outsider.call("admin/snapshot")).status === 401);
+check("ziyaretçi kayıt yazamaz", (await outsider.call("admin/sync", { body: { changes: [] } })).status === 401);
+
+let snapshot = (await ali.call("admin/snapshot")).data;
+const serverOffer = snapshot.offers.find((offer) => offer.id === offerId);
+check("yönetici teklifi telefonla birlikte görür", serverOffer?.ownerPhone === "5321234567" && snapshot.versions[`offer:${offerId}`] === 1);
+const asked = {
+  ...serverOffer,
+  status: "bilgi-bekleniyor",
+  updatedAt: new Date().toISOString(),
+  events: [
+    ...serverOffer.events,
+    { id: `${offerId}_e1`, at: new Date().toISOString(), kind: "durum", status: "bilgi-bekleniyor", message: "Kasanın arka fotoğrafı?", note: "Fiyat yüksek" },
+    { id: `${offerId}_e2`, at: new Date().toISOString(), kind: "dahili-not", note: "Gizli not" },
+  ],
+};
+const synced = await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offerId, op: "put", base: 1, data: asked }] } });
+check("yönetici teklif durumunu değiştirir", synced.status === 200 && synced.data.versions[`offer:${offerId}`] === 2);
+check(
+  "eski sürüme dayalı değişiklik reddedilir (409)",
+  (await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offerId, op: "put", base: 1, data: serverOffer }] } })).status === 409,
+);
+const sellerSees = (await seller.call("offers/mine", { body: { items: [{ id: offerId, key: offerKey }] } })).data.offers[0];
+check(
+  "müşteri dahili notları göremez",
+  sellerSees.status === "bilgi-bekleniyor" && !sellerSees.events.some((event) => event.kind === "dahili-not" || event.note),
+);
+const replyPhoto = (await seller.upload(PNG)).data;
+const reply = await seller.call("offers/reply", { body: { id: offerId, key: offerKey, message: "Ekledim.", photos: [{ ...replyPhoto, alt: "arka" }] } });
+check("müşteri istenen bilgiyi yanıtlar", reply.status === 200 && reply.data.offer.status === "inceleniyor" && reply.data.offer.photos.length === 2);
+check("bilgi beklenmezken yanıt verilemez", (await seller.call("offers/reply", { body: { id: offerId, key: offerKey, message: "Tekrar" } })).status === 422);
+check("yanlış anahtarla yanıt verilemez", (await outsider.call("offers/reply", { body: { id: offerId, key: "yanlis", message: "x" } })).status === 404);
+
+// ---- records: listings, interests, requests
+const listingPhoto = (await ali.upload(PNG, "&scope=listing")).data;
+const listing = {
+  id: "ilan_test1", title: "RTX 3070", category: "ekran-karti", condition: "iyi", price: 12000, summary: "Temiz kart",
+  description: "", specs: [], photos: [{ kind: "server", id: listingPhoto.id, alt: "kart" }], status: "yayinda", featured: false,
+  isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
+};
+const draft = { ...listing, id: "ilan_test2", status: "taslak", photos: [] };
+const putListing = await ali.call("admin/sync", {
+  body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }, { kind: "listing", id: draft.id, op: "put", base: null, data: draft }] },
+});
+check("yönetici ilan yayınlar", putListing.status === 200);
+const publicData = (await outsider.call("data/public")).data;
+check("ziyaretçi yalnızca yayındaki ilanı görür", publicData.listings.length === 1 && publicData.listings[0].id === listing.id);
+check("ilan fotoğrafı herkese açık", (await outsider.raw(`photos/get&id=${listingPhoto.id}`)).cache?.startsWith("public"));
+check(
+  "var olan kaydı yeni diye yazmak reddedilir",
+  (await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } })).status === 409,
+);
+check("ilgi bildirimi gönderilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "5329876543", message: "Hâlâ satılık mı?" } })).status === 200);
+check("taslak ilana ilgi bildirilemez", (await outsider.call("interests/create", { body: { listingId: draft.id, name: "Mehmet", phone: "5329876543" } })).status === 404);
+check("geçersiz telefon reddedilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "123" } })).status === 422);
+const request = await outsider.call("requests/create", {
+  body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
+});
+check("parça talebi gönderilir (yurt dışı numara da olur)", request.status === 200 && typeof request.data.key === "string");
+snapshot = (await ali.call("admin/snapshot")).data;
+check(
+  "yönetici ilgi bildirimini ve talebi görür",
+  snapshot.interests[0]?.listingTitle === "RTX 3070" && snapshot.requests.some((item) => item.id === request.data.request.id),
+);
+check("yanlış anahtarla talep geri çekilemez", (await outsider.call("requests/withdraw", { body: { id: request.data.request.id, key: "yanlis" } })).status === 404);
+check("talep anahtarla geri çekilir", (await outsider.call("requests/withdraw", { body: { id: request.data.request.id, key: request.data.key } })).status === 200);
+const removed = await ali.call("admin/sync", {
+  body: { changes: [{ kind: "listing", id: listing.id, op: "delete", base: snapshot.versions[`listing:${listing.id}`] }] },
+});
+check("ilan silinir", removed.status === 200 && (await outsider.call("data/public")).data.listings.length === 0);
+check("silinen ilanın fotoğrafı da silinir", (await outsider.raw(`photos/get&id=${listingPhoto.id}`)).status === 404);
+
+// ---- copied listings share photos
+const sharedPhoto = (await ali.upload(PNG, "&scope=listing")).data;
+const original = { ...listing, id: "ilan_asil", photos: [{ kind: "server", id: sharedPhoto.id, alt: "" }] };
+const copy = { ...original, id: "ilan_kopya" };
+let put = await ali.call("admin/sync", {
+  body: { changes: [{ kind: "listing", id: original.id, op: "put", base: null, data: original }, { kind: "listing", id: copy.id, op: "put", base: null, data: copy }] },
+});
+await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: original.id, op: "delete", base: put.data.versions[`listing:${original.id}`] }] } });
+check("kopyalanan ilanın fotoğrafı, asıl ilan silinince kalır", (await outsider.raw(`photos/get&id=${sharedPhoto.id}`)).status === 200);
+await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: copy.id, op: "delete", base: put.data.versions[`listing:${copy.id}`] }] } });
+check("son kullanan ilan da silinince fotoğraf silinir", (await outsider.raw(`photos/get&id=${sharedPhoto.id}`)).status === 404);
 
 // ---- rate limit
 const brute = browser();

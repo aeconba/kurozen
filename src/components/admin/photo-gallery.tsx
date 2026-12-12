@@ -18,7 +18,7 @@ export const PhotoGallery = ({ photos, title }: { photos: Photo[]; title: string
     <>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {photos.map((photo, index) => (
-          <li key={photo.kind === "stored" ? photo.id : `${photo.src}-${index}`}>
+          <li key={photo.kind === "url" ? `${photo.src}-${index}` : photo.id}>
             <button
               type="button"
               onClick={() => setOpen(index)}

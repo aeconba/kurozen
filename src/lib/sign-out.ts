@@ -2,7 +2,9 @@
 
 import { OFFER_DRAFT_KEY, signOut } from "./client-store";
 import { clearPendingCode } from "./otp";
+import { clearMyRecords } from "./my-records";
 import { removePhotos } from "./photos";
+import { updateServerDb } from "./server-db";
 import { runAuthTransition } from "./splash";
 import type { Photo } from "./types";
 
@@ -17,6 +19,10 @@ export const clearDemoSession = () => {
   }
   localStorage.removeItem(OFFER_DRAFT_KEY);
   clearPendingCode();
+  // Server build: the keys to this visitor's offers and requests go too, so the next person on this device
+  // cannot open them. The saved tracking links keep working.
+  clearMyRecords();
+  updateServerDb((db) => ({ ...db, offers: [], requests: [] }));
   signOut();
 };
 

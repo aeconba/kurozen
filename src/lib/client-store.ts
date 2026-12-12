@@ -6,6 +6,7 @@ import { recordFavorite, recordListingView, upgradeDb } from "./domain";
 import type { Db } from "./types";
 import { serverMode } from "./api";
 import { sendFavorite, sendView } from "./listing-stats";
+import { getServerDb, serverMutate, useServerDb } from "./server-db";
 
 /**
  * Demo veri katmanı: tüm veriler bu tarayıcının localStorage'ında tutulur.
@@ -88,8 +89,15 @@ const dbValue = createStoredValue<Db>(DB_KEY, "local", (raw) => {
   return seeded;
 });
 
-export const getDb = dbValue.read;
-export const useDb = dbValue.useValue;
+/** The data every page reads: this browser's demo data, or in the server build the server's data. */
+export const getDb = (): Db | null => (serverMode ? getServerDb() : dbValue.read());
+export const useDb: () => Db | null = serverMode ? useServerDb : dbValue.useValue;
+
+/** The demo data saved in this browser, without seeding sample data. Used to move it to the server. */
+export const readLocalDemoDb = (): Db | null => {
+  const parsed = parseJson<Db>(typeof window === "undefined" ? null : window.localStorage.getItem(DB_KEY));
+  return parsed?.version === 1 ? upgradeDb(parsed) : null;
+};
 
 export class StorageFullError extends Error {
   constructor() {
@@ -98,7 +106,8 @@ export class StorageFullError extends Error {
 }
 
 export const mutateDb = (update: (db: Db) => Db) => {
-  const next = update(getDb());
+  if (serverMode) return serverMutate(update);
+  const next = update(dbValue.read());
   try {
     dbValue.write(next);
   } catch (error) {

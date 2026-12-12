@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { diffDb } from "./server-db";
+import { deleteListing, emptyDb, saveListing, setInterestHandled } from "./domain";
+import type { Db } from "./types";
+
+const input = {
+  title: "RTX 3070",
+  category: "ekran-karti" as const,
+  condition: "iyi" as const,
+  price: 12000,
+  summary: "Temiz",
+  description: "",
+  specs: [],
+  photos: [],
+  status: "yayinda" as const,
+  featured: false,
+};
+
+describe("diffDb", () => {
+  const base = (): Db => {
+    let db = saveListing(emptyDb(), { id: "a", input, now: "2026-01-01T00:00:00.000Z" }).db;
+    db = saveListing(db, { id: "b", input, now: "2026-01-01T00:00:00.000Z" }).db;
+    return {
+      ...db,
+      interests: [
+        { id: "i1", listingId: "a", listingTitle: "RTX 3070", name: "Ali", phone: "5321234567", message: "", createdAt: "", handled: false },
+      ],
+    };
+  };
+
+  it("sends only the records that changed", () => {
+    const before = base();
+    const after = saveListing(before, { id: "a", input: { ...input, price: 11000 }, now: "2026-01-02T00:00:00.000Z" }).db;
+    expect(diffDb(before, after)).toEqual([{ kind: "listing", id: "a", op: "put", data: after.listings.find((l) => l.id === "a") }]);
+  });
+
+  it("sends new and removed records", () => {
+    const before = base();
+    const added = saveListing(before, { id: "c", input, now: "2026-01-02T00:00:00.000Z" }).db;
+    expect(diffDb(before, added).map((change) => [change.op, change.id])).toEqual([["put", "c"]]);
+    expect(diffDb(before, deleteListing(before, "b")).map((change) => [change.op, change.id])).toEqual([["delete", "b"]]);
+  });
+
+  it("covers every collection", () => {
+    const before = base();
+    const changes = diffDb(before, setInterestHandled(before, "i1", true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ kind: "interest", id: "i1", op: "put" });
+  });
+
+  it("finds nothing when nothing changed", () => {
+    const before = base();
+    expect(diffDb(before, { ...before })).toEqual([]);
+  });
+});

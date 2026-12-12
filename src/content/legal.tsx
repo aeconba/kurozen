@@ -187,6 +187,18 @@ const storageRows: Array<[string, string, string, string]> = [
   ["kurozen:tei-izin", "Tarayıcı depolaması (yerel)", "İsteğe bağlı ticari ileti tercihini tutar.", "Sen değiştirene kadar"],
   ["kurozen:admin-demo", "Tarayıcı depolaması (yerel)", "Demo yönetim paneli oturumunu tutar.", "Oturum kapatılana kadar"],
   ["kurozen:favoriler", "Tarayıcı depolaması (yerel)", "Favorilere eklediğin ilanları hatırlar.", "Sen silene kadar"],
+  [
+    "kurozen:kayitlarim",
+    "Tarayıcı depolaması (yerel)",
+    "Gönderdiğin tekliflerin ve parça taleplerinin gizli takip anahtarlarını tutar; bunlar olmadan kayıtlarını bu tarayıcıda göremezsin.",
+    "Çıkış yapana ya da silene kadar",
+  ],
+  [
+    "kz_admin",
+    "Çerez (zorunlu, yalnızca yöneticiler)",
+    "Yönetim paneline giriş yapan yöneticinin oturumunu tutar. Ziyaretçilere konmaz.",
+    "Tarayıcı kapanana, çıkış yapılana ya da en geç 12 saat",
+  ],
 ];
 
 const cookies = (

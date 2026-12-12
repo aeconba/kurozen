@@ -15,10 +15,15 @@ export type ListingCategory =
 
 export type ListingCondition = "cok-iyi" | "iyi" | "orta";
 
-/** A photo is either a static file (demo images) or a blob kept in IndexedDB. */
+/**
+ * A photo is a static file (sample images), a blob kept in this browser's IndexedDB (drafts and the demo build),
+ * or a photo on the server. `key` is never stored on the server: the browser adds it to show a customer their
+ * own private offer photos.
+ */
 export type Photo =
   | { kind: "url"; src: string; alt: string }
-  | { kind: "stored"; id: string; alt: string };
+  | { kind: "stored"; id: string; alt: string }
+  | { kind: "server"; id: string; alt: string; key?: string };
 
 export type OfferFields = {
   title: string;

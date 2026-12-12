@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { setMarketingConsent, signIn, useSession } from "@/lib/client-store";
+import { serverMode } from "@/lib/api";
 import { OTP_MAX_ATTEMPTS, OTP_RESEND_MS, requestDemoCode, verifyDemoCode } from "@/lib/otp";
 import { DEMO_SELLER_PHONE } from "@/lib/seed";
 import { runAuthTransition } from "@/lib/splash";
@@ -138,6 +139,16 @@ export const PhoneLogin = () => {
     setPhoneError(phoneProblem);
     setTermsError(termsProblem);
     if (!normalized || termsProblem) return;
+    if (serverMode) {
+      // No SMS provider yet: the number is only used to reach the visitor, so it is taken as given, without a code.
+      const phone = normalized;
+      setSending(true);
+      void runAuthTransition("Devam ediliyor", () => {
+        signIn(phone);
+        router.replace(next);
+      });
+      return;
+    }
     setSending(true);
     window.setTimeout(() => {
       setSending(false);
@@ -293,10 +304,14 @@ export const PhoneLogin = () => {
 
   return (
     <form noValidate onSubmit={submitPhone} className="flex flex-col gap-7">
-      <Stepper current={1} />
+      {!serverMode && <Stepper current={1} />}
       <div>
         <h2 className="font-display text-2xl font-bold tracking-tight">Telefon numaran</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">Şifre yok. Numarana tek kullanımlık bir kod gönderilir.</p>
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          {serverMode
+            ? "Şifre yok, kod yok. Numaran tekliflerine ve taleplerine eklenir; seninle bu numaradan iletişime geçeriz."
+            : "Şifre yok. Numarana tek kullanımlık bir kod gönderilir."}
+        </p>
       </div>
 
       <Field label="Cep telefonu numaran" hint={phoneExample(dialCode)} error={phoneError}>
@@ -357,13 +372,15 @@ export const PhoneLogin = () => {
           </Link>{" "}
           kabul ediyorum. <span className="text-subtle">(zorunlu)</span>
         </Checkbox>
-        <Checkbox checked={marketing} onChange={setMarketing}>
-          Kampanya ve duyurulardan SMS ile haberdar olmak istiyorum.{" "}
-          <Link href="/yasal/ticari-ileti/" target="_blank" className="underline underline-offset-2">
-            Ticari ileti izni
-          </Link>{" "}
-          <span className="text-subtle">(isteğe bağlı)</span>
-        </Checkbox>
+        {!serverMode && (
+          <Checkbox checked={marketing} onChange={setMarketing}>
+            Kampanya ve duyurulardan SMS ile haberdar olmak istiyorum.{" "}
+            <Link href="/yasal/ticari-ileti/" target="_blank" className="underline underline-offset-2">
+              Ticari ileti izni
+            </Link>{" "}
+            <span className="text-subtle">(isteğe bağlı)</span>
+          </Checkbox>
+        )}
         <p className="text-[13px] leading-relaxed text-subtle">
           Telefon numaranı giriş ve teklif sürecinde seninle iletişim kurmak için işliyoruz. Ayrıntılar{" "}
           <Link href="/yasal/kvkk-aydinlatma/" target="_blank" className="font-semibold text-fg underline underline-offset-2">
@@ -376,11 +393,20 @@ export const PhoneLogin = () => {
       <div className="flex flex-col gap-4">
         <Button type="submit" size="lg" disabled={sending}>
           {sending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {sending ? "Kod hazırlanıyor…" : "Doğrulama kodu gönder"}
+          {serverMode ? "Devam et" : sending ? "Kod hazırlanıyor…" : "Doğrulama kodu gönder"}
         </Button>
         <p role="status" aria-live="polite" className="sr-only">
           {sending ? "Doğrulama kodu hazırlanıyor" : ""}
         </p>
+        {serverMode ? (
+          <p className="flex items-start gap-2 text-[13px] leading-relaxed text-subtle">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              Numaran doğrulanmaz; doğru yazdığından emin ol. Tekliflerini bu tarayıcıdan ve teklif gönderince verilen
+              takip bağlantısından görürsün.
+            </span>
+          </p>
+        ) : (
         <p className="flex items-start gap-2 text-[13px] leading-relaxed text-subtle">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
@@ -399,6 +425,7 @@ export const PhoneLogin = () => {
             </button>
           </span>
         </p>
+        )}
       </div>
     </form>
   );

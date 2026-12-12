@@ -24,6 +24,8 @@ import { Dialog } from "../ui/dialog";
 import { LoadingBlock } from "../ui/states";
 import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
+import { LocalListingsImport } from "./admin-import";
+import { serverMode } from "@/lib/api";
 import { Panel, RelativeTime, useNow } from "./admin-ui";
 
 const kindMeta: Record<QueueItem["kind"], { label: string; icon: typeof Inbox }> = {
@@ -126,6 +128,10 @@ export const AdminOverview = () => {
           </ButtonLink>
         }
       />
+
+      <div className="mb-6 empty:hidden">
+        <LocalListingsImport />
+      </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Stat
@@ -334,6 +340,7 @@ export const AdminOverview = () => {
               Taslak ilanlar
             </ButtonLink>
           </div>
+          {!serverMode && (
           <div className="border-t border-dashed border-line-strong p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-subtle">Demo araçları</p>
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -344,6 +351,7 @@ export const AdminOverview = () => {
               Demo verilerini sıfırla
             </Button>
           </div>
+          )}
         </Panel>
       </div>
 

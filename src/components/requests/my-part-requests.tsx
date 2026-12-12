@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
 import { deletePartRequest, matchingListings, partRequestsOf } from "@/lib/domain";
+import { ApiError, apiPost, errorText, serverMode } from "@/lib/api";
+import { forgetRequest, readMyRecords } from "@/lib/my-records";
+import { updateServerDb } from "@/lib/server-db";
 import { categoryLabel, formatDate, formatPrice } from "@/lib/labels";
 import type { PartRequest } from "@/lib/types";
 import { Badge } from "../ui/badge";
@@ -18,7 +21,27 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
   const db = useDb();
   const toast = useToast();
   const [toWithdraw, setToWithdraw] = useState<PartRequest | null>(null);
-  const requests = useMemo(() => (db ? partRequestsOf(db, phone) : null), [db, phone]);
+  const requests = useMemo(() => (db ? (serverMode ? db.requests : partRequestsOf(db, phone)) : null), [db, phone]);
+
+  const withdraw = async (request: PartRequest) => {
+    if (!serverMode) {
+      mutateDb((current) => deletePartRequest(current, request.id));
+      toast("Talep geri çekildi");
+      return;
+    }
+    const key = readMyRecords().requests.find((item) => item.request.id === request.id)?.key;
+    try {
+      // A request the server no longer has (already removed) is simply forgotten here.
+      if (key) await apiPost("requests/withdraw", { id: request.id, key }).catch((error) => {
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      });
+      forgetRequest(request.id);
+      updateServerDb((current) => deletePartRequest(current, request.id));
+      toast("Talep geri çekildi");
+    } catch (error) {
+      toast(errorText(error), "danger");
+    }
+  };
 
   if (!db || !requests) return null;
 
@@ -67,7 +90,9 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <Badge tone={request.handled ? "ok" : "outline"}>{request.handled ? "Dönüş yapıldı" : "Bekliyor"}</Badge>
+                    {!serverMode && (
+                      <Badge tone={request.handled ? "ok" : "outline"}>{request.handled ? "Dönüş yapıldı" : "Bekliyor"}</Badge>
+                    )}
                     <Button variant="ghost" size="sm" onClick={() => setToWithdraw(request)}>
                       Geri çek
                     </Button>
@@ -89,9 +114,8 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
           <Button
             variant="danger"
             onClick={() => {
-              if (toWithdraw) mutateDb((current) => deletePartRequest(current, toWithdraw.id));
+              if (toWithdraw) void withdraw(toWithdraw);
               setToWithdraw(null);
-              toast("Talep geri çekildi");
             }}
           >
             Talebi geri çek

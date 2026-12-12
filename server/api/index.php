@@ -7,6 +7,8 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/lib/bootstrap.php';
+require __DIR__ . '/lib/schema.php';
+require __DIR__ . '/lib/data.php';
 
 $routes = [
     'GET' => [
@@ -16,6 +18,9 @@ $routes = [
         'messages/thread' => 'messages_thread',
         'messages/unread' => 'messages_unread',
         'stats/get' => 'stats_get',
+        'data/public' => 'data_public',
+        'admin/snapshot' => 'admin_snapshot',
+        'photos/get' => 'photos_get',
     ],
     'POST' => [
         'auth/login' => 'auth_login',
@@ -28,6 +33,14 @@ $routes = [
         'messages/read' => 'messages_read',
         'stats/view' => 'stats_view',
         'stats/favorite' => 'stats_favorite',
+        'admin/sync' => 'admin_sync',
+        'photos/upload' => 'photos_upload',
+        'offers/create' => 'offers_create',
+        'offers/mine' => 'offers_mine',
+        'offers/reply' => 'offers_reply',
+        'interests/create' => 'interests_create',
+        'requests/create' => 'requests_create',
+        'requests/withdraw' => 'requests_withdraw',
     ],
 ];
 
@@ -39,7 +52,12 @@ try {
         throw new HttpError(404, 'Bulunamadı.');
     }
     if ($method === 'POST') {
-        require_same_origin_post();
+        require_same_origin_post(allowImage: $route === 'photos/upload');
+    }
+    try {
+        migrate_if_needed(db());
+    } catch (PDOException) {
+        // Not set up yet (no settings table): the handler reports it.
     }
     respond(200, $handler());
 } catch (HttpError $error) {

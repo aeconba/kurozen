@@ -27,6 +27,8 @@ export const onUnauthorized = (listener: () => void) => {
   return () => unauthorizedListeners.delete(listener);
 };
 
+export const apiUrl = (route: string, query: Query = {}) => url(route, query);
+
 const url = (route: string, query: Query = {}) => {
   const params = new URLSearchParams({ r: route });
   for (const [key, value] of Object.entries(query)) if (value !== undefined) params.set(key, String(value));
@@ -50,11 +52,15 @@ const send = async <T>(input: string, init: RequestInit): Promise<T> => {
 
 export const apiGet = <T>(route: string, query?: Query) => send<T>(url(route, query), { method: "GET" });
 
-export const apiPost = <T>(route: string, body: unknown = {}) =>
-  send<T>(url(route), {
+/** POST JSON, or a Blob (photo upload) sent as the raw body. */
+export const apiPost = <T>(route: string, body: unknown = {}, query?: Query) =>
+  send<T>(url(route, query), {
     method: "POST",
-    headers: { "content-type": "application/json", "x-kurozen": "1" },
-    body: JSON.stringify(body),
+    headers: {
+      "content-type": body instanceof Blob ? body.type || "application/octet-stream" : "application/json",
+      "x-kurozen": "1",
+    },
+    body: body instanceof Blob ? body : JSON.stringify(body),
   });
 
 /* ---------------------------------- Types --------------------------------- */

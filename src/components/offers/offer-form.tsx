@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { mutateDb, OFFER_DRAFT_KEY, type Session } from "@/lib/client-store";
 import { createOffer, newId } from "@/lib/domain";
-import { removePhotos } from "@/lib/photos";
+import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
+import { apiPost, errorText, serverMode } from "@/lib/api";
+import { rememberOffer } from "@/lib/my-records";
+import { keyedOffer, updateServerDb } from "@/lib/server-db";
+import { TrackingLink } from "./tracking-link";
 import type { Offer, OfferFields, Photo } from "@/lib/types";
 import {
   emptyOfferFields,
@@ -70,6 +74,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const [attempted, setAttempted] = useState(false);
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [created, setCreated] = useState<Offer | null>(null);
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -138,7 +143,37 @@ export const OfferForm = ({ session }: { session: Session }) => {
     window.requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start" }));
   };
 
+  const sendToServer = async () => {
+    setSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      const uploaded = await uploadOfferPhotos(photos);
+      const { offer, key } = await apiPost<{ offer: Offer; key: string }>("offers/create", {
+        phone: session.phone,
+        fields: { ...fields, expectedPrice: formatThousands(fields.expectedPrice) },
+        photos: uploaded,
+      });
+      rememberOffer(offer.id, key);
+      const shown = keyedOffer(offer, key);
+      updateServerDb((db) => ({ ...db, offers: [shown, ...db.offers.filter((item) => item.id !== offer.id)] }));
+      void removePhotos(photos);
+      localStorage.removeItem(OFFER_DRAFT_KEY);
+      setCreated(shown);
+      setCreatedKey(key);
+      setStep("done");
+      window.requestAnimationFrame(() => topRef.current?.scrollIntoView({ block: "start" }));
+    } catch (error) {
+      setSubmitError(errorText(error));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const send = () => {
+    if (serverMode) {
+      void sendToServer();
+      return;
+    }
     setSubmitting(true);
     setSubmitError(undefined);
     try {
@@ -197,9 +232,13 @@ export const OfferForm = ({ session }: { session: Session }) => {
             inceleyeceğiz; durumu Hesabım sayfasında güncellenecek.
           </p>
         </div>
-        <Notice tone="warn" title="Demo sürüm">
-          Teklif yalnızca bu tarayıcıda saklandı. Akışı denemek için demo yönetim panelinden durumunu değiştirebilirsin.
-        </Notice>
+        {serverMode && createdKey ? (
+          <TrackingLink id={created.id} secret={createdKey} />
+        ) : (
+          <Notice tone="warn" title="Demo sürüm">
+            Teklif yalnızca bu tarayıcıda saklandı. Akışı denemek için demo yönetim panelinden durumunu değiştirebilirsin.
+          </Notice>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row">
           <ButtonLink href={`/hesabim/teklif/?id=${created.id}`}>Teklifi görüntüle</ButtonLink>
           <ButtonLink href="/hesabim/" variant="secondary">

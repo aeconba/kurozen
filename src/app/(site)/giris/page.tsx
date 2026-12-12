@@ -6,6 +6,7 @@ import { Container } from "@/components/section";
 import { LoadingBlock } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
+import { serverMode } from "@/lib/api";
 
 export const metadata: Metadata = pageMeta({
   title: "Giriş yap",
@@ -14,11 +15,17 @@ export const metadata: Metadata = pageMeta({
   noindex: true,
 });
 
-const points = [
-  "Numaran hesabının kimliğidir; aynı numarayla her girişte tekliflerini görürsün.",
-  "Teklif göndermek ve durumunu takip etmek için giriş yeterli.",
-  "Demo sürümde SMS gönderilmez, kod ekranda gösterilir.",
-];
+const points = serverMode
+  ? [
+      "Numaran tekliflerine eklenir; seninle bu numaradan iletişime geçeriz.",
+      "Teklif gönderince sana özel bir takip bağlantısı verilir; tekliflerini bu tarayıcıda ve o bağlantıyla görürsün.",
+      "Şifre ya da doğrulama kodu yok.",
+    ]
+  : [
+      "Numaran hesabının kimliğidir; aynı numarayla her girişte tekliflerini görürsün.",
+      "Teklif göndermek ve durumunu takip etmek için giriş yeterli.",
+      "Demo sürümde SMS gönderilmez, kod ekranda gösterilir.",
+    ];
 
 export default function LoginPage() {
   return (

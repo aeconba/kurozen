@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import { ApiError, apiGet, apiPost, errorText } from "./api";
+import { leaveAdminDemo, useAdminDemo } from "./client-store";
+import { emptyDb } from "./domain";
+import { forgetOffers, readMyRecords } from "./my-records";
+import type { Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
+
+/**
+ * The server build's data. It keeps the same `Db` shape the pages already use, so every screen reads it
+ * through `useDb()` unchanged:
+ *  - visitors get the published listings, plus the offers and part requests this browser holds keys for;
+ *  - a signed-in admin gets everything, and every `mutateDb` is turned into a batch of record changes.
+ * Admin writes are applied on screen at once and sent in order; if the server refuses one (for example the
+ * record changed meanwhile), the data is reloaded from the server and the error is shown.
+ */
+type Scope = "admin" | "public";
+type SyncStatus = "idle" | "saving" | "error";
+
+type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus };
+
+let state: State = { scope: null, db: null, versions: {}, sync: "idle" };
+const listeners = new Set<() => void>();
+let loading: Promise<void> | null = null;
+let loadingScope: Scope | null = null;
+let queue: Promise<void> = Promise.resolve();
+let pending = 0;
+let lastLoad = 0;
+
+const setState = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+};
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+/* ------------------------------- Error events ------------------------------ */
+
+const errorListeners = new Set<(message: string) => void>();
+
+/** The admin panel shows these as toasts. */
+export const onSyncError = (listener: (message: string) => void) => {
+  errorListeners.add(listener);
+  return () => {
+    errorListeners.delete(listener);
+  };
+};
+
+const reportError = (message: string) => errorListeners.forEach((listener) => listener(message));
+
+/* --------------------------------- Loading -------------------------------- */
+
+type Snapshot = {
+  listings: Listing[];
+  offers: Offer[];
+  interests: Interest[];
+  requests: PartRequest[];
+  versions: Record<string, number>;
+  offerSeq: number;
+};
+
+/** Lets the customer's own private photos load: the server checks the offer key on each photo request. */
+const withKey = (photos: Photo[] | undefined, key: string): Photo[] =>
+  (photos ?? []).map((photo) => (photo.kind === "server" ? { ...photo, key } : photo));
+
+export const keyedOffer = (offer: Offer, key: string): Offer => ({
+  ...offer,
+  photos: withKey(offer.photos, key),
+  events: offer.events.map((event) => (event.photos ? { ...event, photos: withKey(event.photos, key) } : event)),
+});
+
+const loadCustomerOffers = async () => {
+  const keys = readMyRecords().offers;
+  const items = Object.entries(keys).map(([id, key]) => ({ id, key }));
+  if (!items.length) return [];
+  const { offers, missing } = await apiPost<{ offers: Offer[]; missing: string[] }>("offers/mine", { items });
+  // Offers that were removed on the server, or keys that no longer match, are dropped from this browser.
+  if (missing.length) forgetOffers(missing);
+  return offers.map((offer) => keyedOffer(offer, keys[offer.id] ?? ""));
+};
+
+const loadScope = async (scope: Scope) => {
+  if (scope === "admin") {
+    const snapshot = await apiGet<Snapshot>("admin/snapshot");
+    return {
+      db: { ...emptyDb(), ...snapshot, version: 1 as const, stats: {} },
+      versions: snapshot.versions,
+    };
+  }
+  const [{ listings }, offers] = await Promise.all([
+    apiGet<{ listings: Listing[] }>("data/public"),
+    loadCustomerOffers().catch(() => [] as Offer[]),
+  ]);
+  const requests = readMyRecords().requests.map((item) => item.request);
+  return { db: { ...emptyDb(), listings, offers, requests }, versions: {} };
+};
+
+const load = (scope: Scope): Promise<void> => {
+  if (loading && loadingScope === scope) return loading;
+  loadingScope = scope;
+  const run = loadScope(scope)
+    .then(({ db, versions }) => {
+      // A newer load for another scope (sign-in or sign-out) may have started meanwhile.
+      if (loadingScope !== scope) return;
+      lastLoad = Date.now();
+      setState({ scope, db, versions, sync: pending ? state.sync : "idle" });
+    })
+    .catch((error) => {
+      if (scope === "admin" && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        // The session ended: fall back to what any visitor sees.
+        leaveAdminDemo();
+        return;
+      }
+      if (loadingScope === scope) setState({ scope, db: state.scope === scope && state.db ? state.db : emptyDb() });
+      if (scope === "admin") reportError(errorText(error));
+    })
+    .finally(() => {
+      if (loading === run) loading = null;
+    });
+  loading = run;
+  return run;
+};
+
+/** Reloads from the server, unless admin changes are still being sent. */
+export const refreshServerDb = async (force = false) => {
+  if (pending > 0) return;
+  if (!force) {
+    if (!state.scope || Date.now() - lastLoad < 10_000) return;
+    return load(state.scope);
+  }
+  // A load that started before the caller's change (say, a key just stored) would miss it: wait, then load again.
+  if (loading) await loading;
+  const scope = loadingScope ?? state.scope;
+  if (scope) await load(scope);
+};
+
+export const useServerDb = (): Db | null => {
+  const scope: Scope = useAdminDemo() ? "admin" : "public";
+  useEffect(() => {
+    if (state.scope !== scope || !state.db) void load(scope);
+  }, [scope]);
+  useEffect(() => {
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void refreshServerDb();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const timer = scope === "admin" ? window.setInterval(onFocus, 30_000) : undefined;
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      if (timer) window.clearInterval(timer);
+    };
+  }, [scope]);
+  const current = useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => state,
+  );
+  return current.scope === scope ? current.db : null;
+};
+
+export const getServerDb = () => state.db;
+
+export const useSyncStatus = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => state.sync,
+    () => "idle" as SyncStatus,
+  );
+
+/* -------------------------------- Customer -------------------------------- */
+
+/** Applies a change that the server already made (a customer's own offer or request) to what is on screen. */
+export const updateServerDb = (update: (db: Db) => Db) => {
+  // An admin's data comes from the snapshot; their next refresh picks up the change instead.
+  if (state.db && state.scope === "public") setState({ db: update(state.db) });
+};
+
+/* ---------------------------------- Admin --------------------------------- */
+
+type Kind = "listing" | "offer" | "interest" | "request";
+type Change = { kind: Kind; id: string; op: "put" | "delete"; data?: unknown };
+
+const collections: Array<[Kind, "listings" | "offers" | "interests" | "requests"]> = [
+  ["listing", "listings"],
+  ["offer", "offers"],
+  ["interest", "interests"],
+  ["request", "requests"],
+];
+
+/** Records added, changed or removed between two states. Unchanged records keep their object identity. */
+export const diffDb = (before: Db, after: Db): Change[] => {
+  const changes: Change[] = [];
+  for (const [kind, key] of collections) {
+    const previous = new Map<string, unknown>(before[key].map((item) => [item.id, item]));
+    const seen = new Set<string>();
+    for (const item of after[key]) {
+      seen.add(item.id);
+      if (previous.get(item.id) !== item) changes.push({ kind, id: item.id, op: "put", data: item });
+    }
+    for (const id of previous.keys()) if (!seen.has(id)) changes.push({ kind, id, op: "delete" });
+  }
+  return changes;
+};
+
+const send = async (changes: Change[]) => {
+  const withBase = changes.map((change) => ({ ...change, base: state.versions[`${change.kind}:${change.id}`] ?? null }));
+  const { versions } = await apiPost<{ versions: Record<string, number | null> }>("admin/sync", { changes: withBase });
+  const next = { ...state.versions };
+  for (const [key, version] of Object.entries(versions)) {
+    if (version === null) delete next[key];
+    else next[key] = version;
+  }
+  setState({ versions: next });
+};
+
+/** Admin write: applied on screen now, sent to the server in order. Returns the new state like the demo store. */
+export const serverMutate = (update: (db: Db) => Db): Db => {
+  if (state.scope !== "admin" || !state.db) throw new Error("Veriler henüz yüklenmedi. Birkaç saniye sonra tekrar dene.");
+  const before = state.db;
+  const after = update(before);
+  const changes = diffDb(before, after);
+  if (!changes.length) return after;
+  pending += 1;
+  setState({ db: after, sync: "saving" });
+  queue = queue
+    .then(() => send(changes))
+    .then(
+      () => {
+        pending -= 1;
+        if (!pending) setState({ sync: "idle" });
+      },
+      (error) => {
+        pending -= 1;
+        setState({ sync: "error" });
+        reportError(`Kaydedilemedi: ${errorText(error)}`);
+        // Drop what is on screen and show the server's version.
+        if (!pending) void load("admin");
+      },
+    );
+  return after;
+};
+
+/** Waits until every admin change so far has reached the server (or failed). */
+export const flushServerDb = () => queue;
+
+/** Whether the server has confirmed a record (it has a version from a snapshot or a sync). */
+export const serverHas = (kind: Kind, id: string) => `${kind}:${id}` in state.versions;

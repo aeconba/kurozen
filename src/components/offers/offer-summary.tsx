@@ -71,7 +71,7 @@ export const OfferSummary = ({
         <p className="text-sm text-subtle">{photos.length} fotoğraf</p>
         <ul className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5">
           {photos.map((photo, index) => (
-            <li key={photo.kind === "stored" ? photo.id : `${photo.src}-${index}`} className="overflow-hidden rounded-lg border border-line">
+            <li key={photo.kind === "url" ? `${photo.src}-${index}` : photo.id} className="overflow-hidden rounded-lg border border-line">
               <PhotoView photo={photo} />
             </li>
           ))}

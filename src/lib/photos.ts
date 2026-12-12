@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { newId } from "./domain";
 import type { Photo } from "./types";
 import { withBase } from "@/lib/base-path";
+import { apiPost, apiUrl, ApiError } from "./api";
 
 /**
  * Demo fotoğraf deposu: yüklenen görseller küçültülüp bu tarayıcının
@@ -56,8 +57,12 @@ export const clearPhotos = () => clear(photoStore());
 
 type PhotoState = { src: string | null; status: "loading" | "ready" | "missing" };
 
+export const serverPhotoSrc = (photo: { id: string; key?: string }) =>
+  apiUrl("photos/get", { id: photo.id, k: photo.key });
+
 export const usePhotoSrc = (photo: Photo | undefined): PhotoState => {
-  const staticSrc = photo?.kind === "url" ? withBase(photo.src) : null;
+  const staticSrc =
+    photo?.kind === "url" ? withBase(photo.src) : photo?.kind === "server" ? serverPhotoSrc(photo) : null;
   const storedId = photo?.kind === "stored" ? photo.id : null;
   const [loaded, setLoaded] = useState<{ id: string; state: PhotoState } | null>(null);
 
@@ -88,4 +93,47 @@ export const usePhotoSrc = (photo: Photo | undefined): PhotoState => {
   if (staticSrc) return { src: staticSrc, status: "ready" };
   if (loaded && loaded.id === storedId) return loaded.state;
   return { src: null, status: "loading" };
+};
+
+/* --------------------------------- Uploads -------------------------------- */
+
+type Upload = { id: string; claim: string };
+
+const uploadBlob = async (blob: Blob, scope: "listing" | "offer") => {
+  const result = await apiPost<Upload>(`photos/upload`, blob, { scope });
+  return result;
+};
+
+const storedBlob = async (photo: Photo) => {
+  if (photo.kind !== "stored") return null;
+  const blob = await get<Blob>(photo.id, photoStore());
+  if (!blob) throw new ApiError(0, "Bir fotoğraf bu tarayıcıda bulunamadı. Kaldırıp yeniden ekle.");
+  return blob;
+};
+
+/** Admin: uploads draft photos as public listing photos and returns the photos to save on the listing. */
+export const uploadListingPhotos = async (photos: Photo[]): Promise<Photo[]> => {
+  const result: Photo[] = [];
+  for (const photo of photos) {
+    const blob = await storedBlob(photo);
+    if (!blob) {
+      result.push(photo);
+      continue;
+    }
+    const { id } = await uploadBlob(blob, "listing");
+    result.push({ kind: "server", id, alt: photo.alt });
+  }
+  return result;
+};
+
+/** Customer: uploads draft photos privately; the claim codes attach them to the offer that is sent next. */
+export const uploadOfferPhotos = async (photos: Photo[]) => {
+  const result: Array<{ id: string; claim: string; alt: string }> = [];
+  for (const photo of photos) {
+    const blob = await storedBlob(photo);
+    if (!blob) throw new ApiError(0, "Fotoğraflar yeniden eklenmeli.");
+    const { id, claim } = await uploadBlob(blob, "offer");
+    result.push({ id, claim, alt: photo.alt });
+  }
+  return result;
 };

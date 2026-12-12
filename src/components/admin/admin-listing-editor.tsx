@@ -16,7 +16,8 @@ import {
   listingStatusLabel,
   listingStatuses,
 } from "@/lib/labels";
-import { removePhotos } from "@/lib/photos";
+import { removePhotos, uploadListingPhotos } from "@/lib/photos";
+import { serverMode } from "@/lib/api";
 import type { Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
 import { ListingCard } from "../listings/listing-card";
@@ -93,6 +94,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const [attempted, setAttempted] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saveError, setSaveError] = useState<string>();
+  const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -138,12 +140,20 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     set("specs", next);
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0 || saving) return;
     const id = listing?.id ?? newId("ilan");
+    setSaving(true);
+    setSaveError(undefined);
     try {
+      // In the server build, photos added in this form are uploaded first; the listing then points at them.
+      const photos = serverMode ? await uploadListingPhotos(draft.photos) : draft.photos;
+      if (serverMode && photos !== draft.photos) {
+        void removePhotos(draft.photos);
+        setDraft((current) => ({ ...current, photos }));
+      }
       mutateDb(
         (db) =>
           saveListing(db, {
@@ -162,7 +172,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                   label: spec.label.trim(),
                   value: spec.value.trim(),
                 })),
-              photos: draft.photos,
+              photos,
               status: draft.status,
               featured: draft.featured,
             },
@@ -175,6 +185,8 @@ const Editor = ({ listing }: { listing?: Listing }) => {
       if (!listing) router.replace(`/yonetim/ilan/?id=${id}`);
     } catch (problem) {
       setSaveError(problem instanceof Error ? problem.message : "Kaydedilemedi.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -254,7 +266,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               <Share2 className="size-4" aria-hidden />
             </IconButton>
           )}
-          <Button type="submit" className="hidden sm:inline-flex">
+          <Button type="submit" disabled={saving} className="hidden sm:inline-flex">
             Kaydet
           </Button>
         </div>
@@ -568,7 +580,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                 Geri al
               </Button>
             )}
-            <Button type="submit">Kaydet</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Kaydediliyor…" : "Kaydet"}</Button>
           </div>
         </div>
       </div>

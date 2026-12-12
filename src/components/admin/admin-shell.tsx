@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   Boxes,
   ChevronRight,
   ExternalLink,
@@ -8,6 +9,7 @@ import {
   KeyRound,
   Keyboard,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   MessageSquareHeart,
@@ -28,6 +30,8 @@ import { withBase } from "@/lib/base-path";
 import { serverMode } from "@/lib/api";
 import { adminLogout, useAdminSession } from "@/lib/admin-session";
 import { useUnreadMessages } from "@/lib/admin-unread";
+import { onSyncError, useSyncStatus } from "@/lib/server-db";
+import { useToast } from "../ui/toast";
 import { AdminFirstPassword, AdminLogin, ChangePasswordDialog } from "./admin-auth";
 import { Logo, Mark } from "../brand";
 import { ThemeToggle } from "../theme-toggle";
@@ -438,6 +442,24 @@ const MobileDrawer = ({
   );
 };
 
+/** Server build: shows while admin changes are being saved, and when one could not be saved. */
+const SyncIndicator = () => {
+  const status = useSyncStatus();
+  const toast = useToast();
+  useEffect(() => onSyncError((message) => toast(message, "danger")), [toast]);
+  if (!serverMode || status === "idle") return null;
+  return (
+    <span role="status" className={cn("flex items-center gap-1.5 text-xs", status === "error" ? "text-danger" : "text-subtle")}>
+      {status === "saving" ? (
+        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+      ) : (
+        <AlertTriangle className="size-3.5" aria-hidden />
+      )}
+      <span className="hidden sm:inline">{status === "saving" ? "Kaydediliyor…" : "Kaydedilemedi"}</span>
+    </span>
+  );
+};
+
 export const AdminShell = ({ children }: { children: ReactNode }) => {
   const hydrated = useHydrated();
   const admin = useAdminDemo();
@@ -530,6 +552,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
                 ))}
               </ol>
             </nav>
+            <SyncIndicator />
             <IconButton label="Ara" onClick={() => setSearchOpen(true)} className="lg:hidden">
               <Search className="size-5" aria-hidden />
             </IconButton>

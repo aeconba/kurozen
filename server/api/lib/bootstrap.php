@@ -93,12 +93,22 @@ function respond(int $status, array $body): never
 }
 
 /** JSON body of a POST request. */
+/** Largest JSON body accepted. Admin sync raises it; everything else stays small. */
+function input_limit(?int $bytes = null): int
+{
+    static $limit = 64 * 1024;
+    if ($bytes !== null) {
+        $limit = $bytes;
+    }
+    return $limit;
+}
+
 function input(): array
 {
     static $data = null;
     if ($data === null) {
         $raw = file_get_contents('php://input') ?: '';
-        if (strlen($raw) > 64 * 1024) {
+        if (strlen($raw) > input_limit()) {
             throw new HttpError(413, 'İstek çok büyük.');
         }
         $decoded = $raw === '' ? [] : json_decode($raw, true);
@@ -128,7 +138,7 @@ function str_input(string $key, int $maxLength = 200): string
  * (which a cross-site form cannot send without a CORS preflight we never allow) and,
  * when the browser sends one, an Origin that matches this host.
  */
-function require_same_origin_post(): void
+function require_same_origin_post(bool $allowImage = false): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         throw new HttpError(405, 'Yalnızca POST.');
@@ -136,7 +146,8 @@ function require_same_origin_post(): void
     if (($_SERVER['HTTP_X_KUROZEN'] ?? '') !== '1') {
         throw new HttpError(403, 'İstek reddedildi.');
     }
-    if (!str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'application/json')) {
+    $type = $_SERVER['CONTENT_TYPE'] ?? '';
+    if (!str_starts_with($type, 'application/json') && !($allowImage && str_starts_with($type, 'image/'))) {
         throw new HttpError(415, 'JSON bekleniyor.');
     }
     $origin = $_SERVER['HTTP_ORIGIN'] ?? '';

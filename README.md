@@ -21,7 +21,7 @@ Diğer komutlar:
 | --- | --- |
 | `npm run build` | Statik siteyi `out/` klasörüne üretir (sunucusuz demo; GitHub Pages bunu kullanır). |
 | `npm run build:cpanel` | kurozen.tr için: siteyi PHP API'ye bağlı derler ve `server/api` klasörünü `out/api` içine kopyalar (`config.php` hariç). |
-| `npm run test:api` | PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
+| `npm run test:api` | `DB_PASS` ortam değişkeniyle, PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
 | `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo OTP, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
@@ -36,7 +36,7 @@ statik olduğu için Vercel, Netlify veya Cloudflare Pages'e de olduğu gibi yü
 ### Sunucu kurulumu (yönetici hesapları, mesajlar, sayaçlar)
 
 `api/` klasörü PHP 8 ve MySQL/MariaDB ile çalışır. Yönetici girişi, yöneticiler arası mesajlaşma, kullanıcı yönetimi
-ve ilanların gerçek görüntülenme/favori sayıları buradan gelir. İlk kurulum bir kez yapılır:
+ilanların gerçek görüntülenme/favori sayıları, ilanlar, teklifler, ilgi bildirimleri ve parça talepleri buradan gelir. İlk kurulum bir kez yapılır:
 
 1. cPanel → **MySQL Databases**: yeni bir veritabanı ve kullanıcı oluşturun, kullanıcıyı veritabanına
    **ALL PRIVILEGES** ile ekleyin. Güçlü bir şifre kullanın.
@@ -55,9 +55,29 @@ Güvenlik: oturum `HttpOnly`, `SameSite=Strict` çerezle tutulur (12 saat, 2 saa
 istekler aynı kaynaktan gelmek ve özel bir başlık taşımak zorundadır. Sayaçlar için IP adresi saklanmaz, gizli
 anahtarla özetlenir.
 
-**Henüz sunucuda olmayanlar:** ilanlar, teklifler, ilgi bildirimleri ve parça talepleri hâlâ her tarayıcının kendi
-deposunda. Yani iki yönetici farklı ilan listesi görür ve panelden eklenen ilan ziyaretçilere görünmez. Bunların
-sunucuya taşınması bir sonraki aşamadır. Müşteri telefon girişi de gerçek bir SMS sağlayıcısı gerektirir.
+**Sunucuda tutulanlar (cPanel derlemesi):** ilanlar, teklifler, ilgi bildirimleri, parça talepleri ve fotoğraflar
+MySQL'de durur; iki yönetici de aynı verileri görür, panelden yayınlanan ilan herkese görünür. Yönetici değişiklikleri
+anında gönderilir; başlıkta "Kaydediliyor…" / "Kaydedilemedi" görünür. İki yönetici aynı kaydı aynı anda değiştirirse
+sonra gelen reddedilir ve sayfa güncel hâliyle yenilenir. Fotoğraflar sunucuda yeniden kodlanır (WebP, uzun kenar en
+fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese açık değildir.
+
+**Müşteriler (SMS yok):** gerçek bir SMS sağlayıcısı olmadığı için sunucu derlemesinde telefonla giriş kod sormaz ve
+numara **doğrulanmaz**; numara yalnızca iletişim için teklife yazılır. Teklif ya da parça talebi gönderildiğinde sunucu
+o kayda özel gizli bir anahtar üretir ve tarayıcı bunu saklar. Satıcıya bir **takip bağlantısı** gösterilir
+(`/hesabim/teklif/?id=…&k=…`); başka cihazdan teklifi bu bağlantıyla açar. Bağlantıyı bilen herkes teklifi görebilir,
+bu yüzden ekranda paylaşmaması söylenir. Satıcı yönetici dahili notlarını görmez. Formlar IP başına günlük sınırlıdır.
+Ticari elektronik ileti izni sunucuda saklanmadığı için bu derlemede sorulmaz.
+
+**Eski tarayıcı ilanları:** sunucu öncesinde panelden bu tarayıcıya eklenmiş ilanlar varsa, yönetim **Genel bakış**
+sayfasının üstünde "Bu tarayıcıdaki ilanlar" kutusu çıkar ("Sunucuya aktar"); ilanlar **taslak** olarak aktarılır, kontrol
+edip yayına alırsınız. Örnek ilanlar ve demo teklifleri aktarılmaz.
+
+**Güncelleme:** yeni paketi yüklerken `api/config.php` dosyasının üzerine yazmayın (pakette zaten yok). Tablolar ilk
+istekte kendiliğinden güncellenir.
+
+**Testler:** `DB_PASS=… npm run test:api` (API) ve `DB_PASS=… npm run e2e:server` (tarayıcıda baştan sona; önce
+`npm run build:cpanel`, test `config.php`'sini `out/api/` içine kopyalayıp `php -S 127.0.0.1:8090 -t out`). İkisi de
+**yalnızca boş bir test veritabanında** çalıştırılır.
 
 ### Demo önizleme (GitHub Pages)
 
@@ -196,4 +216,4 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
 - `src/lib/`: türler, doğrulama, iş kuralları (`domain.ts`), demo depo, fotoğraf işleme, tema, SEO.
 - `src/components/`: arayüz bileşenleri (`ui/`), ilanlar, hesap, teklifler, yönetim, yasal.
 - `src/app/(site)/`: herkese açık sayfalar; `src/app/yonetim/`: yönetim paneli (`noindex`).
-- Testler: `src/lib/*.test.ts` (Vitest) ve `scripts/e2e.mjs` (Playwright).
+- Testler: `src/lib/*.test.ts` (Vitest), `scripts/e2e.mjs` (demo, Playwright), `scripts/api-test.mjs` ve `scripts/server-e2e.mjs` (sunucu).

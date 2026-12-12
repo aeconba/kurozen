@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { setMarketingConsent, useDb, useMarketingConsents, type Session } from "@/lib/client-store";
 import { offersOf } from "@/lib/domain";
+import { serverMode } from "@/lib/api";
 import { formatDate, formatDateTime, offerStatuses, offerStatusLabel } from "@/lib/labels";
 import { signOutWithTransition } from "@/lib/sign-out";
 import type { Offer, OfferStatus } from "@/lib/types";
@@ -163,10 +164,18 @@ const ProfilePanel = ({ session }: { session: Session }) => {
         <p className="mt-3 text-xs text-subtle">Bu cihazda oturum açıldı: {formatDateTime(session.since)}</p>
         <div className="mt-5 flex gap-3 rounded-lg bg-surface p-3.5 text-[13px] leading-relaxed text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
-          <p>
-            Numaran hesabının kimliğidir. Numara değişikliği, hem eski hem yeni numaraya gönderilen kodlarla güvenli doğrulama
-            gerektirir; bu demo sürümde numara değiştirilemez.
-          </p>
+          {serverMode ? (
+            <p>
+              Numaran yalnızca seninle iletişim kurmak için tekliflerine eklenir; doğrulama kodu gönderilmez. Tekliflerin bu
+              tarayıcıda saklanan takip anahtarlarıyla görünür. Çıkış yapınca anahtarlar bu tarayıcıdan silinir; kaydettiğin
+              takip bağlantıları çalışmaya devam eder.
+            </p>
+          ) : (
+            <p>
+              Numaran hesabının kimliğidir. Numara değişikliği, hem eski hem yeni numaraya gönderilen kodlarla güvenli
+              doğrulama gerektirir; bu demo sürümde numara değiştirilemez.
+            </p>
+          )}
         </div>
         <Button
           variant="secondary"
@@ -182,6 +191,8 @@ const ProfilePanel = ({ session }: { session: Session }) => {
         </Button>
       </section>
 
+      {/* The consent is only kept in this browser, so the server build does not offer it until it is stored server-side. */}
+      {!serverMode && (
       <section aria-labelledby="izinler" className="rounded-2xl border border-line p-5 sm:p-6">
         <h2 id="izinler" className="eyebrow">
           İzinler
@@ -205,6 +216,7 @@ const ProfilePanel = ({ session }: { session: Session }) => {
           </p>
         </div>
       </section>
+      )}
     </aside>
   );
 };
@@ -212,7 +224,15 @@ const ProfilePanel = ({ session }: { session: Session }) => {
 export const AccountDashboard = ({ session }: { session: Session }) => {
   const db = useDb();
   const [filter, setFilter] = useState<OfferStatus | null>(null);
-  const offers = useMemo(() => (db ? offersOf(db, session.phone) : null), [db, session.phone]);
+  const offers = useMemo(
+    () =>
+      db
+        ? serverMode
+          ? [...db.offers].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          : offersOf(db, session.phone)
+        : null,
+    [db, session.phone],
+  );
   const counts = useMemo(() => {
     const result: Record<OfferStatus, number> = { inceleniyor: 0, "bilgi-bekleniyor": 0, "kabul-edildi": 0, reddedildi: 0 };
     offers?.forEach((offer) => (result[offer.status] += 1));

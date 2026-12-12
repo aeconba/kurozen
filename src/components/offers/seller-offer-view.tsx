@@ -3,11 +3,15 @@
 import { ArrowLeft, FileX } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { mutateDb, useDb, type Session } from "@/lib/client-store";
 import { addSellerReply, sellerTimeline } from "@/lib/domain";
 import { formatDate, formatPrice } from "@/lib/labels";
-import { removePhotos } from "@/lib/photos";
+import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
+import { apiPost, errorText, serverMode } from "@/lib/api";
+import { readMyRecords, rememberOffer } from "@/lib/my-records";
+import { keyedOffer, refreshServerDb, updateServerDb } from "@/lib/server-db";
+import { TrackingLink } from "./tracking-link";
 import type { Offer, Photo } from "@/lib/types";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonLink } from "../ui/button";
@@ -22,11 +26,36 @@ import { Timeline } from "./timeline";
 const latestStatusMessage = (offer: Offer) =>
   [...offer.events].reverse().find((event) => event.kind === "durum" && event.status === offer.status)?.message;
 
-const ReplyForm = ({ offer, session }: { offer: Offer; session: Session }) => {
+const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }) => {
   const toast = useToast();
   const [message, setMessage] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [error, setError] = useState<string>();
+  const [sending, setSending] = useState(false);
+
+  const sendToServer = async () => {
+    const key = readMyRecords().offers[offer.id];
+    if (!key) {
+      setError("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
+      return;
+    }
+    setSending(true);
+    try {
+      const uploaded = await uploadOfferPhotos(photos);
+      const result = await apiPost<{ offer: Offer }>("offers/reply", { id: offer.id, key, message, photos: uploaded });
+      const shown = keyedOffer(result.offer, key);
+      updateServerDb((db) => ({ ...db, offers: db.offers.map((item) => (item.id === shown.id ? shown : item)) }));
+      void removePhotos(photos);
+      setMessage("");
+      setPhotos([]);
+      setError(undefined);
+      toast("Yanıtın gönderildi, teklifin yeniden incelemede");
+    } catch (problem) {
+      setError(errorText(problem));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -34,6 +63,11 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session }) => {
       setError("Bir mesaj yaz ya da fotoğraf ekle.");
       return;
     }
+    if (serverMode) {
+      void sendToServer();
+      return;
+    }
+    if (!session) return;
     try {
       mutateDb((db) => addSellerReply(db, offer.id, session.phone, message, photos, new Date().toISOString()));
       setMessage("");
@@ -71,23 +105,41 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session }) => {
         altPrefix={offer.fields.title}
         max={Math.max(1, 20 - offer.photos.length)}
       />
-      <Button type="submit" className="self-start">
-        Yanıtı gönder
+      <Button type="submit" className="self-start" disabled={sending}>
+        {sending ? "Gönderiliyor…" : "Yanıtı gönder"}
       </Button>
     </form>
   );
 };
 
-export const SellerOfferView = ({ session }: { session: Session }) => {
+/** Opening the private link on a new device: keep its key here and load the offer with it. */
+const useLinkKey = (id: string) => {
+  const linkKey = useSearchParams().get("k");
+  const [loadingLink, setLoadingLink] = useState(Boolean(serverMode && linkKey && id));
+  useEffect(() => {
+    if (!serverMode || !linkKey || !id) return;
+    rememberOffer(id, linkKey);
+    window.history.replaceState(null, "", `${window.location.pathname}?id=${encodeURIComponent(id)}`);
+    void refreshServerDb(true).finally(() => setLoadingLink(false));
+  }, [id, linkKey]);
+  return loadingLink;
+};
+
+export const SellerOfferView = ({ session }: { session: Session | null }) => {
   const db = useDb();
   const id = useSearchParams().get("id") ?? "";
-  if (!db) return <LoadingBlock label="Teklif yükleniyor" />;
-  const offer = db.offers.find((item) => item.id === id && item.ownerPhone === session.phone);
+  const loadingLink = useLinkKey(id);
+  if (!db || loadingLink) return <LoadingBlock label="Teklif yükleniyor" />;
+  // In the server build only offers this browser holds a key for are loaded, so the key is the access check.
+  const offer = db.offers.find((item) => item.id === id && (serverMode || item.ownerPhone === session?.phone));
+  const ownKey = serverMode && offer ? readMyRecords().offers[offer.id] : undefined;
 
   if (!offer) {
     return (
       <EmptyState icon={FileX} title="Teklif bulunamadı" action={<ButtonLink href="/hesabim/">Tekliflerime dön</ButtonLink>}>
-        Bu teklif bu hesaba ait değil ya da bağlantı hatalı.
+        {serverMode
+          ? "Bağlantı hatalı ya da bu teklifin anahtarı bu tarayıcıda yok. Teklifi gönderdiğinde verilen takip bağlantısıyla aç."
+          : "Bu teklif bu hesaba ait değil ya da bağlantı hatalı."}
       </EmptyState>
     );
   }
@@ -140,6 +192,7 @@ export const SellerOfferView = ({ session }: { session: Session }) => {
       <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
         <div className="flex flex-col gap-10">
           {offer.status === "bilgi-bekleniyor" && <ReplyForm offer={offer} session={session} />}
+          {ownKey && <TrackingLink id={offer.id} secret={ownKey} />}
           <section aria-labelledby="teklif-bilgileri">
             <h2 id="teklif-bilgileri" className="font-display text-xl font-bold">
               Gönderdiğin bileşenler ve fotoğraflar

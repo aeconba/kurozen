@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { getSession, mutateDb } from "@/lib/client-store";
+import { apiPost, errorText, serverMode } from "@/lib/api";
 import { addInterest, newId } from "@/lib/domain";
 import type { Listing } from "@/lib/types";
 import { formatTrPhone, normalizeTrPhone } from "@/lib/validation";
@@ -46,12 +47,31 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
     setErrors((current) => ({ ...current, [key]: validate(values)[key] }));
   };
 
-  const submit = (event: FormEvent) => {
+  const [sending, setSending] = useState(false);
+
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const found = validate(values);
     setErrors(found);
     setTouched({ name: true, phone: true, consent: true });
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0 || sending) return;
+    if (serverMode) {
+      setSending(true);
+      try {
+        await apiPost("interests/create", {
+          listingId: listing.id,
+          name: values.name,
+          phone: normalizeTrPhone(values.phone) ?? values.phone,
+          message: values.message,
+        });
+        setSent(true);
+      } catch (error) {
+        setErrors({ form: errorText(error) });
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     try {
       mutateDb((db) =>
         addInterest(db, {
@@ -88,9 +108,11 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
               Kurozen Gear seninle {values.phone} numarasından iletişime geçecek.
             </p>
           </div>
-          <Notice tone="warn" title="Demo sürüm">
-            Bu bildirim hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
-          </Notice>
+          {!serverMode && (
+            <Notice tone="warn" title="Demo sürüm">
+              Bu bildirim hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
+            </Notice>
+          )}
           <Button onClick={close}>Tamam</Button>
         </div>
       ) : (
@@ -149,7 +171,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
             <Button variant="ghost" onClick={close}>
               Vazgeç
             </Button>
-            <Button type="submit">İlgimi bildir</Button>
+            <Button type="submit" disabled={sending}>İlgimi bildir</Button>
           </div>
         </form>
       )}
