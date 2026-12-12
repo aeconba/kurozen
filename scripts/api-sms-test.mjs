@@ -1,0 +1,198 @@
+import { readFileSync, existsSync } from "node:fs";
+/**
+ * SMS sign-in and notifications of the PHP API, against a fresh, empty database and a test config.php with
+ *   'sms' => ['provider' => 'log', 'file' => '/tmp/…/sms.jsonl']
+ * (messages are written to that file instead of being sent).
+ *
+ *   php -S 127.0.0.1:8090 -t out
+ *   API_BASE=http://127.0.0.1:8090/api DB_PASS=... SMS_LOG=/tmp/…/sms.jsonl node scripts/api-sms-test.mjs
+ *
+ * Never point this at the live site: it runs setup and creates accounts.
+ */
+const BASE = process.env.API_BASE ?? "http://127.0.0.1:8090/api";
+const DB_PASS = process.env.DB_PASS;
+if (!DB_PASS) {
+  console.error("DB_PASS ortam değişkeni gerekli: test veritabanının config.php'deki şifresi.");
+  process.exit(1);
+}
+
+let failures = 0;
+const check = (name, condition, detail = "") => {
+  if (condition) console.log(`✓ ${name}`);
+  else {
+    failures += 1;
+    console.log(`✗ ${name} ${detail}`);
+  }
+};
+
+/** Minimal cookie jar per simulated browser. */
+const browser = () => {
+  const jar = new Map();
+  const store = (response) => {
+    for (const line of response.headers.getSetCookie?.() ?? []) {
+      const [pair] = line.split(";");
+      const [name, value] = pair.split("=");
+      if (/expires=Thu, 01 Jan 1970|Max-Age=0/i.test(line) || value === "" || value === "deleted") jar.delete(name);
+      else jar.set(name, value);
+    }
+  };
+  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+  const call = async (route, { body, method = body === undefined ? "GET" : "POST", headers = {} } = {}) => {
+    const response = await fetch(`${BASE}/?r=${route}`, {
+      method,
+      headers: {
+        cookie: cookie(),
+        ...(method === "POST" ? { "content-type": "application/json", "x-kurozen": "1" } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    store(response);
+    return { status: response.status, data: await response.json().catch(() => null) };
+  };
+  const upload = async (bytes, query = "", type = "image/png") => {
+    const response = await fetch(`${BASE}/?r=photos/upload${query}`, {
+      method: "POST",
+      headers: { cookie: cookie(), "content-type": type, "x-kurozen": "1" },
+      body: bytes,
+    });
+    store(response);
+    return { status: response.status, data: await response.json().catch(() => null) };
+  };
+  const raw = async (route) => {
+    const response = await fetch(`${BASE}/?r=${route}`, { headers: { cookie: cookie() } });
+    return { status: response.status, type: response.headers.get("content-type"), cache: response.headers.get("cache-control") };
+  };
+  return { call, upload, raw, jar };
+};
+
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const form = (fields) => new URLSearchParams(fields).toString();
+const postSetup = (fields) =>
+  fetch(`${BASE}/setup.php`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form(fields) }).then((r) =>
+    r.text(),
+  );
+
+// ---- SMS mode (config.php: 'sms' => ['provider' => 'log', 'file' => SMS_LOG]) on a fresh database.
+const SMS_LOG = process.env.SMS_LOG;
+if (!SMS_LOG) {
+  console.error("SMS_LOG ortam değişkeni gerekli (config.php'deki test SMS dosyası).");
+  process.exit(1);
+}
+const smsLines = () => (existsSync(SMS_LOG) ? readFileSync(SMS_LOG, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : []);
+const lastSms = (purpose) => smsLines().filter((sms) => sms.purpose === purpose).at(-1);
+const lastCode = () => lastSms("login")?.text.match(/(\d{6})/)?.[1];
+
+await postSetup({
+  db_pass: DB_PASS,
+  u1: "alierenconba", n1: "Ali Eren", p1: "GeciciSifre-123", r1: "GeciciSifre-123",
+});
+const ali = browser();
+await ali.call("auth/login", { body: { username: "alierenconba", password: "GeciciSifre-123" } });
+await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
+
+const seller = browser();
+const stranger = browser();
+check("SMS açık bilgisi döner", (await seller.call("auth/config")).data?.sms === true);
+const offerFields = {
+  title: "SMS sistemi", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB NVMe", motherboard: "",
+  psu: "", caseAndOther: "", usage: "Günlük oyun", knownIssues: "", hasBox: false, hasInvoice: false, accessories: "",
+  expectedPrice: "25.000", description: "",
+};
+const photo1 = (await seller.upload(PNG)).data;
+check(
+  "SMS açıkken girişsiz teklif reddedilir",
+  (await seller.call("offers/create", { body: { phone: "5321112233", fields: offerFields, photos: [photo1] } })).status === 401,
+);
+check("yurt dışı numaraya kod gönderilmez", (await seller.call("customer/otp/send", { body: { phone: "+4915123456789" } })).status === 422);
+check("geçersiz numara reddedilir", (await seller.call("customer/otp/send", { body: { phone: "123" } })).status === 422);
+const sent = await seller.call("customer/otp/send", { body: { phone: "5321112233" } });
+check("giriş kodu SMS ile gönderilir", sent.status === 200 && /^\d{6}$/.test(lastCode() ?? ""));
+check("SMS metni kodu ve uyarıyı içerir", /giriş kodun: \d{6}\. Kodu kimseyle paylaşma/.test(lastSms("login").text));
+check("bir dakika dolmadan yeni kod istenemez", (await seller.call("customer/otp/send", { body: { phone: "5321112233" } })).status === 429);
+const code = lastCode();
+const wrongCode = code === "000000" ? "111111" : "000000";
+const wrong = await seller.call("customer/otp/verify", { body: { phone: "5321112233", code: wrongCode } });
+check("yanlış kod kalan hakkı söyler", wrong.data?.result === "wrong" && wrong.data.attemptsLeft === 4);
+check("başka numarayla kod geçmez", (await stranger.call("customer/otp/verify", { body: { phone: "5329998877", code } })).data?.result === "none");
+const ok = await seller.call("customer/otp/verify", { body: { phone: "5321112233", code } });
+check("doğru kodla giriş yapılır, çerez HttpOnly", ok.data?.result === "ok" && seller.jar.has("kz_customer"));
+check("kod bir kez kullanılır", (await stranger.call("customer/otp/verify", { body: { phone: "5321112233", code } })).data?.result === "none");
+const me = (await seller.call("customer/records", { body: { offers: [], requests: [] } })).data;
+check("giriş yapan müşteri tanınır", me.customer === "5321112233" && me.offers.length === 0);
+check("girişsiz ziyaretçi tanınmaz", (await stranger.call("customer/records", { body: {} })).data?.customer === null);
+
+const created = await seller.call("offers/create", { body: { phone: "5550001111", fields: offerFields, photos: [photo1] } });
+const offer = created.data?.offer;
+check("teklif doğrulanmış numarayla oluşur", created.status === 200 && offer.ownerPhone === "5321112233" && offer.phoneVerified === true);
+const records = (await seller.call("customer/records", { body: {} })).data;
+check("müşteri teklifini anahtarsız görür (her cihazdan)", records.offers.length === 1 && records.offers[0].id === offer.id);
+check("başkası teklifi göremez", (await stranger.call("customer/records", { body: {} })).data.offers.length === 0);
+check("müşteri kendi teklif fotoğrafını görür", (await seller.raw(`photos/get&id=${photo1.id}`)).status === 200);
+check("başkası teklif fotoğrafını göremez", (await stranger.raw(`photos/get&id=${photo1.id}`)).status === 404);
+
+// Admin asks for more information: the seller gets an SMS with the offer link.
+let snapshot = (await ali.call("admin/snapshot")).data;
+check("panel SMS'in açık olduğunu bilir", snapshot.meta?.sms === true);
+const serverOffer = snapshot.offers.find((item) => item.id === offer.id);
+const asked = { ...serverOffer, status: "bilgi-bekleniyor", events: [...serverOffer.events, { id: "e1", at: new Date().toISOString(), kind: "durum", status: "bilgi-bekleniyor", message: "İç fotoğraf?" }] };
+await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offer.id, op: "put", base: snapshot.versions[`offer:${offer.id}`], data: asked }] } });
+const statusSms = lastSms("offer-status");
+check("durum değişince satıcıya SMS gider", statusSms?.to === "5321112233" && statusSms.text.includes(offer.number) && statusSms.text.includes(`/hesabim/teklif/?id=${offer.id}`));
+check("SMS'te takip anahtarı yok", !statusSms.text.includes("&k="));
+snapshot = (await ali.call("admin/snapshot")).data;
+check("panelde SMS sonucu görünür", snapshot.meta.notifications.some((n) => n.record === `offer:${offer.id}` && n.status === "sent"));
+const before = smsLines().length;
+const touched = { ...asked, updatedAt: new Date().toISOString() };
+await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offer.id, op: "put", base: snapshot.versions[`offer:${offer.id}`], data: touched }] } });
+check("durum değişmezse SMS gitmez", smsLines().length === before);
+const reply = await seller.call("offers/reply", { body: { id: offer.id, message: "Ekledim." } });
+check("giriş yapan müşteri anahtarsız yanıt verir", reply.status === 200 && reply.data.offer.status === "inceleniyor");
+check("başkası anahtarsız yanıt veremez", (await stranger.call("offers/reply", { body: { id: offer.id, message: "x" } })).status === 404);
+
+// An offer whose number was never verified gets no status SMS.
+snapshot = (await ali.call("admin/snapshot")).data;
+const current = snapshot.offers.find((item) => item.id === offer.id);
+const unverifiedCount = smsLines().length;
+await ali.call("admin/sync", {
+  body: { changes: [{ kind: "offer", id: offer.id, op: "put", base: snapshot.versions[`offer:${offer.id}`], data: { ...current, phoneVerified: false, status: "reddedildi" } }] },
+});
+check("doğrulanmamış numaraya durum SMS'i gitmez", smsLines().length === unverifiedCount);
+
+// Part request and "part found" SMS.
+check(
+  "girişsiz parça talebi reddedilir",
+  (await browser().call("requests/create", { body: { part: "RTX 3080", category: "ekran-karti", maxBudget: null, note: "", name: "Biri", phone: "5550001111" } })).status === 401,
+);
+const request = await seller.call("requests/create", { body: { part: "RTX 3080", category: "ekran-karti", maxBudget: null, note: "", name: "Satıcı", phone: "5550001111" } });
+check("talep doğrulanmış numarayla oluşur", request.status === 200 && request.data.request.phone === "5321112233" && !("handled" in request.data.request));
+const listing = {
+  id: "ilan_sms", title: "RTX 3080 10 GB", category: "ekran-karti", condition: "iyi", price: 15000, summary: "", description: "",
+  specs: [], photos: [], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
+};
+await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } });
+check("ziyaretçi parça bulundu SMS'i gönderemez", (await stranger.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } })).status === 401);
+const notified = await ali.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } });
+const foundSms = lastSms("part-found");
+check("parça bulununca müşteriye SMS gider", notified.status === 200 && foundSms?.to === "5321112233" && foundSms.text.includes("/ilan/?id=ilan_sms"));
+check("aynı eşleşme iki kez gönderilmez", (await ali.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } })).status === 409);
+check("müşteri talebini görür ve geri çeker", (await seller.call("customer/records", { body: {} })).data.requests.length === 1
+  && (await seller.call("requests/withdraw", { body: { id: request.data.request.id } })).status === 200);
+
+// Lockout: five wrong codes cancel the code.
+const other = browser();
+await other.call("customer/otp/send", { body: { phone: "5324445566" } });
+let result;
+for (let i = 0; i < 5; i += 1) result = (await other.call("customer/otp/verify", { body: { phone: "5324445566", code: wrongCode } })).data;
+check("beş yanlış denemede kod iptal edilir", result?.result === "locked");
+check("iptal edilen kod artık geçmez", (await other.call("customer/otp/verify", { body: { phone: "5324445566", code: lastCode() } })).data?.result === "none");
+
+check("çıkış yapınca müşteri oturumu kapanır", (await seller.call("customer/logout", { body: {} })).status === 200
+  && (await seller.call("customer/records", { body: {} })).data.customer === null);
+
+console.log(failures ? `\n${failures} kontrol başarısız.` : "\nTüm SMS kontrolleri geçti.");
+process.exit(failures ? 1 : 0);

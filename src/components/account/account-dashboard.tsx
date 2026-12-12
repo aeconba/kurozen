@@ -21,6 +21,7 @@ import { cn } from "../ui/cn";
 import { Checkbox } from "../ui/field";
 import { LoadingBlock, Notice } from "../ui/states";
 import { useToast } from "../ui/toast";
+import { useSmsEnabled } from "@/lib/server-config";
 
 const sections = [
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
@@ -143,6 +144,7 @@ const NoOffers = () => (
 
 const ProfilePanel = ({ session }: { session: Session }) => {
   const router = useRouter();
+  const sms = useSmsEnabled();
   const toast = useToast();
   const consents = useMarketingConsents();
   const consent = consents?.[session.phone];
@@ -166,7 +168,12 @@ const ProfilePanel = ({ session }: { session: Session }) => {
         <p className="mt-3 text-xs text-subtle">Bu cihazda oturum açıldı: {formatDateTime(session.since)}</p>
         <div className="mt-5 flex gap-3 rounded-lg bg-surface p-3.5 text-[13px] leading-relaxed text-muted">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
-          {serverMode ? (
+          {sms ? (
+            <p>
+              Numaran SMS ile gelen kodla doğrulandı. Tekliflerin ve parça taleplerin bu numaraya bağlıdır; hangi cihazdan
+              giriş yaparsan yap burada görünür. Durum değişikliklerini bu numaraya SMS ile bildiririz.
+            </p>
+          ) : serverMode ? (
             <p>
               Numaran yalnızca seninle iletişim kurmak için tekliflerine eklenir; doğrulama kodu gönderilmez. Tekliflerin bu
               tarayıcıda saklanan takip anahtarlarıyla görünür. Çıkış yapınca anahtarlar bu tarayıcıdan silinir; kaydettiğin

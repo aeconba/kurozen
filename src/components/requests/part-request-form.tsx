@@ -24,6 +24,7 @@ import { Button, ButtonLink } from "../ui/button";
 import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
+import { useSmsEnabled } from "@/lib/server-config";
 
 type Values = {
   part: string;
@@ -58,6 +59,9 @@ export const PartRequestForm = () => {
   const [errors, setErrors] = useState<PartRequestErrors & { form?: string }>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [sent, setSent] = useState<{ phone: string } | null>(null);
+  // With SMS sign-in the request is tied to the verified number of the session.
+  const sms = useSmsEnabled();
+  const verifiedPhone = sms && typeof window !== "undefined" ? getSession()?.phone : undefined;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     const next = { ...values, [key]: value };
@@ -76,8 +80,10 @@ export const PartRequestForm = () => {
 
   const [sending, setSending] = useState(false);
 
+  const current = values;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const values = verifiedPhone ? { ...current, phone: formatTrPhone(verifiedPhone) } : current;
     const found = validatePartRequest(values);
     setErrors(found);
     setTouched({ part: true, maxBudget: true, name: true, phone: true, consent: true });
@@ -125,6 +131,20 @@ export const PartRequestForm = () => {
     }
   };
 
+  if (sms && !verifiedPhone) {
+    const back = `/parca-talebi/${typeof window === "undefined" ? "" : window.location.search}`;
+    return (
+      <div className="flex max-w-xl flex-col items-start gap-4 rounded-2xl border border-line p-6 sm:p-8">
+        <h2 className="font-display text-xl font-bold">Önce telefonunla giriş yap</h2>
+        <p className="text-sm leading-relaxed text-muted">
+          Parça bulunduğunda sana SMS ile haber verebilmemiz için talebi doğrulanmış bir numarayla bırakman gerekiyor.
+          Numarana gelen kodla bir dakikada giriş yaparsın.
+        </p>
+        <ButtonLink href={`/giris/?sonra=${encodeURIComponent(back)}`}>Giriş yap</ButtonLink>
+      </div>
+    );
+  }
+
   if (sent) {
     return (
       <div className="flex max-w-xl flex-col items-start gap-5 rounded-2xl border border-line p-6 sm:p-8" role="status">
@@ -132,8 +152,10 @@ export const PartRequestForm = () => {
         <div>
           <h2 className="font-display text-xl font-bold">Talebin alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Aradığın parça elimize geçtiğinde seninle {sent.phone} numarasından iletişime geçeceğiz. Vazgeçersen bu{" "}
-            {serverMode
+            Aradığın parça elimize geçtiğinde {sent.phone} numarasına {sms ? "SMS ile haber vereceğiz" : "ulaşacağız"}. Vazgeçersen bu{" "}
+            {sms
+              ? "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."
+              : serverMode
               ? "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."
               : "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."}
           </p>
@@ -234,14 +256,19 @@ export const PartRequestForm = () => {
             />
           )}
         </Field>
-        <Field label="Cep telefonu" hint="Örnek: 0532 123 45 67" error={shown("phone")}>
+        <Field
+          label="Cep telefonu"
+          hint={verifiedPhone ? "Giriş yaptığın, doğrulanmış numara. Değiştirmek için çıkış yapıp diğer numarayla gir." : "Örnek: 0532 123 45 67"}
+          error={shown("phone")}
+        >
           {(props) => (
             <input
               {...props}
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              value={values.phone}
+              value={verifiedPhone ? formatTrPhone(verifiedPhone) : values.phone}
+              readOnly={Boolean(verifiedPhone)}
               onChange={(event) => set("phone", event.target.value)}
               onBlur={() => blur("phone")}
               className={inputClass(Boolean(shown("phone")))}

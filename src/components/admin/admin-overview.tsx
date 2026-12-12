@@ -26,6 +26,7 @@ import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
 import { LocalListingsImport } from "./admin-import";
 import { serverMode } from "@/lib/api";
+import { useServerMeta } from "@/lib/server-db";
 import { Panel, RelativeTime, useNow } from "./admin-ui";
 
 const kindMeta: Record<QueueItem["kind"], { label: string; icon: typeof Inbox }> = {
@@ -85,6 +86,8 @@ const Stat = ({
 );
 
 export const AdminOverview = () => {
+  const meta = useServerMeta();
+  const failedSms = meta?.notifications.filter((item) => item.channel === "sms" && item.status === "failed").length ?? 0;
   const db = useDb();
   const toast = useToast();
   const now = useNow();
@@ -340,6 +343,27 @@ export const AdminOverview = () => {
               Taslak ilanlar
             </ButtonLink>
           </div>
+          {serverMode && meta && (
+            <div className="border-t border-line p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-subtle">Bildirimler</p>
+              <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-muted">Müşteriye SMS</span>
+                  <span className={meta.sms ? "font-semibold text-ok" : "text-subtle"}>{meta.sms ? "Açık" : "Ayarlanmadı"}</span>
+                </li>
+                <li className="flex items-center justify-between gap-3">
+                  <span className="text-muted">Yöneticiye e-posta</span>
+                  <span className={meta.mail ? "font-semibold text-ok" : "text-subtle"}>{meta.mail ? "Açık" : "Ayarlanmadı"}</span>
+                </li>
+              </ul>
+              {failedSms > 0 && (
+                <p className="mt-2 text-xs text-danger">Son kayıtlarda {failedSms} SMS gönderilemedi.</p>
+              )}
+              <Link href="/yonetim/kullanicilar/" className="mt-2 inline-block text-xs font-semibold text-fg underline-offset-2 hover:underline">
+                Bildirim e-postanı ayarla
+              </Link>
+            </div>
+          )}
           {!serverMode && (
           <div className="border-t border-dashed border-line-strong p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-subtle">Demo araçları</p>

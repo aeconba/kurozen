@@ -69,6 +69,8 @@ export type Offer = {
   quotedPrice: number | null;
   events: OfferEvent[];
   isSample: boolean;
+  /** Set by the server when the offer was sent from an SMS-verified session. */
+  phoneVerified?: boolean;
 };
 
 export type ListingSpec = { label: string; value: string };
@@ -116,6 +118,8 @@ export type PartRequest = {
   phone: string;
   createdAt: string;
   handled: boolean;
+  /** Set by the server when the request was left from an SMS-verified session. */
+  phoneVerified?: boolean;
 };
 
 /** Per-listing counters. Only real events are counted; nothing is seeded. */

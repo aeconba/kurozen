@@ -54,7 +54,8 @@ const kvkk = (
         fatura üzerindeki kişisel bilgilerin görünmemesine dikkat etmeni rica ederiz.
       </li>
       <li>
-        <strong>İşlem güvenliği:</strong> giriş ve doğrulama kodu kayıtları, <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
+        <strong>İşlem güvenliği:</strong> giriş ve doğrulama kodu kayıtları (doğrulama kodunun kendisi değil, tek yönlü özeti
+        saklanır), gönderilen bildirimlerin kaydı (mesaj metni değil; amaç, tarih, sonuç ve numaranın özeti), <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
       </li>
       <li>
         <strong>İlan sayaçları:</strong> ilanların görüntülenme ve favori sayılarını tutmak için IP adresin, gizli bir
@@ -70,9 +71,9 @@ const kvkk = (
     <h2>3. İşleme amaçları</h2>
     <ul>
       <li>Hesabının oluşturulması ve telefon numarası doğrulamasıyla giriş yapılması,</li>
-      <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi,</li>
+      <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (SMS bildirimi açıksa teklifinin durumu değiştiğinde doğrulanmış numarana kısa bir bilgilendirme mesajı gönderilmesi),</li>
       <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
-      <li>Parça taleplerinde aradığın ürün bulunduğunda seninle iletişime geçilmesi,</li>
+      <li>Parça taleplerinde aradığın ürün bulunduğunda seninle telefonla ya da SMS ile iletişime geçilmesi,</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
@@ -86,7 +87,11 @@ const kvkk = (
       <li>bir hakkın tesisi, kullanılması veya korunması için zorunlu olması,</li>
       <li>temel hak ve özgürlüklerine zarar vermemek kaydıyla veri sorumlusunun meşru menfaati (işlem güvenliği).</li>
     </ul>
-    <p>Ticari elektronik ileti gönderimi ise yalnızca açık rızana ve ileti onayına dayanır.</p>
+    <p>
+      Ticari elektronik ileti gönderimi ise yalnızca açık rızana ve ileti onayına dayanır. Giriş kodu, teklif durumu ve
+      talep ettiğin parçanın bulunduğuna dair mesajlar, başlattığın bir işlemle ilgili bilgilendirme amacı taşır; kampanya
+      veya duyuru içermez.
+    </p>
 
     <h2>5. Aktarım</h2>
     <p>
@@ -192,6 +197,12 @@ const storageRows: Array<[string, string, string, string]> = [
     "Tarayıcı depolaması (yerel)",
     "Gönderdiğin tekliflerin ve parça taleplerinin gizli takip anahtarlarını tutar; bunlar olmadan kayıtlarını bu tarayıcıda göremezsin.",
     "Çıkış yapana ya da silene kadar",
+  ],
+  [
+    "kz_customer",
+    "Çerez (zorunlu)",
+    "Canlı sitede SMS koduyla telefon numaranı doğruladığında oturumunu tutar; tekliflerini ve taleplerini başka cihazdan da görebilmen bunu sağlar. Yalnızca giriş yaptığında konur.",
+    "Çıkış yapana ya da en geç 30 gün",
   ],
   [
     "kz_admin",

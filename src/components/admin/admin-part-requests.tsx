@@ -1,9 +1,11 @@
 "use client";
 
-import { PackageSearch, Sparkles, Trash2 } from "lucide-react";
+import { Check, MessageSquareText, PackageSearch, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { apiPost, errorText } from "@/lib/api";
 import { mutateDb, useDb } from "@/lib/client-store";
+import { setServerNotifications, useServerMeta, type ServerNotification } from "@/lib/server-db";
 import { deletePartRequest, fold, matchingListings, setPartRequestHandled } from "@/lib/domain";
 import { categoryLabel, formatPrice } from "@/lib/labels";
 import type { PartRequest } from "@/lib/types";
@@ -15,6 +17,45 @@ import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
 import { ContactActions } from "./admin-ui";
 
+/** "Part found" SMS for one request–listing pair; shown only with SMS set up and a verified number. */
+const NotifyButton = ({ request, listingId, sent }: { request: PartRequest; listingId: string; sent: boolean }) => {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (sent) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
+        <Check className="size-3.5" aria-hidden />
+        SMS gönderildi
+      </span>
+    );
+  }
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          const result = await apiPost<{ notifications: ServerNotification[] }>("admin/request-notify", {
+            requestId: request.id,
+            listingId,
+          });
+          setServerNotifications(result.notifications);
+          toast("SMS gönderildi");
+        } catch (error) {
+          toast(errorText(error), "danger");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <MessageSquareText className="size-3.5" aria-hidden />
+      {busy ? "Gönderiliyor" : "SMS ile haber ver"}
+    </Button>
+  );
+};
+
 export const AdminPartRequests = () => {
   const db = useDb();
   const toast = useToast();
@@ -23,6 +64,16 @@ export const AdminPartRequests = () => {
   /** Rows toggled on this view stay put until the filter changes, so a mis-click can be undone. */
   const [pinned, setPinned] = useState<string[]>([]);
   const [toDelete, setToDelete] = useState<PartRequest | null>(null);
+  const meta = useServerMeta();
+  const sentPairs = useMemo(
+    () =>
+      new Set(
+        (meta?.notifications ?? [])
+          .filter((item) => item.purpose === "part-found" && item.status === "sent")
+          .map((item) => `${item.record}|${item.detail.replace(/^ilan /, "")}`),
+      ),
+    [meta],
+  );
 
   const items = useMemo(() => {
     if (!db) return null;
@@ -115,20 +166,27 @@ export const AdminPartRequests = () => {
                           </p>
                           <ul className="mt-2 flex flex-col gap-1">
                             {matches.map((listing) => (
-                              <li key={listing.id}>
+                              <li key={listing.id} className="flex flex-wrap items-center justify-between gap-2">
                                 <Link
                                   href={`/yonetim/ilan/?id=${listing.id}`}
                                   className="text-sm font-medium text-fg underline-offset-2 hover:underline"
                                 >
                                   {listing.title} · {formatPrice(listing.price)}
                                 </Link>
+                                {meta?.sms && request.phoneVerified && (
+                                  <NotifyButton
+                                    request={request}
+                                    listingId={listing.id}
+                                    sent={sentPairs.has(`request:${request.id}|${listing.id}`)}
+                                  />
+                                )}
                               </li>
                             ))}
                           </ul>
                         </div>
                       ) : undefined
                     }
-                    contact={<ContactActions phone={request.phone} name={request.name} />}
+                    contact={<ContactActions phone={request.phone} name={request.name} verified={request.phoneVerified} />}
                     menu={
                       <IconButton
                         label={`${request.part} talebini sil`}

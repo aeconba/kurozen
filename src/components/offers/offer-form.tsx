@@ -10,9 +10,11 @@ import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberOffer } from "@/lib/my-records";
 import { keyedOffer, updateServerDb } from "@/lib/server-db";
 import { TrackingLink } from "./tracking-link";
+import { useSmsEnabled } from "@/lib/server-config";
 import type { Offer, OfferFields, Photo } from "@/lib/types";
 import {
   emptyOfferFields,
+  maskPhone,
   OFFER_LONG_TEXT_LIMIT,
   OFFER_TEXT_LIMIT,
   parsePrice,
@@ -74,6 +76,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [created, setCreated] = useState<Offer | null>(null);
   const [createdKey, setCreatedKey] = useState<string | null>(null);
+  const sms = useSmsEnabled();
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -231,7 +234,11 @@ export const OfferForm = ({ session }: { session: Session }) => {
             inceleyeceğiz; durumu Hesabım sayfasında güncellenecek.
           </p>
         </div>
-        {serverMode && createdKey ? (
+        {serverMode && sms ? (
+          <Notice tone="ok" title="Durum değişince SMS ile haber vereceğiz">
+            Teklifini istediğin cihazdan {maskPhone(session.phone)} numarasıyla giriş yaparak görebilirsin.
+          </Notice>
+        ) : serverMode && createdKey ? (
           <TrackingLink id={created.id} secret={createdKey} />
         ) : (
           <Notice tone="warn" title="Demo sürüm">

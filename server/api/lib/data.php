@@ -106,16 +106,28 @@ function write_record(string $kind, string $id, array $data, ?array $current): i
 {
     $json = encode_record($data);
     $public = $kind === 'listing' && in_array($data['status'] ?? '', ['yayinda', 'satildi'], true) ? 1 : 0;
+    $owner = record_owner($kind, $data);
     $now = now_utc();
     if ($current === null) {
-        db()->prepare('INSERT INTO records (kind, id, data, version, is_public, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?)')
-            ->execute([$kind, $id, $json, $public, $now, $now]);
+        db()->prepare('INSERT INTO records (kind, id, data, version, is_public, owner, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
+            ->execute([$kind, $id, $json, $public, $owner, $now, $now]);
         return 1;
     }
     $version = (int) $current['version'] + 1;
-    db()->prepare('UPDATE records SET data = ?, version = ?, is_public = ?, updated_at = ? WHERE kind = ? AND id = ?')
-        ->execute([$json, $version, $public, $now, $kind, $id]);
+    db()->prepare('UPDATE records SET data = ?, version = ?, is_public = ?, owner = ?, updated_at = ? WHERE kind = ? AND id = ?')
+        ->execute([$json, $version, $public, $owner, $now, $kind, $id]);
     return $version;
+}
+
+/** The phone number a customer signs in with to see this record (offers and part requests only). */
+function record_owner(string $kind, array $data): ?string
+{
+    $phone = match ($kind) {
+        'offer' => $data['ownerPhone'] ?? null,
+        'request' => $data['phone'] ?? null,
+        default => null,
+    };
+    return is_string($phone) && preg_match('/^(5\d{9}|\+[1-9]\d{6,14})$/', $phone) ? $phone : null;
 }
 
 function decode_record(array $row): array
@@ -259,6 +271,10 @@ function photos_get(): never
         if (!$allowed && is_string($photo['owner']) && str_contains($photo['owner'], ':')) {
             [$kind, $ownerId] = explode(':', $photo['owner'], 2);
             $allowed = key_matches($kind, $ownerId, $_GET['k'] ?? null);
+            if (!$allowed && in_array($kind, ['offer', 'request'], true) && current_customer() !== null) {
+                $row = fetch_record($kind, $ownerId);
+                $allowed = $row !== null && customer_owns($row);
+            }
         }
     }
     if (!$allowed) {
@@ -357,6 +373,7 @@ function admin_snapshot(): array
         $result['versions'][$row['kind'] . ':' . $row['id']] = (int) $row['version'];
     }
     $result['offerSeq'] = (int) (setting('offer_seq') ?? 0);
+    $result['meta'] = ['sms' => sms_enabled(), 'mail' => mail_from() !== null, 'notifications' => recent_notifications()];
     $result['versions'] = (object) $result['versions'];
     return $result;
 }
@@ -406,6 +423,9 @@ function admin_sync(): array
             if ($op !== 'put' || !is_array($data) || ($data['id'] ?? null) !== $id) {
                 throw new HttpError(400, 'Geçersiz kayıt verisi.');
             }
+            if ($kind === 'offer' && $current !== null) {
+                offer_status_sms(decode_record($current), $data);
+            }
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);
             if ($kind === 'listing') {
                 sync_listing_photos($id, $data);
@@ -414,6 +434,7 @@ function admin_sync(): array
         $pdo->commit();
     } catch (Throwable $error) {
         $pdo->rollBack();
+        $GLOBALS['kz_after_commit'] = [];
         throw $error;
     }
     return ['versions' => (object) $versions];
@@ -456,7 +477,13 @@ function offers_create(): array
 {
     rate_limit('offer', 10, 86400);
     $in = input();
-    $phone = valid_phone($in['phone'] ?? null);
+    // With SMS sign-in the number comes from the verified session; without it, from the form (unverified).
+    $verified = current_customer();
+    if (sms_enabled() && $verified === null) {
+        throw new HttpError(401, 'Teklif göndermek için telefonunla giriş yap.');
+    }
+    $phone = $verified ?? valid_phone($in['phone'] ?? null);
+    turnstile_check();
     $rawFields = is_array($in['fields'] ?? null) ? $in['fields'] : throw new HttpError(400, 'Geçersiz teklif.');
     $fields = [];
     foreach (OFFER_TEXT_FIELDS as $key => [$max, $required, $label]) {
@@ -490,6 +517,7 @@ function offers_create(): array
             'quotedPrice' => null,
             'events' => [['id' => $id . '_e0', 'at' => $now, 'kind' => 'olusturuldu', 'status' => 'inceleniyor']],
             'isSample' => false,
+            'phoneVerified' => $verified !== null,
         ];
         write_record('offer', $id, $offer, null);
         $key = store_key('offer', $id);
@@ -498,6 +526,9 @@ function offers_create(): array
         $pdo->rollBack();
         throw $error;
     }
+    $number = $offer['number'];
+    $title = $fields['title'];
+    queue_notification(static fn () => notify_admins('new-offer', "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
     return ['offer' => seller_view($offer), 'key' => $key];
 }
 
@@ -528,7 +559,7 @@ function offers_reply(): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $row = customer_record('offer', $in['id'] ?? null, $in['key'] ?? null, true);
+        $row = customer_record_access('offer', $in['id'] ?? null, $in['key'] ?? null, true);
         $offer = decode_record($row);
         if (($offer['status'] ?? '') !== 'bilgi-bekleniyor') {
             throw new HttpError(422, 'Bu teklif için şu an bilgi beklenmiyor.');
@@ -555,6 +586,9 @@ function offers_reply(): array
         $pdo->rollBack();
         throw $error;
     }
+    $id = (string) $offer['id'];
+    $number = (string) ($offer['number'] ?? '');
+    queue_notification(static fn () => notify_admins('offer-reply', "Satıcı yanıt verdi: $number", "$number numaralı teklifte satıcı istediğin bilgiyi gönderdi.\n\nGörmek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
     return ['offer' => seller_view($offer)];
 }
 
@@ -564,6 +598,7 @@ function interests_create(): array
 {
     rate_limit('interest', 20, 86400);
     $in = input();
+    turnstile_check();
     $listingId = record_id($in['listingId'] ?? null);
     $listing = fetch_record('listing', $listingId);
     if ($listing === null || (int) $listing['is_public'] !== 1) {
@@ -584,6 +619,8 @@ function interests_create(): array
         'handled' => false,
     ];
     write_record('interest', $interest['id'], $interest, null);
+    $title = $interest['listingTitle'];
+    queue_notification(static fn () => notify_admins('new-interest', "İlana ilgi: $title", "\"$title\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde: " . panel_url('/yonetim/ilgi/'), 'interest:' . $interest['id']));
     return ['ok' => true];
 }
 
@@ -591,6 +628,12 @@ function requests_create(): array
 {
     rate_limit('request', 20, 86400);
     $in = input();
+    // With SMS on, a request is tied to a verified number so "part found" texts only reach people who asked.
+    $verified = current_customer();
+    if (sms_enabled() && $verified === null) {
+        throw new HttpError(401, 'Talep bırakmak için telefonunla giriş yap.');
+    }
+    turnstile_check();
     $category = $in['category'] ?? null;
     if (!in_array($category, LISTING_CATEGORIES, true)) {
         throw new HttpError(422, 'Kategori seç.');
@@ -611,19 +654,67 @@ function requests_create(): array
         'maxBudget' => $budget,
         'note' => text_field($in, 'note', 1000),
         'name' => $name,
-        'phone' => valid_phone($in['phone'] ?? null),
+        'phone' => $verified ?? valid_phone($in['phone'] ?? null),
         'createdAt' => iso_now(),
         'handled' => false,
+        'phoneVerified' => $verified !== null,
     ];
     write_record('request', $request['id'], $request, null);
-    return ['request' => $request, 'key' => store_key('request', $request['id'])];
+    $key = store_key('request', $request['id']);
+    $label = $request['part'];
+    queue_notification(static fn () => notify_admins('new-request', "Parça talebi: $label", "Yeni bir parça talebi geldi: $label\n\nAyrıntılar panelde: " . panel_url('/yonetim/talepler/'), 'request:' . $request['id']));
+    return ['request' => customer_request_view($request), 'key' => $key];
 }
 
 function requests_withdraw(): array
 {
     $in = input();
-    $row = customer_record('request', $in['id'] ?? null, $in['key'] ?? null);
+    $row = customer_record_access('request', $in['id'] ?? null, $in['key'] ?? null);
     db()->prepare('DELETE FROM records WHERE kind = ? AND id = ?')->execute(['request', $row['id']]);
     db()->prepare('DELETE FROM record_keys WHERE kind = ? AND id = ?')->execute(['request', $row['id']]);
     return ['ok' => true];
+}
+
+/**
+ * POST admin/request-notify {requestId, listingId}: texts the customer that a part they asked for is listed.
+ * An admin decides the match; each request can be notified about a listing once.
+ */
+function admin_request_notify(): array
+{
+    require_user();
+    $in = input();
+    $request = fetch_record('request', record_id($in['requestId'] ?? null));
+    $listing = fetch_record('listing', record_id($in['listingId'] ?? null));
+    if ($request === null || $listing === null || (int) $listing['is_public'] !== 1) {
+        throw new HttpError(404, 'Talep ya da yayındaki ilan bulunamadı.');
+    }
+    if (!sms_enabled()) {
+        throw new HttpError(503, 'SMS ayarlanmamış. config.php içindeki NetGSM bilgilerini doldur.');
+    }
+    $data = decode_record($request);
+    $phone = $data['phone'] ?? null;
+    if (($data['phoneVerified'] ?? false) !== true) {
+        throw new HttpError(422, 'Bu talepteki numara doğrulanmamış; SMS yerine telefonla ulaş.');
+    }
+    if (!sms_reachable(is_string($phone) ? $phone : null)) {
+        throw new HttpError(422, 'Bu numaraya SMS gönderilemiyor (yalnızca Türkiye cep numaraları).');
+    }
+    $ref = 'request:' . $request['id'];
+    $done = db()->prepare("SELECT COUNT(*) FROM notifications WHERE record_ref = ? AND purpose = 'part-found' AND status = 'sent' AND detail LIKE ?");
+    $done->execute([$ref, '%' . $listing['id'] . '%']);
+    if ((int) $done->fetchColumn() > 0) {
+        throw new HttpError(409, 'Bu talep için bu ilanla zaten SMS gönderildi.');
+    }
+    $part = mb_strimwidth((string) ($data['part'] ?? 'aradığın parça'), 0, 40, '…');
+    $text = "Kurozen Gear: Aradığın \"$part\" için uygun bir ilan yayında: " . panel_url('/ilan/?id=' . rawurlencode((string) $listing['id']));
+    $ok = send_sms((string) $phone, $text, 'part-found', $ref);
+    if ($ok) {
+        // The listing id is kept in the log detail so the same match is not sent twice.
+        db()->prepare("UPDATE notifications SET detail = ? WHERE record_ref = ? AND purpose = 'part-found' ORDER BY id DESC LIMIT 1")
+            ->execute(['ilan ' . $listing['id'], $ref]);
+    }
+    if (!$ok) {
+        throw new HttpError(502, 'SMS gönderilemedi. Ayrıntı için bildirim kayıtlarına bak.');
+    }
+    return ['ok' => true, 'notifications' => recent_notifications()];
 }

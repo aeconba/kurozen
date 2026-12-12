@@ -65,12 +65,57 @@ anında gönderilir; başlıkta "Kaydediliyor…" / "Kaydedilemedi" görünür. 
 sonra gelen reddedilir ve sayfa güncel hâliyle yenilenir. Fotoğraflar sunucuda yeniden kodlanır (WebP, uzun kenar en
 fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese açık değildir.
 
-**Müşteriler (SMS yok):** gerçek bir SMS sağlayıcısı olmadığı için sunucu derlemesinde telefonla giriş kod sormaz ve
+**Müşteriler, SMS kapalıyken (varsayılan):** `config.php` içinde `sms` bölümü yoksa telefonla giriş kod sormaz ve
 numara **doğrulanmaz**; numara yalnızca iletişim için teklife yazılır. Teklif ya da parça talebi gönderildiğinde sunucu
 o kayda özel gizli bir anahtar üretir ve tarayıcı bunu saklar. Satıcıya bir **takip bağlantısı** gösterilir
 (`/hesabim/teklif/?id=…&k=…`); başka cihazdan teklifi bu bağlantıyla açar. Bağlantıyı bilen herkes teklifi görebilir,
 bu yüzden ekranda paylaşmaması söylenir. Satıcı yönetici dahili notlarını görmez. Formlar IP başına günlük sınırlıdır.
 Ticari elektronik ileti izni sunucuda saklanmadığı için bu derlemede sorulmaz.
+
+**Müşteriler, SMS açıkken:** `sms` bölümü doldurulunca giriş NetGSM üzerinden gelen 6 haneli kodla yapılır ve teklif /
+parça talebi bırakmak için giriş şart olur. Kayıtlar doğrulanmış numaraya bağlanır, takip bağlantısına gerek kalmaz;
+müşteri hangi cihazdan girerse girsin kendi kayıtlarını görür. Kurallar: kod 5 dakika geçerli, 5 yanlış denemede
+kilitlenir, yeni kod 60 saniyede bir istenir; numara başına saatte 5, IP başına saatte 10 kod. Veritabanında kodun
+kendisi değil özeti tutulur. Oturum `kz_customer` çereziyle 30 gün sürer (HttpOnly). Yalnızca Türkiye cep numaraları
+(5xx) kabul edilir.
+
+### Bildirimler (SMS ve e-posta)
+
+Bildirimler isteğe bağlıdır; `config.php` içine ilgili bölüm eklenene kadar hiçbir mesaj gönderilmez.
+Örnek bölümler `config.sample.php` dosyasında yorum satırı olarak durur.
+
+| Bildirim | Kime | Ne zaman |
+| --- | --- | --- |
+| Giriş kodu (SMS) | Müşteri | Telefonla girişte |
+| Teklif durumu (SMS) | Satıcı | Yönetici durumu "Bilgi bekleniyor", "Kabul edildi" ya da "Reddedildi" yapınca |
+| Parça bulundu (SMS) | Talep sahibi | Yönetici **Parça talepleri** sayfasında eşleşen ilanın yanındaki "SMS ile haber ver"e basınca (aynı talep–ilan için bir kez) |
+| Yeni kayıt (e-posta) | Yöneticiler | Yeni teklif, parça talebi, ilgi bildirimi ya da satıcı yanıtı gelince |
+
+**NetGSM:** NetGSM'de bir hesap açıp gönderici adı (başlık) onaylatın, API kullanıcısı / şifresi oluşturun. Sonra
+`config.php` içine şunu ekleyin (değerleri kendiniz yazın, kimseyle paylaşmayın):
+
+```php
+'sms' => [
+    'provider' => 'netgsm',
+    'usercode' => '…',      // NetGSM kullanıcı kodu
+    'password' => '…',      // API şifresi
+    'header' => '…',        // onaylı başlık, NetGSM'de göründüğü gibi
+    'daily_limit' => 300,   // günlük üst sınır
+    'otp_package' => false, // OTP paketi varsa true
+],
+```
+
+SMS'ler yalnızca SMS koduyla doğrulanmış numaralara gider; SMS açılmadan önce bırakılmış kayıtlara durum SMS'i
+gönderilmez. Mesaj metni veritabanına yazılmaz; **Genel bakış** ve teklif sayfası yalnızca gönderim sonucunu gösterir.
+Bu mesajlar bilgilendirme amaçlıdır, kampanya içermez. NetGSM API'si canlı hesapla denenmeden yazıldı: ayarı yaptıktan
+sonra kendi numaranızla giriş yapıp kodun geldiğini mutlaka deneyin; gelmezse panelde "SMS gönderilemedi" ve hata
+kodu görünür.
+
+**E-posta:** `'mail' => ['from' => 'bildirim@kurozen.tr']` ekleyin (adres sitenin alan adında olmalı). cPanel →
+**Email Deliverability** sayfasında SPF ve DKIM kayıtlarının "Valid" olduğundan emin olun (Cloudflare kullanıyorsanız
+önerilen kayıtları Cloudflare DNS'e ekleyin), yoksa e-postalar spam'e düşer. Her yönetici bildirim adresini
+**Kullanıcılar** sayfasındaki "Bildirim e-postan" kutusundan kendisi girer. E-postada müşteri bilgisi yoktur, yalnızca
+panele bağlantı vardır. Saatte en fazla 60 e-posta gönderilir.
 
 **Eski tarayıcı ilanları:** sunucu öncesinde panelden bu tarayıcıya eklenmiş ilanlar varsa, yönetim **Genel bakış**
 sayfasının üstünde "Bu tarayıcıdaki ilanlar" kutusu çıkar ("Sunucuya aktar"); ilanlar **taslak** olarak aktarılır, kontrol
@@ -87,7 +132,8 @@ Yazı tipleri (Montserrat, Inter) SIL Open Font License ile `api/lib/assets` iç
 **Güncelleme:** yeni paketi yüklerken `api/config.php` dosyasının üzerine yazmayın (pakette zaten yok). Tablolar ilk
 istekte kendiliğinden güncellenir.
 
-**Testler:** `DB_PASS=… npm run test:api` (API) ve `DB_PASS=… npm run e2e:server` (tarayıcıda baştan sona; önce
+**Testler:** `DB_PASS=… npm run test:api` (API), `DB_PASS=… SMS_LOG=… npm run test:api:sms` (SMS açık
+sunucu; `config.php`'de `'sms' => ['provider' => 'log', 'file' => SMS_LOG]`, yalnızca PHP'nin yerel test sunucusunda çalışır) ve `DB_PASS=… npm run e2e:server` (tarayıcıda baştan sona; önce
 `npm run build:cpanel`, test `config.php`'sini `out/api/` içine kopyalayıp `php -S 127.0.0.1:8090 -t out`). İkisi de
 **yalnızca boş bir test veritabanında** çalıştırılır.
 
@@ -186,22 +232,14 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 
 ## Canlıya geçmeden önce
 
-1. **Sunucu ve veritabanı.** `src/lib/client-store.ts` tarayıcı deposunun yerine bir API (ör. Next.js sunucu modu,
-   Supabase, Firebase veya kendi backend'iniz) ve veritabanı. İş kuralları `src/lib/domain.ts` içinde saf
-   fonksiyonlar olarak duruyor ve testli; sunucuya taşınabilir.
-2. **Gerçek SMS doğrulaması.** Kod sunucuda üretilip saklanmalı, SMS sağlayıcısıyla (ör. Netgsm, İleti Merkezi,
-   Twilio) gönderilmeli; deneme sınırı ve hız sınırı sunucuda uygulanmalı. `src/lib/otp.ts` yalnızca demo içindir.
-3. **Yönetim paneli için gerçek yetkilendirme.** Giriş, hesaplar ve mesajlar artık sunucuda (`server/api`). İlan ve
-   teklif işlemleri sunucuya taşındığında her birinde de **sunucu tarafında** yetki kontrolü yapılmalı.
-4. **Fotoğraf depolama.** Nesne depolama (ör. S3, Cloudflare R2, Supabase Storage), sunucu tarafında tür / boyut
-   kontrolü ve EXIF (konum) verisinin silinmesi. Tarayıcı fotoğrafları zaten yeniden kodluyor; sunucuda da yapılmalı.
-5. **İlan sayfaları için SEO.** İlanları sunucuda ya da derleme sırasında `/ilan/[slug]/` olarak üretmek; sitemap'e
-   eklemek. Bu, WhatsApp/Instagram'da paylaşılan ilan bağlantısının önizlemesinde ilanın kendi fotoğrafının
-   görünmesi için de gerekli.
-6. **Bildirimler.** Yeni teklif ve ilgi bildirimlerinde yöneticiye, durum değişikliklerinde satıcıya SMS / e-posta.
-7. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı.
-8. **Alan adı ve SSL.** kurozen.tr için HTTPS; `.htaccess` içindeki https yönlendirmesi açılabilir.
-9. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
+1. **SMS.** NetGSM bilgileri `config.php`'ye girilip kendi numaranızla giriş denenmeli (bkz. Bildirimler).
+2. **E-posta.** Gönderici adresi ve SPF / DKIM kayıtları; her yönetici kendi bildirim adresini girmeli.
+3. **Cloudflare.** Hostinge Cloudflare Origin sertifikası kurulup SSL/TLS modu **Full (strict)** yapılmalı,
+   **Always Use HTTPS** açılmalı.
+4. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı.
+5. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
+   bilgilendirme SMS'leri kampanya içermez.
+6. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
 
 ## Hukukçu ve mali müşavir kontrolü gerekenler
 

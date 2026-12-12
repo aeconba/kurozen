@@ -12,6 +12,8 @@ require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/share.php';
+require __DIR__ . '/lib/notify.php';
+require __DIR__ . '/lib/customer.php';
 
 $routes = [
     'GET' => [
@@ -25,6 +27,7 @@ $routes = [
         'admin/snapshot' => 'admin_snapshot',
         'photos/get' => 'photos_get',
         'share/image' => 'share_image',
+        'auth/config' => 'site_config',
     ],
     'POST' => [
         'auth/login' => 'auth_login',
@@ -45,6 +48,12 @@ $routes = [
         'interests/create' => 'interests_create',
         'requests/create' => 'requests_create',
         'requests/withdraw' => 'requests_withdraw',
+        'customer/otp/send' => 'customer_otp_send',
+        'customer/otp/verify' => 'customer_otp_verify',
+        'customer/logout' => 'customer_logout',
+        'customer/records' => 'customer_records',
+        'auth/profile' => 'auth_profile',
+        'admin/request-notify' => 'admin_request_notify',
     ],
 ];
 
@@ -72,6 +81,22 @@ try {
 }
 
 /* --------------------------------- Auth ---------------------------------- */
+
+/** POST auth/profile {email, notify}: the signed-in admin's own notification e-mail. */
+function auth_profile(): array
+{
+    $user = require_user();
+    $in = input();
+    $email = is_string($in['email'] ?? null) ? trim($in['email']) : '';
+    if ($email !== '' && (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+        throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
+    }
+    $notify = ($in['notify'] ?? true) === true;
+    db()->prepare('UPDATE users SET email = ?, notify = ? WHERE id = ?')->execute([$email === '' ? null : $email, $notify ? 1 : 0, $user['id']]);
+    $user['email'] = $email === '' ? null : $email;
+    $user['notify'] = $notify ? 1 : 0;
+    return ['user' => public_user($user)];
+}
 
 function auth_me(): array
 {
@@ -158,7 +183,7 @@ function users_list(): array
 {
     require_user();
     $rows = db()->query('SELECT * FROM users ORDER BY active DESC, created_at ASC')->fetchAll();
-    return ['users' => array_map('public_user', $rows)];
+    return ['users' => array_map('public_user', $rows), 'mail' => mail_from() !== null];
 }
 
 function users_create(): array

@@ -134,6 +134,15 @@ function respond(int $status, array $body): never
     header('X-Content-Type-Options: nosniff');
     header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!empty($GLOBALS['kz_after_commit']) && function_exists('flush_notifications')) {
+        // Answer the visitor first, then send SMS and e-mail, so a slow provider never makes the site wait.
+        if (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        } elseif (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
+        flush_notifications();
+    }
     exit;
 }
 
@@ -259,7 +268,7 @@ function current_user(): ?array
         end_session();
         return null;
     }
-    $stmt = db()->prepare('SELECT id, username, display_name, must_change, active, created_at, last_login_at, session_version FROM users WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, username, display_name, email, notify, must_change, active, created_at, last_login_at, session_version FROM users WHERE id = ?');
     $stmt->execute([$id]);
     $user = $stmt->fetch();
     if (!$user || !(int) $user['active'] || (int) $user['session_version'] !== (int) ($_SESSION['sv'] ?? -1)) {
@@ -312,6 +321,8 @@ function public_user(array $user): array
         'active' => (bool) (int) $user['active'],
         'createdAt' => iso($user['created_at']),
         'lastLoginAt' => iso($user['last_login_at']),
+        'email' => $user['email'] ?? null,
+        'notify' => (bool) (int) ($user['notify'] ?? 1),
     ];
 }
 

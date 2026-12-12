@@ -23,6 +23,7 @@ import { useToast } from "../ui/toast";
 import { OFFER_ORDER_KEY } from "./admin-offers";
 import { ContactActions, Kbd, Panel, RelativeTime } from "./admin-ui";
 import { PhotoGallery } from "./photo-gallery";
+import { useServerMeta } from "@/lib/server-db";
 
 const decisions: Array<{ status: OfferStatus; label: string; help: string }> = [
   {
@@ -85,6 +86,20 @@ const templates: Partial<Record<OfferStatus, Array<{ label: string; text: string
   ],
 };
 
+/** Latest SMS sent about this record, so the team knows whether the seller was told. */
+const LastSms = ({ record }: { record: string }) => {
+  const meta = useServerMeta();
+  const last = meta?.notifications.find((item) => item.record === record && item.channel === "sms");
+  if (!last) return null;
+  const text =
+    last.status === "sent" ? "SMS gönderildi" : last.status === "failed" ? "SMS gönderilemedi" : "SMS gönderilmedi (günlük sınır)";
+  return (
+    <p className={`mt-2 text-xs ${last.status === "sent" ? "text-subtle" : "text-danger"}`}>
+      {text} · <span title={formatDateTime(last.at)}>{formatDateTime(last.at)}</span>
+    </p>
+  );
+};
+
 const DecisionForm = ({ offer }: { offer: Offer }) => {
   const toast = useToast();
   const ids = { price: useId() };
@@ -125,6 +140,15 @@ const DecisionForm = ({ offer }: { offer: Offer }) => {
     }
   };
 
+  const meta = useServerMeta();
+  // Mirrors offer_status_sms() on the server: only a changed status, to a verified number.
+  const smsNote = !meta?.sms
+    ? null
+    : status === offer.status || status === "inceleniyor"
+      ? null
+      : offer.phoneVerified
+        ? "Kaydedince satıcıya durum değişikliği SMS ile bildirilir."
+        : "Numara doğrulanmadığı için SMS gönderilmez; gerekirse telefonla ulaş.";
   const help = decisions.find((decision) => decision.status === status)?.help;
   const options = templates[status] ?? [];
 
@@ -251,9 +275,12 @@ const DecisionForm = ({ offer }: { offer: Offer }) => {
           />
         )}
       </Field>
-      <Button type="submit" size="lg">
-        Durumu güncelle
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <Button type="submit" size="lg">
+          Durumu güncelle
+        </Button>
+        {smsNote && <p className="text-xs leading-relaxed text-subtle">{smsNote}</p>}
+      </div>
     </form>
   );
 };
@@ -432,8 +459,9 @@ export const AdminOfferReview = () => {
               )}
             </p>
             <div className="mt-4">
-              <ContactActions phone={offer.ownerPhone} name="Satıcı" />
+              <ContactActions phone={offer.ownerPhone} name="Satıcı" verified={offer.phoneVerified} />
             </div>
+            <LastSms record={`offer:${offer.id}`} />
           </div>
           <dl className="grid shrink-0 grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line text-sm">
             <div className="bg-canvas px-4 py-3">

@@ -2,9 +2,10 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost, errorText } from "./api";
-import { leaveAdminDemo, useAdminDemo } from "./client-store";
+import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo } from "./client-store";
 import { emptyDb } from "./domain";
-import { forgetOffers, readMyRecords } from "./my-records";
+import { forgetOffers, forgetRequest, readMyRecords } from "./my-records";
+import { loadServerConfig } from "./server-config";
 import type { Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
 
 /**
@@ -18,9 +19,13 @@ import type { Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
 type Scope = "admin" | "public";
 type SyncStatus = "idle" | "saving" | "error";
 
-type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus };
+/** Admin-only extras from the snapshot: whether SMS and e-mail are set up, and the latest send results. */
+export type ServerNotification = { channel: "sms" | "mail"; purpose: string; record: string; status: "sent" | "failed" | "skipped"; detail: string; at: string };
+export type ServerMeta = { sms: boolean; mail: boolean; notifications: ServerNotification[] };
 
-let state: State = { scope: null, db: null, versions: {}, sync: "idle" };
+type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus; meta: ServerMeta | null };
+
+let state: State = { scope: null, db: null, versions: {}, sync: "idle", meta: null };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
 let loadingScope: Scope | null = null;
@@ -61,6 +66,7 @@ type Snapshot = {
   requests: PartRequest[];
   versions: Record<string, number>;
   offerSeq: number;
+  meta?: ServerMeta;
 };
 
 /** Lets the customer's own private photos load: the server checks the offer key on each photo request. */
@@ -73,41 +79,64 @@ export const keyedOffer = (offer: Offer, key: string): Offer => ({
   events: offer.events.map((event) => (event.photos ? { ...event, photos: withKey(event.photos, key) } : event)),
 });
 
-const loadCustomerOffers = async () => {
-  const keys = readMyRecords().offers;
-  const items = Object.entries(keys).map(([id, key]) => ({ id, key }));
-  if (!items.length) return [];
-  const { offers, missing } = await apiPost<{ offers: Offer[]; missing: string[] }>("offers/mine", { items });
-  // Offers that were removed on the server, or keys that no longer match, are dropped from this browser.
-  if (missing.length) forgetOffers(missing);
-  return offers.map((offer) => keyedOffer(offer, keys[offer.id] ?? ""));
+type CustomerRecords = {
+  customer: string | null;
+  offers: Offer[];
+  requests: PartRequest[];
+  missingOffers: string[];
+  missingRequests: string[];
+};
+
+/**
+ * The visitor's own offers and part requests: those this browser holds keys for and, after an SMS sign-in,
+ * every record of their verified number (from any device). Also keeps the local sign-in in step with the
+ * server session when SMS sign-in is on.
+ */
+const loadCustomerRecords = async (): Promise<{ offers: Offer[]; requests: PartRequest[] }> => {
+  const mine = readMyRecords();
+  const offerKeys = mine.offers;
+  const config = await loadServerConfig();
+  const offers = Object.entries(offerKeys).map(([id, key]) => ({ id, key }));
+  const requests = mine.requests.map(({ request, key }) => ({ id: request.id, key }));
+  if (!offers.length && !requests.length && !(config.sms && getSession())) return { offers: [], requests: [] };
+  try {
+    const result = await apiPost<CustomerRecords>("customer/records", { offers, requests });
+    // Records removed on the server, or keys that no longer match, are dropped from this browser.
+    if (result.missingOffers.length) forgetOffers(result.missingOffers);
+    result.missingRequests.forEach(forgetRequest);
+    if (config.sms) {
+      const session = getSession();
+      if (result.customer && session?.phone !== result.customer) signIn(result.customer);
+      if (!result.customer && session) signOut();
+    }
+    return { offers: result.offers.map((offer) => keyedOffer(offer, offerKeys[offer.id] ?? "")), requests: result.requests };
+  } catch {
+    return { offers: [], requests: mine.requests.map((item) => item.request) };
+  }
 };
 
 const loadScope = async (scope: Scope) => {
   if (scope === "admin") {
-    const snapshot = await apiGet<Snapshot>("admin/snapshot");
+    const { meta, ...snapshot } = await apiGet<Snapshot>("admin/snapshot");
     return {
       db: { ...emptyDb(), ...snapshot, version: 1 as const, stats: {} },
       versions: snapshot.versions,
+      meta: meta ?? null,
     };
   }
-  const [{ listings }, offers] = await Promise.all([
-    apiGet<{ listings: Listing[] }>("data/public"),
-    loadCustomerOffers().catch(() => [] as Offer[]),
-  ]);
-  const requests = readMyRecords().requests.map((item) => item.request);
-  return { db: { ...emptyDb(), listings, offers, requests }, versions: {} };
+  const [{ listings }, { offers, requests }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
+  return { db: { ...emptyDb(), listings, offers, requests }, versions: {}, meta: null };
 };
 
 const load = (scope: Scope): Promise<void> => {
   if (loading && loadingScope === scope) return loading;
   loadingScope = scope;
   const run = loadScope(scope)
-    .then(({ db, versions }) => {
+    .then(({ db, versions, meta }) => {
       // A newer load for another scope (sign-in or sign-out) may have started meanwhile.
       if (loadingScope !== scope) return;
       lastLoad = Date.now();
-      setState({ scope, db, versions, sync: pending ? state.sync : "idle" });
+      setState({ scope, db, versions, meta, sync: pending ? state.sync : "idle" });
     })
     .catch((error) => {
       if (scope === "admin" && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -251,3 +280,16 @@ export const flushServerDb = () => queue;
 
 /** Whether the server has confirmed a record (it has a version from a snapshot or a sync). */
 export const serverHas = (kind: Kind, id: string) => `${kind}:${id}` in state.versions;
+
+/** Admin panel: SMS / e-mail setup and the latest send results. Null for visitors. */
+export const useServerMeta = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => state.meta,
+    () => null,
+  );
+
+/** Replaces the latest send results (after the panel sent an SMS itself). */
+export const setServerNotifications = (notifications: ServerNotification[]) => {
+  if (state.meta) setState({ meta: { ...state.meta, notifications } });
+};

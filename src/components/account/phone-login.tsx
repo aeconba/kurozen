@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { setMarketingConsent, signIn, useSession } from "@/lib/client-store";
-import { serverMode } from "@/lib/api";
+import { ApiError, apiPost, serverMode } from "@/lib/api";
+import { useServerConfig } from "@/lib/server-config";
+import { refreshServerDb } from "@/lib/server-db";
 import { OTP_MAX_ATTEMPTS, OTP_RESEND_MS, requestDemoCode, verifyDemoCode } from "@/lib/otp";
 import { DEMO_SELLER_PHONE } from "@/lib/seed";
 import { runAuthTransition } from "@/lib/splash";
@@ -17,13 +19,16 @@ import { LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 
-/** Only same-site relative paths are accepted as a post-login destination. */
-const safeNext = (value: string | null) => (value && value.startsWith("/") && !value.startsWith("//") ? value : "/hesabim/");
+/** Only same-site relative paths are accepted ("//host" and "/\\host" would leave the site). */
+const safeNext = (value: string | null) =>
+  value && value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/hesabim/";
 
 /** Short pause so the "preparing the code" state is visible; a real SMS request would take this long or longer. */
 const SEND_DELAY_MS = 600;
 
-type CodeStep = { kind: "code"; phone: string; demoCode: string; issuedAt: number; expiresAt: number; resent: boolean };
+/** demoCode is empty when the code was really sent by SMS. */
+type CodeStep = { kind: "code"; phone: string; demoCode: string; issuedAt: number; expiresAt: number; resendMs: number; resent: boolean };
+type VerifyResult = { result: "ok" | "wrong" | "expired" | "locked" | "none" | "missing"; attemptsLeft?: number };
 type Step = { kind: "phone" } | CodeStep;
 type CodeProblem = { message: string; needsNewCode: boolean };
 
@@ -96,14 +101,19 @@ export const PhoneLogin = () => {
   const [codeProblem, setCodeProblem] = useState<CodeProblem>();
   const [attemptsLeft, setAttemptsLeft] = useState(OTP_MAX_ATTEMPTS);
   const [verified, setVerified] = useState(false);
+  const [checking, setChecking] = useState(false);
   const codeRef = useRef<HTMLInputElement>(null);
   const now = useNow(step.kind === "code");
+  const config = useServerConfig();
+  // Server build: SMS sign-in when NetGSM is configured, otherwise the number is taken as given (no code).
+  const sms = config?.sms === true;
+  const noCode = serverMode && !sms;
 
   useEffect(() => {
     if (step.kind === "code") codeRef.current?.focus();
   }, [step]);
 
-  if (!ready) return <LoadingBlock rows={2} />;
+  if (!ready || (serverMode && config === null)) return <LoadingBlock rows={2} />;
 
   if (session && step.kind === "phone") {
     return (
@@ -123,12 +133,30 @@ export const PhoneLogin = () => {
 
   const normalized = normalizePhone(phoneInput, dialCode);
 
-  const issueCode = (phone: string, resent: boolean) => {
-    const issued = requestDemoCode(phone);
-    setStep({ kind: "code", phone, demoCode: issued.code, issuedAt: Date.now(), expiresAt: issued.expiresAt, resent });
+  const showCodeStep = (step: Omit<CodeStep, "kind">, attempts: number) => {
+    setStep({ kind: "code", ...step });
     setCode("");
     setCodeProblem(undefined);
-    setAttemptsLeft(OTP_MAX_ATTEMPTS);
+    setAttemptsLeft(attempts);
+  };
+
+  const issueCode = async (phone: string, resent: boolean) => {
+    if (!sms) {
+      const issued = requestDemoCode(phone);
+      showCodeStep({ phone, demoCode: issued.code, issuedAt: Date.now(), expiresAt: issued.expiresAt, resendMs: OTP_RESEND_MS, resent }, OTP_MAX_ATTEMPTS);
+      return true;
+    }
+    try {
+      const sent = await apiPost<{ expiresIn: number; resendIn: number; attempts: number }>("customer/otp/send", { phone });
+      const issuedAt = Date.now();
+      showCodeStep({ phone, demoCode: "", issuedAt, expiresAt: issuedAt + sent.expiresIn * 1000, resendMs: sent.resendIn * 1000, resent }, sent.attempts);
+      return true;
+    } catch (error) {
+      const message = error instanceof ApiError ? error.message : "Kod gönderilemedi. Bağlantını kontrol edip tekrar dene.";
+      if (resent) setCodeProblem({ message, needsNewCode: true });
+      else setPhoneError(message);
+      return false;
+    }
   };
 
   const submitPhone = (event: FormEvent) => {
@@ -139,8 +167,8 @@ export const PhoneLogin = () => {
     setPhoneError(phoneProblem);
     setTermsError(termsProblem);
     if (!normalized || termsProblem) return;
-    if (serverMode) {
-      // No SMS provider yet: the number is only used to reach the visitor, so it is taken as given, without a code.
+    if (noCode) {
+      // No SMS provider configured: the number is only used to reach the visitor, so it is taken as given.
       const phone = normalized;
       setSending(true);
       void runAuthTransition("Devam ediliyor", () => {
@@ -150,36 +178,34 @@ export const PhoneLogin = () => {
       return;
     }
     setSending(true);
+    if (sms) {
+      void issueCode(normalized, false).finally(() => setSending(false));
+      return;
+    }
     window.setTimeout(() => {
       setSending(false);
-      issueCode(normalized, false);
+      void issueCode(normalized, false);
     }, SEND_DELAY_MS);
   };
 
-  const submitCode = (event: FormEvent) => {
-    event.preventDefault();
-    if (step.kind !== "code" || verified) return;
-    if (!/^\d{6}$/.test(code)) {
-      setCodeProblem({ message: "Kod 6 haneli olmalı.", needsNewCode: false });
-      return;
-    }
-    const result = verifyDemoCode(step.phone, code);
-    if (result === "ok") {
-      setVerified(true);
-      setCodeProblem(undefined);
-      const phone = step.phone;
-      void runAuthTransition("Giriş yapılıyor", () => {
-        signIn(phone);
-        if (marketing) setMarketingConsent(phone, true);
-        toast("Giriş yapıldı");
-        router.replace(next);
-      });
-      return;
-    }
+  const finishSignIn = (phone: string) => {
+    setVerified(true);
+    setCodeProblem(undefined);
+    void runAuthTransition("Giriş yapılıyor", () => {
+      signIn(phone);
+      // The verified number's offers and requests are on the server: load them for this device.
+      if (serverMode) void refreshServerDb(true);
+      if (marketing && !serverMode) setMarketingConsent(phone, true);
+      toast("Giriş yapıldı");
+      router.replace(next);
+    });
+  };
+
+  const showVerifyResult = ({ result, attemptsLeft: left }: VerifyResult) => {
     if (result === "wrong") {
-      const left = attemptsLeft - 1;
-      setAttemptsLeft(left);
-      setCodeProblem({ message: `Kod hatalı. ${left} deneme hakkın kaldı.`, needsNewCode: false });
+      const remaining = left ?? attemptsLeft - 1;
+      setAttemptsLeft(remaining);
+      setCodeProblem({ message: `Kod hatalı. ${remaining} deneme hakkın kaldı.`, needsNewCode: false });
     } else if (result === "expired") {
       setCodeProblem({ message: "Kodun süresi doldu. Yeni kod iste.", needsNewCode: true });
     } else if (result === "locked") {
@@ -190,9 +216,32 @@ export const PhoneLogin = () => {
     }
   };
 
+  const submitCode = (event: FormEvent) => {
+    event.preventDefault();
+    if (step.kind !== "code" || verified) return;
+    if (!/^\d{6}$/.test(code)) {
+      setCodeProblem({ message: "Kod 6 haneli olmalı.", needsNewCode: false });
+      return;
+    }
+    const phone = step.phone;
+    if (!sms) {
+      const result = verifyDemoCode(phone, code);
+      if (result === "ok") finishSignIn(phone);
+      else showVerifyResult({ result });
+      return;
+    }
+    setChecking(true);
+    apiPost<VerifyResult & { phone?: string }>("customer/otp/verify", { phone, code })
+      .then((answer) => (answer.result === "ok" ? finishSignIn(answer.phone ?? phone) : showVerifyResult(answer)))
+      .catch((error) =>
+        setCodeProblem({ message: error instanceof ApiError ? error.message : "Kod doğrulanamadı. Bağlantını kontrol edip tekrar dene.", needsNewCode: false }),
+      )
+      .finally(() => setChecking(false));
+  };
+
   if (step.kind === "code") {
     const expiresIn = step.expiresAt - now;
-    const resendIn = step.issuedAt + OTP_RESEND_MS - now;
+    const resendIn = step.issuedAt + step.resendMs - now;
     const expired = expiresIn <= 0;
     const blocked = expired || Boolean(codeProblem?.needsNewCode);
     const codeHint = expired
@@ -207,8 +256,8 @@ export const PhoneLogin = () => {
             Kodu gir
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            <span className="font-semibold tabular-nums text-fg">{formatPhoneIntl(step.phone)}</span> numarası için 6 haneli
-            kod oluşturuldu.{" "}
+            <span className="font-semibold tabular-nums text-fg">{formatPhoneIntl(step.phone)}</span>{" "}
+            {step.demoCode ? "numarası için 6 haneli kod oluşturuldu." : "numarasına 6 haneli kodu SMS ile gönderdik."}{" "}
             <button
               type="button"
               disabled={verified}
@@ -224,6 +273,7 @@ export const PhoneLogin = () => {
           </p>
         </div>
 
+        {step.demoCode && (
         <div className="rounded-xl border-2 border-dashed border-warn bg-warn-soft p-4 text-warn">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <KeyRound className="size-4" aria-hidden />
@@ -245,6 +295,7 @@ export const PhoneLogin = () => {
             Kodu otomatik doldur
           </button>
         </div>
+        )}
 
         <form noValidate onSubmit={submitCode} className="flex flex-col gap-5">
           <Field label="Doğrulama kodu" hint={codeHint} error={codeProblem?.message ?? (expired ? "Kodun süresi doldu. Yeni kod iste." : undefined)}>
@@ -276,12 +327,14 @@ export const PhoneLogin = () => {
                 Numaran doğrulandı, giriş yapılıyor…
               </span>
             )}
-            {!verified && step.resent && !codeProblem && !expired && <span className="text-muted">Yeni kod oluşturuldu. Önceki kod artık geçersiz.</span>}
+            {!verified && step.resent && !codeProblem && !expired && (
+              <span className="text-muted">{step.demoCode ? "Yeni kod oluşturuldu." : "Yeni kod gönderildi."} Önceki kod artık geçersiz.</span>
+            )}
           </div>
 
           <div className="flex flex-col gap-4 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
-            <Button type="submit" size="lg" disabled={verified || blocked}>
-              {verified ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" size="lg" disabled={verified || blocked || checking}>
+              {verified || checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Doğrula ve giriş yap
             </Button>
             {resendIn > 0 && !blocked ? (
@@ -289,7 +342,10 @@ export const PhoneLogin = () => {
                 Yeni kodu <span className="font-semibold text-fg">{formatSeconds(resendIn)}</span> sonra isteyebilirsin
               </p>
             ) : (
-              <Button variant={blocked ? "primary" : "ghost"} size={blocked ? "lg" : "md"} disabled={verified} onClick={() => issueCode(step.phone, true)}>
+              <Button variant={blocked ? "primary" : "ghost"} size={blocked ? "lg" : "md"} disabled={verified || sending} onClick={() => {
+                setSending(true);
+                void issueCode(step.phone, true).finally(() => setSending(false));
+              }}>
                 <RotateCw className="size-4" aria-hidden />
                 Yeni kod gönder
               </Button>
@@ -304,19 +360,22 @@ export const PhoneLogin = () => {
 
   return (
     <form noValidate onSubmit={submitPhone} className="flex flex-col gap-7">
-      {!serverMode && <Stepper current={1} />}
+      {!noCode && <Stepper current={1} />}
       <div>
         <h2 className="font-display text-2xl font-bold tracking-tight">Telefon numaran</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          {serverMode
+          {noCode
             ? "Şifre yok, kod yok. Numaran tekliflerine ve taleplerine eklenir; seninle bu numaradan iletişime geçeriz."
-            : "Şifre yok. Numarana tek kullanımlık bir kod gönderilir."}
+            : sms
+              ? "Şifre yok. Numarana SMS ile 6 haneli bir giriş kodu göndereceğiz."
+              : "Şifre yok. Numarana tek kullanımlık bir kod gönderilir."}
         </p>
       </div>
 
       <Field label="Cep telefonu numaran" hint={phoneExample(dialCode)} error={phoneError}>
         {(props) => (
           <div className="flex gap-2">
+            {!sms && (
             <select
               aria-label="Ülke kodu"
               value={dialCode}
@@ -333,6 +392,7 @@ export const PhoneLogin = () => {
                 </option>
               ))}
             </select>
+            )}
             <div className="relative min-w-0 flex-1">
               <input
                 {...props}
@@ -393,12 +453,17 @@ export const PhoneLogin = () => {
       <div className="flex flex-col gap-4">
         <Button type="submit" size="lg" disabled={sending}>
           {sending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-          {serverMode ? "Devam et" : sending ? "Kod hazırlanıyor…" : "Doğrulama kodu gönder"}
+          {noCode ? "Devam et" : sending ? (sms ? "Kod gönderiliyor…" : "Kod hazırlanıyor…") : "Doğrulama kodu gönder"}
         </Button>
         <p role="status" aria-live="polite" className="sr-only">
           {sending ? "Doğrulama kodu hazırlanıyor" : ""}
         </p>
-        {serverMode ? (
+        {sms ? (
+          <p className="flex items-start gap-2 text-[13px] leading-relaxed text-subtle">
+            <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>SMS ile giriş şimdilik yalnızca Türkiye cep telefonu numaralarında çalışıyor. Kod birkaç saniye içinde gelir.</span>
+          </p>
+        ) : noCode ? (
           <p className="flex items-start gap-2 text-[13px] leading-relaxed text-subtle">
             <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>

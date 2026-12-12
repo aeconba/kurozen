@@ -114,6 +114,40 @@ function schema_statements(): array
             at DATETIME NOT NULL,
             KEY by_action (action, ip_hash, at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // One pending login code per phone. Only a keyed hash of the code is kept, for five minutes.
+        "CREATE TABLE IF NOT EXISTS otp_codes (
+            phone VARCHAR(20) NOT NULL PRIMARY KEY,
+            code_hash CHAR(64) NOT NULL,
+            attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            sent_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Signed-in customers (after an SMS code). The cookie holds a random token; only its hash is stored.
+        "CREATE TABLE IF NOT EXISTS customer_sessions (
+            token_hash CHAR(64) NOT NULL PRIMARY KEY,
+            phone VARCHAR(20) NOT NULL,
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            KEY by_phone (phone),
+            KEY by_expiry (expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Every SMS and e-mail the site sent or tried to send: what for, to whom (hashed), and how it went.
+        // Message texts are not kept, so login codes never sit in the database.
+        "CREATE TABLE IF NOT EXISTS notifications (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            channel VARCHAR(8) NOT NULL,
+            purpose VARCHAR(32) NOT NULL,
+            record_ref VARCHAR(90) NULL,
+            target_hash CHAR(64) NOT NULL,
+            status VARCHAR(12) NOT NULL,
+            detail VARCHAR(190) NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_time (channel, created_at),
+            KEY by_record (record_ref)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ];
 }
 
@@ -126,10 +160,37 @@ function create_schema(PDO $pdo): void
     $stmt->execute(['hash_secret', bin2hex(random_bytes(32))]);
     $stmt->execute(['schema_version', (string) SCHEMA_VERSION]);
     $stmt->execute(['offer_seq', '0']);
+    add_column_if_missing($pdo, 'records', 'owner', 'VARCHAR(20) NULL, ADD KEY by_owner (kind, owner)');
+    add_column_if_missing($pdo, 'users', 'email', 'VARCHAR(190) NULL');
+    add_column_if_missing($pdo, 'users', 'notify', 'TINYINT(1) NOT NULL DEFAULT 1');
+    backfill_record_owners($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
 
-const SCHEMA_VERSION = 2;
+function add_column_if_missing(PDO $pdo, string $table, string $column, string $definition): void
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $stmt->execute([$table, $column]);
+    if ((int) $stmt->fetchColumn() === 0) {
+        $pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+    }
+}
+
+/** Offers and part requests made before owners were tracked get their phone number as owner. */
+function backfill_record_owners(PDO $pdo): void
+{
+    $rows = $pdo->query("SELECT kind, id, data FROM records WHERE owner IS NULL AND kind IN ('offer', 'request')")->fetchAll();
+    $update = $pdo->prepare('UPDATE records SET owner = ? WHERE kind = ? AND id = ?');
+    foreach ($rows as $row) {
+        $data = json_decode((string) $row['data'], true);
+        $phone = $row['kind'] === 'offer' ? ($data['ownerPhone'] ?? null) : ($data['phone'] ?? null);
+        if (is_string($phone) && strlen($phone) <= 20) {
+            $update->execute([$phone, $row['kind'], $row['id']]);
+        }
+    }
+}
+
+const SCHEMA_VERSION = 3;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

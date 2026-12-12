@@ -10,4 +10,22 @@ return [
     'db_pass' => 'BURAYA-VERITABANI-SIFRESI',
     // Site https ile açılıyorsa true kalmalı. Yalnızca yerel testte false yapın.
     'secure_cookies' => true,
+
+    /*
+     * İsteğe bağlı: aşağıdaki bölümler boşken site eskisi gibi çalışır (SMS ve e-posta gitmez).
+     * Doldurmak için başlarındaki // işaretlerini kaldırın. Şifreleri kimseyle paylaşmayın.
+     */
+
+    // NetGSM: giriş kodu, teklif durumu ve "parça bulundu" SMS'leri. Doldurulunca telefonla giriş kod ister.
+    // 'sms' => [
+    //     'provider' => 'netgsm',
+    //     'usercode' => 'NETGSM-KULLANICI-KODU',      // NetGSM abone numarası / kullanıcı kodu
+    //     'password' => 'NETGSM-API-SIFRESI',         // NetGSM panelinde API için tanımlanan şifre
+    //     'header' => 'ONAYLI-BASLIK',                // NetGSM'de onaylanmış gönderici adı (mesaj başlığı)
+    //     'daily_limit' => 300,                        // Günlük en fazla SMS (kötüye kullanıma karşı)
+    //     'otp_package' => false,                      // OTP paketi alındıysa true: giriş kodları OTP hattından gider
+    // ],
+
+    // Yeni teklif / talep / ilgi bildiriminde yöneticilere e-posta. Adres bu alan adında olmalı (ör. bildirim@kurozen.tr).
+    // 'mail' => ['from' => 'bildirim@kurozen.tr'],
 ];

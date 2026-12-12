@@ -11,6 +11,7 @@ import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { readMyRecords, rememberOffer } from "@/lib/my-records";
 import { keyedOffer, refreshServerDb, updateServerDb } from "@/lib/server-db";
+import { useSmsEnabled } from "@/lib/server-config";
 import { TrackingLink } from "./tracking-link";
 import type { Offer, Photo } from "@/lib/types";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
@@ -32,10 +33,12 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
+  const sms = useSmsEnabled();
 
   const sendToServer = async () => {
-    const key = readMyRecords().offers[offer.id];
-    if (!key) {
+    // With SMS sign-in the server checks the verified number instead of a key.
+    const key = readMyRecords().offers[offer.id] ?? "";
+    if (!key && !sms) {
       setError("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
       return;
     }
@@ -129,17 +132,30 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
   const db = useDb();
   const id = useSearchParams().get("id") ?? "";
   const loadingLink = useLinkKey(id);
+  const sms = useSmsEnabled();
   if (!db || loadingLink) return <LoadingBlock label="Teklif yükleniyor" />;
   // In the server build only offers this browser holds a key for are loaded, so the key is the access check.
   const offer = db.offers.find((item) => item.id === id && (serverMode || item.ownerPhone === session?.phone));
-  const ownKey = serverMode && offer ? readMyRecords().offers[offer.id] : undefined;
+  // With SMS sign-in the offer is reachable from any device, so the tracking link is not shown.
+  const ownKey = serverMode && !sms && offer ? readMyRecords().offers[offer.id] : undefined;
+
+  if (!offer && sms && !session) {
+    const back = `/hesabim/teklif/?id=${encodeURIComponent(id)}`;
+    return (
+      <EmptyState icon={FileX} title="Teklifini görmek için giriş yap" action={<ButtonLink href={`/giris/?sonra=${encodeURIComponent(back)}`}>Giriş yap</ButtonLink>}>
+        Teklifi gönderdiğin numarayla giriş yap; numarana gelen kodla bir dakikada açılır.
+      </EmptyState>
+    );
+  }
 
   if (!offer) {
     return (
       <EmptyState icon={FileX} title="Teklif bulunamadı" action={<ButtonLink href="/hesabim/">Tekliflerime dön</ButtonLink>}>
-        {serverMode
-          ? "Bağlantı hatalı ya da bu teklifin anahtarı bu tarayıcıda yok. Teklifi gönderdiğinde verilen takip bağlantısıyla aç."
-          : "Bu teklif bu hesaba ait değil ya da bağlantı hatalı."}
+        {sms
+          ? "Bu teklif giriş yaptığın numaraya ait değil ya da bağlantı hatalı."
+          : serverMode
+            ? "Bağlantı hatalı ya da bu teklifin anahtarı bu tarayıcıda yok. Teklifi gönderdiğinde verilen takip bağlantısıyla aç."
+            : "Bu teklif bu hesaba ait değil ya da bağlantı hatalı."}
       </EmptyState>
     );
   }

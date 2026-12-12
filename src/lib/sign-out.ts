@@ -1,5 +1,6 @@
 "use client";
 
+import { apiPost, serverMode } from "./api";
 import { OFFER_DRAFT_KEY, signOut } from "./client-store";
 import { clearPendingCode } from "./otp";
 import { clearMyRecords } from "./my-records";
@@ -23,6 +24,8 @@ export const clearDemoSession = () => {
   // cannot open them. The saved tracking links keep working.
   clearMyRecords();
   updateServerDb((db) => ({ ...db, offers: [], requests: [] }));
+  // Ends the SMS sign-in on the server too (the cookie is HttpOnly, so only the server can remove it).
+  if (serverMode) void apiPost("customer/logout").catch(() => undefined);
   signOut();
 };
 

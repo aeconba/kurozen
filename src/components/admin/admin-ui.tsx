@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, MessageCircle, Phone } from "lucide-react";
+import { BadgeCheck, Check, Copy, MessageCircle, Phone } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { elapsed, isStale, timeAgo } from "@/lib/admin";
 import { formatDateTime } from "@/lib/labels";
@@ -93,10 +93,13 @@ export const ContactActions = ({
   phone,
   name,
   compact = false,
+  verified = false,
 }: {
   phone: string;
   name: string;
   compact?: boolean;
+  /** The number was confirmed with an SMS code. */
+  verified?: boolean;
 }) => {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
@@ -105,7 +108,14 @@ export const ContactActions = ({
     "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs font-semibold text-fg transition-colors hover:border-line-strong hover:bg-raised";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {!compact && <span className="mr-1 text-sm tabular-nums text-muted">{pretty}</span>}
+      {!compact && <span className="text-sm tabular-nums text-muted">{pretty}</span>}
+      {verified && (
+        <span className="mr-1 inline-flex items-center gap-1 text-xs font-semibold text-ok" title="Numara SMS koduyla doğrulandı">
+          <BadgeCheck className="size-3.5" aria-hidden />
+          Doğrulandı
+        </span>
+      )}
+      {!compact && !verified && <span className="mr-1" />}
       <a href={phoneHref(phone)} className={chip} aria-label={`${name} kişisini ara: ${pretty}`}>
         <Phone className="size-3.5" aria-hidden />
         Ara

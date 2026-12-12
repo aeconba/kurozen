@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowLeft, KeyRound, MessagesSquare, RefreshCw, Send, ServerOff, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BellRing, KeyRound, MessagesSquare, RefreshCw, Send, ServerOff, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { currentAdmin, useAdminSession } from "@/lib/admin-session";
+import { currentAdmin, setAdminUser, useAdminSession } from "@/lib/admin-session";
 import { refreshUnread } from "@/lib/admin-unread";
 import { apiGet, apiPost, errorText, serverMode, type AdminUser, type Conversation, type Message } from "@/lib/api";
 import { formatDateTime } from "@/lib/labels";
@@ -10,7 +10,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
-import { Field } from "../ui/field";
+import { Checkbox, Field } from "../ui/field";
 import { EmptyState, LoadingBlock } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
@@ -539,6 +539,77 @@ const UserState = ({ user }: { user: AdminUser }) =>
     <Badge tone="ok">Aktif</Badge>
   );
 
+/** The signed-in admin's own e-mail for "new offer / request / interest" notices. */
+const NotifySettings = ({ user, mail }: { user: AdminUser; mail: boolean | undefined }) => {
+  const toast = useToast();
+  const [email, setEmail] = useState(user.email ?? "");
+  const [notify, setNotify] = useState(user.notify ?? true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const dirty = email.trim() !== (user.email ?? "") || notify !== (user.notify ?? true);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    const value = email.trim();
+    if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setError("Geçerli bir e-posta adresi yaz.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await apiPost<{ user: AdminUser }>("auth/profile", { email: value, notify });
+      setAdminUser(result.user);
+      setError("");
+      toast("Bildirim ayarın kaydedildi");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Bildirim e-postan">
+      <form onSubmit={save} className="flex flex-col gap-4 p-5">
+        <p className="flex gap-2 text-sm leading-relaxed text-muted">
+          <BellRing className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
+          Yeni teklif, parça talebi ya da ilgi bildirimi gelince bu adrese kısa bir e-posta gider. E-postada müşteri
+          bilgisi yer almaz; ayrıntılar panelde.
+        </p>
+        {mail === false && (
+          <p className="rounded-lg bg-warn-soft p-3 text-xs leading-relaxed text-warn">
+            Sunucuda gönderici adresi ayarlanmamış; config.php içine mail ayarı eklenene kadar e-posta gitmez.
+          </p>
+        )}
+        <Field label="E-posta adresi" hint="Boş bırakırsan e-posta gönderilmez." error={error}>
+          {(props) => (
+            <input
+              {...props}
+              type="email"
+              autoComplete="email"
+              maxLength={190}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) setError("");
+              }}
+              className={inputClass(Boolean(error))}
+            />
+          )}
+        </Field>
+        <Checkbox checked={notify} onChange={setNotify}>
+          Yeni kayıtlar için bana e-posta gönder
+        </Checkbox>
+        <div>
+          <Button type="submit" variant="secondary" disabled={busy || !dirty}>
+            {busy ? "Kaydediliyor…" : "Kaydet"}
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+};
+
 export const AdminUsers = () => {
   const session = useAdminSession();
   const toast = useToast();
@@ -548,10 +619,13 @@ export const AdminUsers = () => {
   const [resetting, setResetting] = useState<AdminUser | null>(null);
   const [deactivating, setDeactivating] = useState<AdminUser | null>(null);
   const me = session.status === "signed-in" ? session.user : null;
+  const [mail, setMail] = useState<boolean | undefined>(undefined);
 
   const load = useCallback(async () => {
     try {
-      setUsers((await apiGet<{ users: AdminUser[] }>("users/list")).users);
+      const result = await apiGet<{ users: AdminUser[]; mail?: boolean }>("users/list");
+      setUsers(result.users);
+      setMail(result.mail);
       setError("");
     } catch (caught) {
       setError(errorText(caught));
@@ -645,6 +719,12 @@ export const AdminUsers = () => {
             })}
           </ul>
         </Panel>
+      )}
+
+      {me && (
+        <div className="mt-6">
+          <NotifySettings key={me.id} user={me} mail={mail} />
+        </div>
       )}
 
       <AddUserDialog open={adding} onClose={() => setAdding(false)} onSaved={setUsers} />

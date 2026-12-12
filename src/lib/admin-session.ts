@@ -55,6 +55,11 @@ export const useAdminSession = () => {
   );
 };
 
+/** Replaces the signed-in admin after they changed their own profile. */
+export const setAdminUser = (user: AdminUser) => {
+  if (state.status === "signed-in") setState({ status: "signed-in", user });
+};
+
 export const currentAdmin = () => (state.status === "signed-in" ? state.user : null);
 
 export const adminLogin = async (username: string, password: string) => {

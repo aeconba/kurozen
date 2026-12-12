@@ -73,6 +73,9 @@ export type AdminUser = {
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  /** Where new offers, requests and interests are announced; null when not set. */
+  email?: string | null;
+  notify?: boolean;
 };
 
 export type Message = { id: number; from: number; to: number; body: string; createdAt: string; readAt: string | null };

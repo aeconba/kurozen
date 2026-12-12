@@ -1,6 +1,6 @@
 {
   "name": "kurozen-gear",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Kurozen Gear demo web sitesi: ilanlar, sistemini sat akışı ve demo yönetim paneli.",
   "scripts": {
@@ -12,6 +12,7 @@
     "e2e": "node scripts/e2e.mjs",
     "build:cpanel": "node scripts/build-cpanel.mjs",
     "test:api": "node scripts/api-test.mjs",
+    "test:api:sms": "node scripts/api-sms-test.mjs",
     "e2e:server": "node scripts/server-e2e.mjs"
   },
   "dependencies": {
