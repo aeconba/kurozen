@@ -10,3 +10,4 @@ screenshots/
 # Sunucu yapılandırması (veritabanı şifresi) asla depoya girmez
 server/api/config.php
 /kurozen-sessions/
+/kurozen-cache/

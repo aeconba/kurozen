@@ -9,6 +9,12 @@ ErrorDocument 404 /404.html
   # RewriteCond %{HTTPS} off
   # RewriteCond %{HTTP:X-Forwarded-Proto} !https
   # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # İlan bağlantısı paylaşılınca (WhatsApp, Instagram…) ilanın başlığı, fiyatı ve görseli görünsün; site
+  # haritasında yayındaki ilanlar olsun. İkisi de bir sorun olursa sitenin kendi dosyasını gösterir.
+  RewriteCond %{QUERY_STRING} (^|&)id=[A-Za-z0-9_-]+(&|$)
+  RewriteRule ^ilan/?$ /api/share.php [L,QSA]
+  RewriteRule ^sitemap\.xml$ /api/share.php?page=sitemap [L]
 </IfModule>
 
 <IfModule mod_headers.c>

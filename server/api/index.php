@@ -11,6 +11,7 @@ header_remove('X-Powered-By');
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/share.php';
 
 $routes = [
     'GET' => [
@@ -23,6 +24,7 @@ $routes = [
         'data/public' => 'data_public',
         'admin/snapshot' => 'admin_snapshot',
         'photos/get' => 'photos_get',
+        'share/image' => 'share_image',
     ],
     'POST' => [
         'auth/login' => 'auth_login',

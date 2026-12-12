@@ -92,6 +92,7 @@ const LISTING = "Sunucu Testi RTX 4060";
 const TITLE = "Sunucu Testi Oyun Sistemi";
 let trackingLink = "";
 let offerNumber = "";
+let listingId = "";
 
 await step("Kurulum: iki yönetici hesabı açılır", async () => {
   const body = new URLSearchParams({
@@ -135,6 +136,29 @@ await step("Yönetici fotoğraflı ilan yayınlar (fotoğraf sunucuya yüklenir)
   await saved(page);
   const src = await page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img").first().getAttribute("src");
   if (!src?.includes("r=photos%2Fget") && !src?.includes("r=photos/get")) throw new Error(`fotoğraf sunucudan gelmiyor: ${src}`);
+  listingId = new URL(page.url()).searchParams.get("id");
+});
+
+/** Link preview as a crawler sees it (.htaccess sends /ilan/?id= to api/share.php; php -S ignores .htaccess). */
+const sharePage = (id) => fetch(`${BASE}/api/share.php?id=${encodeURIComponent(id)}`).then((r) => r.text());
+const metaContent = (html, key) => html.match(new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`))?.[1];
+
+await step("Paylaşım önizlemesi: ilan bağlantısında başlık, fiyat ve banner görseli", async () => {
+  const html = await sharePage(listingId);
+  const title = metaContent(html, "og:title");
+  if (!title?.includes(LISTING) || !title.includes("₺11.500")) throw new Error(`og:title: ${title}`);
+  const image = metaContent(html, "og:image")?.replaceAll("&amp;", "&");
+  if (!image?.startsWith("https://kurozen.tr/api/?r=share/image&id=")) throw new Error(`og:image: ${image}`);
+  if ((html.match(/<title>/g) ?? []).length !== 1 || (html.match(/property="og:image"/g) ?? []).length !== 1) throw new Error("etiketler tekrarlanıyor");
+  if (!html.includes('"@type":"Product"')) throw new Error("ürün bilgisi yok");
+  const response = await fetch(image.replace("https://kurozen.tr", BASE));
+  const bytes = (await response.arrayBuffer()).byteLength;
+  if (response.headers.get("content-type") !== "image/jpeg" || bytes < 20000 || bytes > 600000) throw new Error(`görsel: ${response.headers.get("content-type")} ${bytes} B`);
+  if (SHOTS) await import("node:fs").then((fs) => fetch(image.replace("https://kurozen.tr", BASE)).then((r) => r.arrayBuffer()).then((b) => fs.writeFileSync(`${SHOTS}/paylasim.jpg`, Buffer.from(b))));
+  const sitemap = await fetch(`${BASE}/api/share.php?page=sitemap`).then((r) => r.text());
+  if (!sitemap.includes(`/ilan/?id=${listingId}`) || !sitemap.includes("<loc>https://kurozen.tr/</loc>")) throw new Error("site haritasında ilan yok");
+  const unknown = await sharePage("yok_boyle_bir_ilan");
+  if (!unknown.includes("og-image.png") || unknown.includes(LISTING)) throw new Error("bilinmeyen ilan genel önizlemeyi göstermeli");
 });
 
 await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görür, ilgisini bildirir", async () => {
@@ -291,6 +315,8 @@ await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   await saved(page);
   await visitor.go("/ilanlar/");
   await visible(visitor.page.getByText("0 ilan", { exact: true }));
+  const html = await sharePage(listingId);
+  if (html.includes(LISTING)) throw new Error("silinen ilan önizlemede görünüyor");
 });
 
 await browser.close();

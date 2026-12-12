@@ -76,6 +76,14 @@ Ticari elektronik ileti izni sunucuda saklanmadığı için bu derlemede sorulma
 sayfasının üstünde "Bu tarayıcıdaki ilanlar" kutusu çıkar ("Sunucuya aktar"); ilanlar **taslak** olarak aktarılır, kontrol
 edip yayına alırsınız. Örnek ilanlar ve demo teklifleri aktarılmaz.
 
+**Paylaşım önizlemesi ve Google:** bir ilan bağlantısı (WhatsApp, Instagram, Telegram, X) paylaşıldığında ilanın
+başlığı, fiyatı ve 1200×630 bir banner görünür: solda logo, kategori, başlık, fiyat (satıldıysa "SATILDI"), sağda ilanın
+ilk fotoğrafı (yoksa kategorinin görseli). `.htaccess`, `/ilan/?id=…` ve `/sitemap.xml` isteklerini `api/share.php`'ye
+yönlendirir; site haritasında yayındaki ilanlar da yer alır. Yalnızca yayındaki ve satılan ilanlar anlatılır; taslaklar,
+teklifler ve talepler asla. Banner'lar web kökü dışındaki `kurozen-cache` klasöründe saklanır, ilan değişince yenilenir.
+Yazı tipleri (Montserrat, Inter) SIL Open Font License ile `api/lib/assets` içindedir. WhatsApp önizlemeleri kendi
+önbelleğinde tutar; daha önce paylaşılmış bir bağlantının görseli bir süre eski kalabilir.
+
 **Güncelleme:** yeni paketi yüklerken `api/config.php` dosyasının üzerine yazmayın (pakette zaten yok). Tablolar ilk
 istekte kendiliğinden güncellenir.
 
@@ -109,7 +117,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.3.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.4.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **İlanlar:** arama, kategori / kondisyon / fiyat filtreleri, satılanları gösterme, sıralama; filtreler adres çubuğuna
