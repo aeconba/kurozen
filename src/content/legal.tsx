@@ -57,6 +57,12 @@ const kvkk = (
         <strong>İşlem güvenliği:</strong> giriş ve doğrulama kodu kayıtları, <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
       </li>
       <li>
+        <strong>İlan sayaçları:</strong> ilanların görüntülenme ve favori sayılarını tutmak için IP adresin, gizli bir
+        anahtarla tek yönlü özetlenerek (hash) saklanır; IP adresinin kendisi kaydedilmez. Görüntülenme özetleri günlük
+        değişir ve en geç birkaç gün içinde silinir; favori özeti, ilanı favorilerden çıkardığında silinir. Bu kayıtlar
+        yalnızca sayıların tekrar tekrar artırılmasını önlemek için kullanılır, çerez kullanılmaz.
+      </li>
+      <li>
         <strong>Pazarlama:</strong> yalnızca izin verirsen ticari elektronik ileti tercihin.
       </li>
     </ul>

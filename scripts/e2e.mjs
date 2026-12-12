@@ -353,7 +353,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

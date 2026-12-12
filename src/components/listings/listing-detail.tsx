@@ -16,8 +16,10 @@ import {
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { recordView, useAdminDemo, useDb, useFavorites } from "@/lib/client-store";
-import { isPublic, statsOf } from "@/lib/domain";
+import { recordView, useDb, useFavorites } from "@/lib/client-store";
+import { useIsAdmin } from "@/lib/admin-session";
+import { useListingStat } from "@/lib/listing-stats";
+import { isPublic } from "@/lib/domain";
 import { categoryLabel, conditionLabel, formatDate, formatPrice } from "@/lib/labels";
 import { site, whatsappChat } from "@/lib/site-config";
 import { InstagramIcon } from "../icons";
@@ -60,9 +62,10 @@ const steps = [
 
 export const ListingDetail = () => {
   const db = useDb();
-  const admin = useAdminDemo();
+  const admin = useIsAdmin();
   const favorites = useFavorites();
   const id = useSearchParams().get("id") ?? "";
+  const stats = useListingStat(id);
   const listing = db?.listings.find((item) => item.id === id);
   const [interestOpen, setInterestOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -107,7 +110,6 @@ export const ListingDetail = () => {
   }
 
   const sold = listing.status === "satildi";
-  const stats = statsOf(db, listing.id);
   const isFavorite = Boolean(favorites?.includes(listing.id));
   const keySpecs = listing.specs.slice(0, 4);
   const paragraphs = listing.description.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
@@ -168,7 +170,7 @@ export const ListingDetail = () => {
                 <span className="sr-only">Yalnızca yönetici görür:</span>
                 <span className="inline-flex items-center gap-1.5 tabular-nums" title="Görüntülenme">
                   <Eye className="size-4 text-subtle" aria-hidden />
-                  <strong className="font-semibold">{stats.views}</strong>
+                  <strong className="font-semibold">{stats.views ?? "—"}</strong>
                   <span className="text-muted">görüntülenme</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 tabular-nums" title="Favori">

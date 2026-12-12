@@ -5,16 +5,19 @@ import {
   ChevronRight,
   ExternalLink,
   Inbox,
+  KeyRound,
   Keyboard,
   LayoutDashboard,
   LogOut,
   Menu,
   MessageSquareHeart,
+  MessagesSquare,
   PackageOpen,
   PackageSearch,
   Plus,
   Search,
   ShieldAlert,
+  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +25,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { enterAdminDemo, leaveAdminDemo, useAdminDemo, useDb, useHydrated } from "@/lib/client-store";
 import { withBase } from "@/lib/base-path";
+import { serverMode } from "@/lib/api";
+import { adminLogout, useAdminSession } from "@/lib/admin-session";
+import { useUnreadMessages } from "@/lib/admin-unread";
+import { AdminFirstPassword, AdminLogin, ChangePasswordDialog } from "./admin-auth";
 import { Logo, Mark } from "../brand";
 import { ThemeToggle } from "../theme-toggle";
 import { Button, ButtonLink, IconButton } from "../ui/button";
@@ -68,11 +75,14 @@ const AdminGate = () => (
 
 const useCounts = () => {
   const db = useDb();
+  const session = useAdminSession();
+  const messages = useUnreadMessages(session.status === "signed-in");
   if (!db) return null;
   return {
     offers: db.offers.filter((offer) => offer.status === "inceleniyor").length,
     interests: db.interests.filter((interest) => !interest.handled).length,
     requests: db.requests.filter((request) => !request.handled).length,
+    messages,
   };
 };
 
@@ -83,10 +93,10 @@ type NavItem = {
   key: string;
   exact?: boolean;
   also?: string;
-  count?: "offers" | "interests" | "requests";
+  count?: "offers" | "interests" | "requests" | "messages";
 };
 
-const navGroups: Array<{ title: string; items: NavItem[] }> = [
+const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }> = [
   {
     title: "Genel",
     items: [
@@ -144,7 +154,29 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
       },
     ],
   },
+  {
+    title: "Ekip",
+    serverOnly: true,
+    items: [
+      {
+        href: "/yonetim/mesajlar/",
+        label: "Mesajlar",
+        icon: MessagesSquare,
+        key: "m",
+        count: "messages",
+      },
+      {
+        href: "/yonetim/kullanicilar/",
+        label: "Kullanıcılar",
+        icon: Users,
+        key: "u",
+      },
+    ],
+  },
 ];
+
+/** Team pages need the PHP server, so the demo build leaves them out. */
+const navGroups = allGroups.filter((group) => serverMode || !group.serverOnly);
 
 const allItems = navGroups.flatMap((group) => group.items);
 
@@ -171,6 +203,12 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["G", "S"], label: "Stok" },
   { keys: ["G", "B"], label: "İlgi bildirimleri" },
   { keys: ["G", "P"], label: "Parça talepleri" },
+  ...(serverMode
+    ? [
+        { keys: ["G", "M"], label: "Mesajlar" },
+        { keys: ["G", "U"], label: "Kullanıcılar" },
+      ]
+    : []),
   { keys: ["N"], label: "Yeni ilan" },
   { keys: ["J"], label: "Teklif sayfasında: sonraki teklif" },
   { keys: ["K"], label: "Teklif sayfasında: önceki teklif" },
@@ -251,7 +289,7 @@ const SidebarNav = ({ pathname, onNavigate }: { pathname: string; onNavigate?: (
                     {item.label}
                     {count > 0 && (
                       <span className="ml-auto rounded-md bg-inverse px-1.5 text-xs font-semibold leading-5 tabular-nums text-inverse-fg">
-                        <span className="sr-only">, bekleyen: </span>
+                        <span className="sr-only">{item.count === "messages" ? ", okunmamış: " : ", bekleyen: "}</span>
                         {count}
                       </span>
                     )}
@@ -266,17 +304,46 @@ const SidebarNav = ({ pathname, onNavigate }: { pathname: string; onNavigate?: (
   );
 };
 
+const AccountCard = () => {
+  const session = useAdminSession();
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  if (session.status !== "signed-in") return null;
+  const { user } = session;
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-line p-2.5">
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-inverse text-sm font-semibold uppercase text-inverse-fg"
+      >
+        {user.displayName.slice(0, 1)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold">{user.displayName}</p>
+        <p className="truncate text-xs text-subtle">@{user.username}</p>
+      </div>
+      <IconButton label="Şifremi değiştir" onClick={() => setPasswordOpen(true)}>
+        <KeyRound className="size-4" aria-hidden />
+      </IconButton>
+      <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+    </div>
+  );
+};
+
 const SidebarFooter = () => (
   <div className="flex flex-col gap-3">
-    <div className="rounded-lg border border-warn/30 bg-warn-soft p-3 text-xs leading-relaxed text-warn">
-      <p className="flex items-center gap-1.5 font-semibold">
-        <ShieldAlert className="size-3.5" aria-hidden />
-        Demo · güvenli değil
-      </p>
-      <p className="mt-1">
-        Erişim kontrolü yok, veriler yalnızca bu tarayıcıda. Canlıda sunucu tarafı yetkilendirme gerekir.
-      </p>
-    </div>
+    {serverMode ? (
+      <AccountCard />
+    ) : (
+      <div className="rounded-lg border border-warn/30 bg-warn-soft p-3 text-xs leading-relaxed text-warn">
+        <p className="flex items-center gap-1.5 font-semibold">
+          <ShieldAlert className="size-3.5" aria-hidden />
+          Demo · güvenli değil
+        </p>
+        <p className="mt-1">
+          Erişim kontrolü yok, veriler yalnızca bu tarayıcıda. Canlıda sunucu tarafı yetkilendirme gerekir.
+        </p>
+      </div>
+    )}
     <div className="flex items-center justify-between gap-1">
       <a
         href={withBase("/")}
@@ -290,7 +357,10 @@ const SidebarFooter = () => (
       </a>
       <div className="flex items-center">
         <ThemeToggle />
-        <IconButton label="Demo oturumunu kapat" onClick={leaveAdminDemo}>
+        <IconButton
+          label={serverMode ? "Çıkış yap" : "Demo oturumunu kapat"}
+          onClick={serverMode ? () => void adminLogout() : leaveAdminDemo}
+        >
           <LogOut className="size-5" aria-hidden />
         </IconButton>
       </div>
@@ -371,6 +441,7 @@ const MobileDrawer = ({
 export const AdminShell = ({ children }: { children: ReactNode }) => {
   const hydrated = useHydrated();
   const admin = useAdminDemo();
+  const session = useAdminSession();
   const pathname = usePathname();
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -381,14 +452,18 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
   }));
   useShortcuts(openers);
 
-  if (!hydrated) {
+  if (!hydrated || (serverMode && session.status === "loading")) {
     return (
       <div className="mx-auto max-w-lg px-4 py-24">
         <LoadingBlock rows={2} />
       </div>
     );
   }
-  if (!admin) return <AdminGate />;
+  if (serverMode) {
+    if (session.status === "signed-out") return <AdminLogin />;
+    if (session.status === "signed-in" && session.user.mustChangePassword)
+      return <AdminFirstPassword user={session.user} />;
+  } else if (!admin) return <AdminGate />;
 
   const trail = crumbs(pathname);
 
@@ -396,7 +471,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
       <div className="hidden border-r border-line bg-canvas lg:block">
         <aside className="sticky top-0 flex h-dvh flex-col gap-6 p-4">
-          <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex items-center gap-2.5 px-2 pt-1">
+          <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex flex-col items-start gap-2 px-2 pt-1">
             <Logo size="sm" label="" />
             <span className="rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-subtle">
               Yönetim
@@ -422,10 +497,12 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
       </div>
 
       <div className="flex min-w-0 flex-col">
-        <div className="border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-xs text-warn lg:hidden">
-          <span className="font-semibold">Demo yönetim paneli.</span> Erişim kontrolü yok, veriler yalnızca bu
-          tarayıcıda.
-        </div>
+        {!serverMode && (
+          <div className="border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-xs text-warn lg:hidden">
+            <span className="font-semibold">Demo yönetim paneli.</span> Erişim kontrolü yok, veriler yalnızca bu
+            tarayıcıda.
+          </div>
+        )}
         <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
           <div className="flex h-14 items-center gap-2 px-3 sm:px-6 lg:px-8">
             <IconButton label="Menüyü aç" onClick={() => setMenuOpen(true)} className="lg:hidden">

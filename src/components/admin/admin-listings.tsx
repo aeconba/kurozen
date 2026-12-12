@@ -6,7 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { withBase } from "@/lib/base-path";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { deleteListing, duplicateListing, fold, newId, setListingStatus, statsOf } from "@/lib/domain";
+import { deleteListing, duplicateListing, fold, newId, setListingStatus } from "@/lib/domain";
+import { useListingStats } from "@/lib/listing-stats";
 import { categories, categoryLabel, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
 import { removePhotos } from "@/lib/photos";
 import type { Listing, ListingCategory, ListingStatus } from "@/lib/types";
@@ -121,6 +122,7 @@ export const AdminListings = () => {
     });
   };
 
+  const statsFor = useListingStats(db?.listings.map((listing) => listing.id) ?? []);
   const results = useMemo(() => {
     if (!db) return null;
     const text = fold(q.trim());
@@ -134,11 +136,11 @@ export const AdminListings = () => {
       .sort((a, b) => {
         if (sort === "fiyat-yuksek") return b.price - a.price;
         if (sort === "fiyat-dusuk") return a.price - b.price;
-        if (sort === "en-cok-goruntulenen") return statsOf(db, b.id).views - statsOf(db, a.id).views;
-        if (sort === "en-cok-favori") return statsOf(db, b.id).favorites - statsOf(db, a.id).favorites;
+        if (sort === "en-cok-goruntulenen") return (statsFor(b.id).views ?? 0) - (statsFor(a.id).views ?? 0);
+        if (sort === "en-cok-favori") return statsFor(b.id).favorites - statsFor(a.id).favorites;
         return b.updatedAt.localeCompare(a.updatedAt);
       });
-  }, [db, q, status, category, sort]);
+  }, [db, q, status, category, sort, statsFor]);
 
   const confirmDelete = () => {
     if (!toDelete) return;
@@ -370,8 +372,8 @@ export const AdminListings = () => {
                       <td className="px-4 py-3">
                         <StatusSelect listing={listing} />
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsOf(db!, listing.id).views}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsOf(db!, listing.id).favorites}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsFor(listing.id).views ?? "—"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted">{statsFor(listing.id).favorites}</td>
                       <td className="whitespace-nowrap px-4 py-3 text-muted">
                         <RelativeTime iso={listing.updatedAt} />
                       </td>
@@ -405,12 +407,12 @@ export const AdminListings = () => {
                       <p className="mt-1 flex items-center gap-3 text-xs tabular-nums text-muted">
                         <span className="inline-flex items-center gap-1">
                           <Eye className="size-3.5" aria-hidden />
-                          {statsOf(db!, listing.id).views}
+                          {statsFor(listing.id).views ?? "—"}
                           <span className="sr-only">görüntülenme</span>
                         </span>
                         <span className="inline-flex items-center gap-1">
                           <Heart className="size-3.5" aria-hidden />
-                          {statsOf(db!, listing.id).favorites}
+                          {statsFor(listing.id).favorites}
                           <span className="sr-only">favori</span>
                         </span>
                       </p>

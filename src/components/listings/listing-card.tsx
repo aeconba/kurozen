@@ -2,8 +2,7 @@
 
 import { ArrowRight, Heart } from "lucide-react";
 import Link from "next/link";
-import { useDb } from "@/lib/client-store";
-import { statsOf } from "@/lib/domain";
+import { useListingStat } from "@/lib/listing-stats";
 import { categoryLabel, conditionLabel, formatPrice } from "@/lib/labels";
 import type { Listing } from "@/lib/types";
 import { PhotoView } from "../photo";
@@ -15,8 +14,7 @@ export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing
   const sold = listing.status === "satildi";
   const Heading = headingLevel;
   const keySpecs = listing.specs.slice(0, 2);
-  const db = useDb();
-  const favorites = db ? statsOf(db, listing.id).favorites : 0;
+  const { favorites } = useListingStat(listing.id);
   const photoCount = listing.photos.length;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_12px_32px_-16px_rgb(0_0_0/0.35)] motion-reduce:hover:translate-y-0">

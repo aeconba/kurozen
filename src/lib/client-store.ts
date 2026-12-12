@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { seedDb } from "./seed";
 import { recordFavorite, recordListingView, upgradeDb } from "./domain";
 import type { Db } from "./types";
+import { serverMode } from "./api";
+import { sendFavorite, sendView } from "./listing-stats";
 
 /**
  * Demo veri katmanı: tüm veriler bu tarayıcının localStorage'ında tutulur.
@@ -184,6 +186,10 @@ export const toggleFavorite = (listingId: string) => {
   const current = favoritesValue.read();
   const isFavorite = current.includes(listingId);
   favoritesValue.write(isFavorite ? current.filter((id) => id !== listingId) : [listingId, ...current]);
+  if (serverMode) {
+    sendFavorite(listingId, !isFavorite);
+    return !isFavorite;
+  }
   try {
     mutateDb((db) => recordFavorite(db, listingId, !isFavorite));
   } catch {
@@ -202,6 +208,7 @@ export const recordView = (listingId: string) => {
     const seen = parseJson<string[]>(window.sessionStorage.getItem(VIEWED_KEY)) ?? [];
     if (seen.includes(listingId)) return;
     window.sessionStorage.setItem(VIEWED_KEY, JSON.stringify([...seen, listingId]));
+    if (serverMode) return sendView(listingId);
     mutateDb((db) => recordListingView(db, listingId));
   } catch {
     // Storage unavailable: skip counting rather than break the page.

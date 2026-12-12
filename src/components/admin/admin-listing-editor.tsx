@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { newId, saveListing, statsOf } from "@/lib/domain";
+import { newId, saveListing } from "@/lib/domain";
+import { useListingStat } from "@/lib/listing-stats";
 import {
   categories,
   categoryLabel,
@@ -58,13 +59,12 @@ const toDraft = (listing?: Listing): Draft => ({
 });
 
 const StatsPanel = ({ listingId }: { listingId: string }) => {
-  const db = useDb();
-  const stats = db ? statsOf(db, listingId) : { views: 0, favorites: 0 };
+  const stats = useListingStat(listingId);
   return (
     <Panel title="İlgi">
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-line">
         {[
-          { label: "Görüntülenme", value: stats.views, icon: Eye },
+          { label: "Görüntülenme", value: stats.views ?? "—", icon: Eye },
           { label: "Favoriye ekleyen", value: stats.favorites, icon: Heart },
         ].map(({ label, value, icon: Icon }) => (
           <div key={label} className="bg-canvas px-5 py-4">

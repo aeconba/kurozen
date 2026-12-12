@@ -7,16 +7,19 @@ import {
   Inbox,
   LayoutDashboard,
   MessageSquareHeart,
+  MessagesSquare,
   PackageOpen,
   PackageSearch,
   Plus,
   Search,
+  Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { adminSearch } from "@/lib/admin";
 import { fold } from "@/lib/domain";
 import { useDb } from "@/lib/client-store";
+import { serverMode } from "@/lib/api";
 import { cn } from "../ui/cn";
 import { Kbd } from "./admin-ui";
 
@@ -79,6 +82,12 @@ const pages: Entry[] = [
     href: "/yonetim/talepler/",
     icon: PackageSearch,
   },
+  ...(serverMode
+    ? [
+        { id: "p-mesaj", group: "Sayfalar", title: "Mesajlar", href: "/yonetim/mesajlar/", icon: MessagesSquare },
+        { id: "p-kullanici", group: "Sayfalar", title: "Kullanıcılar", href: "/yonetim/kullanicilar/", icon: Users },
+      ]
+    : []),
   {
     id: "a-yeni",
     group: "İşlemler",

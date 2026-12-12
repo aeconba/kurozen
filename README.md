@@ -19,7 +19,9 @@ Diğer komutlar:
 
 | Komut | Ne yapar |
 | --- | --- |
-| `npm run build` | Statik siteyi `out/` klasörüne üretir. |
+| `npm run build` | Statik siteyi `out/` klasörüne üretir (sunucusuz demo; GitHub Pages bunu kullanır). |
+| `npm run build:cpanel` | kurozen.tr için: siteyi PHP API'ye bağlı derler ve `server/api` klasörünü `out/api` içine kopyalar (`config.php` hariç). |
+| `npm run test:api` | PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
 | `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo OTP, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
@@ -27,9 +29,35 @@ Diğer komutlar:
 
 ### Yayınlama (cPanel / paylaşımlı hosting)
 
-`npm run build` sonrası `out/` klasörünün **içeriğini** `public_html` içine yükleyin. `.htaccess` dosyası 404 sayfasını
+`npm run build:cpanel` sonrası `out/` klasörünün **içeriğini** `public_html` içine yükleyin. `.htaccess` dosyası 404 sayfasını
 ve önbellek başlıklarını ayarlar (gizli dosya olduğu için FTP istemcinizde görünür olduğundan emin olun). Site tamamen
 statik olduğu için Vercel, Netlify veya Cloudflare Pages'e de olduğu gibi yüklenebilir.
+
+### Sunucu kurulumu (yönetici hesapları, mesajlar, sayaçlar)
+
+`api/` klasörü PHP 8 ve MySQL/MariaDB ile çalışır. Yönetici girişi, yöneticiler arası mesajlaşma, kullanıcı yönetimi
+ve ilanların gerçek görüntülenme/favori sayıları buradan gelir. İlk kurulum bir kez yapılır:
+
+1. cPanel → **MySQL Databases**: yeni bir veritabanı ve kullanıcı oluşturun, kullanıcıyı veritabanına
+   **ALL PRIVILEGES** ile ekleyin. Güçlü bir şifre kullanın.
+2. `public_html/api/config.sample.php` dosyasını aynı klasörde `config.php` adıyla kopyalayın (cPanel → File Manager →
+   Copy) ve veritabanı adı, kullanıcı adı ve şifreyi yazın. Bu dosya depoya ve pakete hiç girmez; sonraki
+   yüklemelerde üzerine yazılmaz.
+3. Site HTTPS ile açılmalı (`secure_cookies` true kalmalı). SSL yoksa giriş çerezi tarayıcıda tutulmaz.
+4. `https://kurozen.tr/api/setup.php` adresini açın. Formda `config.php`'deki veritabanı şifresini doğrulama için
+   girin, iki yönetici hesabının kullanıcı adını ve **geçici** şifresini belirleyin. Tablolar otomatik oluşur.
+5. Kurulum bitince `api/setup.php` dosyasını silebilirsiniz (hesap varken zaten çalışmaz).
+6. Her yönetici `/yonetim/` adresinden geçici şifresiyle girer ve panel açılmadan önce kendi şifresini belirler.
+   Yeni yöneticileri panelde **Kullanıcılar** sayfasından mevcut yöneticiler ekler; şifre sıfırlama da oradan yapılır.
+
+Güvenlik: oturum `HttpOnly`, `SameSite=Strict` çerezle tutulur (12 saat, 2 saat hareketsizlikte biter). Şifreler
+`password_hash` ile saklanır. Aynı kullanıcı adına 15 dakikada 5 hatalı denemede giriş kilitlenir. Tüm değiştiren
+istekler aynı kaynaktan gelmek ve özel bir başlık taşımak zorundadır. Sayaçlar için IP adresi saklanmaz, gizli
+anahtarla özetlenir.
+
+**Henüz sunucuda olmayanlar:** ilanlar, teklifler, ilgi bildirimleri ve parça talepleri hâlâ her tarayıcının kendi
+deposunda. Yani iki yönetici farklı ilan listesi görür ve panelden eklenen ilan ziyaretçilere görünmez. Bunların
+sunucuya taşınması bir sonraki aşamadır. Müşteri telefon girişi de gerçek bir SMS sağlayıcısı gerektirir.
 
 ### Demo önizleme (GitHub Pages)
 
@@ -42,7 +70,8 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Giriş:** `/giris/` sayfasında herhangi bir 05xx numarası ya da örnek tekliflerin olduğu demo numarası
   **0555 000 11 22**. Kod ekranda "Demo modu: SMS gönderilmedi" kutusunda gösterilir. Ülke kodu varsayılan +90
   Türkiye'dir, listeden değiştirilebilir.
-- **Yönetim paneli:** `/yonetim/` → "Demo yönetici olarak devam et".
+- **Yönetim paneli:** `/yonetim/` → "Demo yönetici olarak devam et" (yalnızca sunucusuz demo derlemesinde; cPanel
+  derlemesinde gerçek kullanıcı adı ve şifre istenir).
 - **Sıfırlama:** Yönetim paneli genel bakış sayfasındaki "Demo verilerini sıfırla" ya da `/yasal/cerez/` sayfasındaki
   "Bu tarayıcıdaki site verilerini sil".
 
@@ -130,8 +159,8 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
    fonksiyonlar olarak duruyor ve testli; sunucuya taşınabilir.
 2. **Gerçek SMS doğrulaması.** Kod sunucuda üretilip saklanmalı, SMS sağlayıcısıyla (ör. Netgsm, İleti Merkezi,
    Twilio) gönderilmeli; deneme sınırı ve hız sınırı sunucuda uygulanmalı. `src/lib/otp.ts` yalnızca demo içindir.
-3. **Yönetim paneli için gerçek yetkilendirme.** Giriş, rol kontrolü ve her yönetim işleminde **sunucu tarafında**
-   yetki kontrolü. İstemcideki kontrol hiçbir zaman yeterli değildir.
+3. **Yönetim paneli için gerçek yetkilendirme.** Giriş, hesaplar ve mesajlar artık sunucuda (`server/api`). İlan ve
+   teklif işlemleri sunucuya taşındığında her birinde de **sunucu tarafında** yetki kontrolü yapılmalı.
 4. **Fotoğraf depolama.** Nesne depolama (ör. S3, Cloudflare R2, Supabase Storage), sunucu tarafında tür / boyut
    kontrolü ve EXIF (konum) verisinin silinmesi. Tarayıcı fotoğrafları zaten yeniden kodluyor; sunucuda da yapılmalı.
 5. **İlan sayfaları için SEO.** İlanları sunucuda ya da derleme sırasında `/ilan/[slug]/` olarak üretmek; sitemap'e
