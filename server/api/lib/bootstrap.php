@@ -77,9 +77,53 @@ function private_hash(string ...$parts): string
     return hash_hmac('sha256', implode('|', $parts), $secret);
 }
 
+/** Cloudflare's published edge ranges (cloudflare.com/ips). Only these may tell us the visitor's address. */
+const CLOUDFLARE_RANGES = [
+    '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+    '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+    '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+    '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+    '2a06:98c0::/29', '2c0f:f248::/32',
+];
+
+function ip_in_range(string $ip, string $cidr): bool
+{
+    [$subnet, $bits] = explode('/', $cidr);
+    $a = @inet_pton($ip);
+    $b = @inet_pton($subnet);
+    if ($a === false || $b === false || strlen($a) !== strlen($b)) {
+        return false;
+    }
+    $bits = (int) $bits;
+    $bytes = intdiv($bits, 8);
+    if (substr($a, 0, $bytes) !== substr($b, 0, $bytes)) {
+        return false;
+    }
+    $rest = $bits % 8;
+    if ($rest === 0) {
+        return true;
+    }
+    $mask = (0xFF << (8 - $rest)) & 0xFF;
+    return (ord($a[$bytes]) & $mask) === (ord($b[$bytes]) & $mask);
+}
+
+/**
+ * Behind Cloudflare every request arrives from a Cloudflare address, which would make all visitors share one
+ * rate limit and one view counter. The real address is in CF-Connecting-IP, trusted only from Cloudflare itself.
+ */
 function client_ip(): string
 {
-    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $forwarded = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+    if ($forwarded === '' || filter_var($forwarded, FILTER_VALIDATE_IP) === false) {
+        return $remote;
+    }
+    foreach (CLOUDFLARE_RANGES as $range) {
+        if (ip_in_range($remote, $range)) {
+            return $forwarded;
+        }
+    }
+    return $remote;
 }
 
 function respond(int $status, array $body): never

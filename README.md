@@ -44,6 +44,10 @@ ilanların gerçek görüntülenme/favori sayıları, ilanlar, teklifler, ilgi b
    Copy) ve veritabanı adı, kullanıcı adı ve şifreyi yazın. Bu dosya depoya ve pakete hiç girmez; sonraki
    yüklemelerde üzerine yazılmaz.
 3. Site HTTPS ile açılmalı (`secure_cookies` true kalmalı). SSL yoksa giriş çerezi tarayıcıda tutulmaz.
+   **Cloudflare ile:** SSL/TLS modunu hostingde sertifika (cPanel AutoSSL) varsa **Full**, yoksa **Flexible** yapın;
+   https yönlendirmesi için Cloudflare'de **Always Use HTTPS** açın, `.htaccess` içindeki satırları kapalı bırakın
+   (Flexible + `.htaccess` yönlendirmesi sonsuz döngü yapar). API, ziyaretçi adresini Cloudflare'in
+   `CF-Connecting-IP` başlığından alır (yalnızca Cloudflare adreslerinden gelirse).
 4. `https://kurozen.tr/api/setup.php` adresini açın. Formda `config.php`'deki veritabanı şifresini doğrulama için
    girin, iki yönetici hesabının kullanıcı adını ve **geçici** şifresini belirleyin. Tablolar otomatik oluşur.
 5. Kurulum bitince `api/setup.php` dosyasını silebilirsiniz (hesap varken zaten çalışmaz).

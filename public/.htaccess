@@ -4,8 +4,10 @@ ErrorDocument 404 /404.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # http → https (SSL kurulduktan sonra açın)
+  # http → https. Cloudflare kullanıyorsanız bunun yerine Cloudflare'de "Always Use HTTPS" açın ve bu satırları
+  # kapalı bırakın. Açarsanız X-Forwarded-Proto koşulu, Cloudflare "Flexible" modunda sonsuz yönlendirmeyi önler.
   # RewriteCond %{HTTPS} off
+  # RewriteCond %{HTTP:X-Forwarded-Proto} !https
   # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
 
