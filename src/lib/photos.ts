@@ -33,7 +33,9 @@ const downscale = async (file: File): Promise<Blob> => {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = (await canvasToBlob(canvas, "image/webp", 0.85)) ?? (await canvasToBlob(canvas, "image/jpeg", 0.85));
+  // Browsers that cannot encode WebP (older Safari) silently return a large PNG instead: use JPEG there.
+  const webp = await canvasToBlob(canvas, "image/webp", 0.85);
+  const blob = webp?.type === "image/webp" ? webp : await canvasToBlob(canvas, "image/jpeg", 0.85);
   if (!blob) throw new Error(`${file.name} işlenemedi.`);
   return blob;
 };

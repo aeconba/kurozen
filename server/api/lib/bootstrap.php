@@ -132,6 +132,7 @@ function respond(int $status, array $body): never
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
     echo json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -205,6 +206,17 @@ function require_same_origin_post(bool $allowImage = false): void
 
 /* ------------------------------- Session -------------------------------- */
 
+/** A private session folder outside the web root (next to public_html), or null to use PHP's default. */
+function session_dir(): ?string
+{
+    $base = dirname(__DIR__, 3);
+    $dir = $base . '/kurozen-sessions';
+    if (!is_dir($dir) && is_writable($base)) {
+        @mkdir($dir, 0700);
+    }
+    return is_dir($dir) && is_writable($dir) ? $dir : null;
+}
+
 function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -221,6 +233,13 @@ function start_session(): void
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.gc_maxlifetime', (string) (12 * 3600));
+    $path = session_dir();
+    if ($path !== null) {
+        // Shared hosts clean the common session folder after ~24 idle minutes, whatever this app allows.
+        session_save_path($path);
+        ini_set('session.gc_probability', '1');
+        ini_set('session.gc_divisor', '100');
+    }
     session_start();
 }
 

@@ -11,6 +11,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -24,6 +25,12 @@ if (!DB_PASS) {
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const photo = path.join(root, "public", "icon-512.png");
 const SHOTS = process.env.E2E_SHOTS;
+
+// The site's Content-Security-Policy from public/.htaccess (php -S ignores .htaccess), applied to every page so a
+// blocked script, style or image fails the run. upgrade-insecure-requests is left out: the test server is plain http.
+const csp = readFileSync(path.join(root, "public", ".htaccess"), "utf8")
+  .match(/Content-Security-Policy "([^"]+)"/)[1]
+  .replace(/;\s*upgrade-insecure-requests/, "");
 
 const results = [];
 const consoleErrors = [];
@@ -43,6 +50,11 @@ const browser = await chromium.launch();
 const open = async (viewport = { width: 1280, height: 900 }) => {
   const context = await browser.newContext({ viewport, colorScheme: "light" });
   await context.addInitScript(() => localStorage.setItem("kurozen:storage-notice", "true"));
+  await context.route("**/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.continue();
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": csp } });
+  });
   const page = await context.newPage();
   page.on("pageerror", (error) => consoleErrors.push(`${page.url()} → ${error.message}`));
   page.on("console", (message) => {

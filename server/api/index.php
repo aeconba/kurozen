@@ -6,6 +6,8 @@ declare(strict_types=1);
  * GET reads, POST changes (JSON body, same-origin only).
  */
 
+header_remove('X-Powered-By');
+
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';

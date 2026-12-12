@@ -12,9 +12,11 @@ declare(strict_types=1);
 const RECORD_KINDS = ['listing', 'offer', 'interest', 'request'];
 const LISTING_CATEGORIES = ['hazir-sistem', 'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'diger'];
 const MAX_RECORD_BYTES = 512 * 1024;
-const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PHOTOS_PER_OFFER = 10;
 const PHOTO_MAX_EDGE = 1600;
+const PHOTO_MAX_INPUT_EDGE = 5000;
+const PHOTO_MAX_INPUT_PIXELS = 16_000_000;
 
 /* -------------------------------- Helpers -------------------------------- */
 
@@ -226,8 +228,12 @@ function photos_upload(): array
         throw new HttpError(413, 'Fotoğraf çok büyük ya da boş.');
     }
     $info = @getimagesizefromstring($bytes);
-    if ($info === false || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true) || $info[0] > 12000 || $info[1] > 12000) {
+    if ($info === false || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true) ) {
         throw new HttpError(422, 'Yalnızca JPG, PNG veya WebP fotoğraf yükleyebilirsin.');
+    }
+    // The site shrinks photos to 1600 px before sending; a far larger image would only exhaust memory when decoded.
+    if ($info[0] > PHOTO_MAX_INPUT_EDGE || $info[1] > PHOTO_MAX_INPUT_EDGE || $info[0] * $info[1] > PHOTO_MAX_INPUT_PIXELS) {
+        throw new HttpError(422, 'Fotoğrafın çözünürlüğü çok yüksek.');
     }
     [$bytes, $mime, $width, $height] = normalize_image($bytes, $info);
     $id = random_id('ph');
@@ -264,6 +270,8 @@ function photos_get(): never
     header('Content-Type: ' . $photo['mime']);
     header('X-Content-Type-Options: nosniff');
     header('Content-Disposition: inline');
+    header("Content-Security-Policy: default-src 'none'; sandbox");
+    header('Cross-Origin-Resource-Policy: same-site');
     header((int) $photo['is_public'] === 1 ? 'Cache-Control: public, max-age=31536000, immutable' : 'Cache-Control: private, max-age=3600');
     echo $photo['bytes'];
     exit;
