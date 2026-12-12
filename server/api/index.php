@@ -45,6 +45,7 @@ $routes = [
         'offers/create' => 'offers_create',
         'offers/mine' => 'offers_mine',
         'offers/reply' => 'offers_reply',
+        'offers/decide' => 'offers_decide',
         'interests/create' => 'interests_create',
         'requests/create' => 'requests_create',
         'requests/withdraw' => 'requests_withdraw',

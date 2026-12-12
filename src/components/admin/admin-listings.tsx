@@ -34,6 +34,7 @@ const sortLabels: Record<Sort, string> = {
 const statusDot: Record<ListingStatus, string> = {
   taslak: "bg-line-strong",
   yayinda: "bg-ok",
+  rezerve: "bg-warn",
   satildi: "bg-fg",
   kaldirildi: "bg-danger",
 };
@@ -55,7 +56,7 @@ const StatusSelect = ({ listing }: { listing: Listing }) => {
         value={listing.status}
         onChange={(event) => {
           const status = event.target.value as ListingStatus;
-          if (status === "yayinda" && listing.photos.length === 0) {
+          if ((status === "yayinda" || status === "rezerve") && listing.photos.length === 0) {
             toast("Yayınlamak için önce fotoğraf ekle", "danger");
             return;
           }

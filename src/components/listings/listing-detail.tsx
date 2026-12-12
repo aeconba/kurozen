@@ -75,7 +75,7 @@ export const ListingDetail = () => {
   const similar = useMemo(
     () =>
       listing && db
-        ? db.listings.filter((item) => item.id !== listing.id && item.status === "yayinda" && item.category === listing.category).slice(0, 3)
+        ? db.listings.filter((item) => item.id !== listing.id && (item.status === "yayinda" || item.status === "rezerve") && item.category === listing.category).slice(0, 3)
         : [],
     [db, listing],
   );
@@ -110,6 +110,7 @@ export const ListingDetail = () => {
   }
 
   const sold = listing.status === "satildi";
+  const reserved = listing.status === "rezerve";
   const isFavorite = Boolean(favorites?.includes(listing.id));
   const keySpecs = listing.specs.slice(0, 4);
   const paragraphs = listing.description.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
@@ -157,6 +158,7 @@ export const ListingDetail = () => {
               <>
                 {listing.isSample && <SampleBadge />}
                 {sold && <Badge tone="inverse">Satıldı</Badge>}
+                {reserved && <Badge tone="warn">Rezerve</Badge>}
               </>
             }
           />
@@ -218,8 +220,13 @@ export const ListingDetail = () => {
                 </Notice>
               ) : (
                 <div className="mt-6 flex flex-col gap-2.5">
+                  {reserved && (
+                    <Notice tone="warn" title="Bu ürün şu an rezerve" className="mb-1.5">
+                      Başka bir alıcıyla görüşme sürüyor. İlgini bırakırsan satış gerçekleşmezse sana ulaşırız.
+                    </Notice>
+                  )}
                   <Button size="lg" className="w-full" onClick={() => setInterestOpen(true)}>
-                    İlgileniyorum
+                    {reserved ? "Sıraya gir" : "İlgileniyorum"}
                   </Button>
                   <div className={cn("grid gap-2.5", whatsapp && "grid-cols-2")}>
                     <ButtonAnchor href={site.instagram.dm} variant="secondary" className="w-full">
@@ -368,7 +375,7 @@ export const ListingDetail = () => {
               <p className="font-display text-lg font-bold tabular-nums">{formatPrice(listing.price)}</p>
             </div>
             <Button onClick={() => setInterestOpen(true)} className="shrink-0">
-              İlgileniyorum
+              {reserved ? "Sıraya gir" : "İlgileniyorum"}
             </Button>
           </div>
         </div>

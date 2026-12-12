@@ -6,5 +6,5 @@ import packageJson from "../../package.json";
  */
 export const APP_VERSION = packageJson.version;
 
-/** Shown in the footer, e.g. "Sürüm v0.5.0". */
+/** Shown in the footer, e.g. "Sürüm v0.6.0". */
 export const versionLabel = `Sürüm v${APP_VERSION}`;

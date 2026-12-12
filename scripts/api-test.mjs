@@ -236,6 +236,25 @@ check("müşteri istenen bilgiyi yanıtlar", reply.status === 200 && reply.data.
 check("bilgi beklenmezken yanıt verilemez", (await seller.call("offers/reply", { body: { id: offerId, key: offerKey, message: "Tekrar" } })).status === 422);
 check("yanlış anahtarla yanıt verilemez", (await outsider.call("offers/reply", { body: { id: offerId, key: "yanlis", message: "x" } })).status === 404);
 
+// Price offer: the seller accepts or declines it with the offer's key.
+check("fiyat teklifi yokken karar verilemez", (await seller.call("offers/decide", { body: { id: offerId, key: offerKey, accept: true } })).status === 422);
+snapshot = (await ali.call("admin/snapshot")).data;
+const reviewed = snapshot.offers.find((offer) => offer.id === offerId);
+const priced = {
+  ...reviewed,
+  status: "teklif-verildi",
+  quotedPrice: 21000,
+  events: [...reviewed.events, { id: `${offerId}_e9`, at: new Date().toISOString(), kind: "durum", status: "teklif-verildi", price: 21000 }],
+};
+await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offerId, op: "put", base: snapshot.versions[`offer:${offerId}`], data: priced }] } });
+check("yanlış anahtarla fiyat teklifi yanıtlanamaz", (await outsider.call("offers/decide", { body: { id: offerId, key: "yanlis", accept: true } })).status === 404);
+const decided = await seller.call("offers/decide", { body: { id: offerId, key: offerKey, accept: false, message: "25 bin olur" } });
+check(
+  "satıcı fiyat teklifini reddeder",
+  decided.status === 200 && decided.data.offer.status === "reddedildi" && decided.data.offer.events.at(-1).kind === "satici-karari" && decided.data.offer.events.at(-1).message === "25 bin olur",
+);
+check("karar bir kez verilir", (await seller.call("offers/decide", { body: { id: offerId, key: offerKey, accept: true } })).status === 422);
+
 // ---- records: listings, interests, requests
 const listingPhoto = (await ali.upload(PNG, "&scope=listing")).data;
 const listing = {
@@ -258,6 +277,14 @@ check(
 check("ilgi bildirimi gönderilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "5329876543", message: "Hâlâ satılık mı?" } })).status === 200);
 check("taslak ilana ilgi bildirilemez", (await outsider.call("interests/create", { body: { listingId: draft.id, name: "Mehmet", phone: "5329876543" } })).status === 404);
 check("geçersiz telefon reddedilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "123" } })).status === 422);
+{
+  const before = (await ali.call("admin/snapshot")).data.versions[`listing:${listing.id}`];
+  const reserved = await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: before, data: { ...listing, status: "rezerve" } }] } });
+  const shown = (await outsider.call("data/public")).data.listings;
+  check("rezerve ilan ziyaretçiye görünür", reserved.status === 200 && shown.some((item) => item.id === listing.id && item.status === "rezerve"));
+  check("rezerve ilana sıraya girilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Ece", phone: "5329876500" } })).status === 200);
+  await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: reserved.data.versions[`listing:${listing.id}`], data: listing }] } });
+}
 const request = await outsider.call("requests/create", {
   body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
 });

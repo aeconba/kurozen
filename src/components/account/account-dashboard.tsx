@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { setMarketingConsent, useDb, useMarketingConsents, type Session } from "@/lib/client-store";
 import { offersOf } from "@/lib/domain";
 import { serverMode } from "@/lib/api";
-import { formatDate, formatDateTime, offerStatuses, offerStatusLabel } from "@/lib/labels";
+import { formatDate, formatDateTime, formatPrice, offerStatuses, offerStatusLabel } from "@/lib/labels";
 import { signOutWithTransition } from "@/lib/sign-out";
 import type { Offer, OfferStatus } from "@/lib/types";
 import { formatPhoneIntl } from "@/lib/validation";
@@ -243,11 +243,12 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
     [db, session.phone],
   );
   const counts = useMemo(() => {
-    const result: Record<OfferStatus, number> = { inceleniyor: 0, "bilgi-bekleniyor": 0, "kabul-edildi": 0, reddedildi: 0 };
+    const result: Record<OfferStatus, number> = { inceleniyor: 0, "bilgi-bekleniyor": 0, "teklif-verildi": 0, "kabul-edildi": 0, reddedildi: 0 };
     offers?.forEach((offer) => (result[offer.status] += 1));
     return result;
   }, [offers]);
   const waiting = offers?.filter((offer) => offer.status === "bilgi-bekleniyor") ?? [];
+  const priced = offers?.filter((offer) => offer.status === "teklif-verildi") ?? [];
   const visible = offers?.filter((offer) => !filter || offer.status === filter) ?? [];
 
   return (
@@ -298,6 +299,20 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
                     <li key={offer.id}>
                       <Link href={`/hesabim/teklif/?id=${offer.id}`} className="font-semibold underline underline-offset-2">
                         {offer.number} · {offer.fields.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </Notice>
+            )}
+            {priced.length > 0 && (
+              <Notice tone="info" title={`${priced.length} teklifin için fiyat teklifimiz hazır`} className="mt-6">
+                <ul className="mt-1 flex flex-col gap-1">
+                  {priced.map((offer) => (
+                    <li key={offer.id}>
+                      <Link href={`/hesabim/teklif/?id=${offer.id}`} className="font-semibold underline underline-offset-2">
+                        {offer.number} · {offer.fields.title}
+                        {offer.quotedPrice !== null && ` · ${formatPrice(offer.quotedPrice)}`}
                       </Link>
                     </li>
                   ))}

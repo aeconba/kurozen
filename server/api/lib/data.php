@@ -105,7 +105,7 @@ function encode_record(array $data): string
 function write_record(string $kind, string $id, array $data, ?array $current): int
 {
     $json = encode_record($data);
-    $public = $kind === 'listing' && in_array($data['status'] ?? '', ['yayinda', 'satildi'], true) ? 1 : 0;
+    $public = $kind === 'listing' && in_array($data['status'] ?? '', ['yayinda', 'rezerve', 'satildi'], true) ? 1 : 0;
     $owner = record_owner($kind, $data);
     $now = now_utc();
     if ($current === null) {
@@ -589,6 +589,42 @@ function offers_reply(): array
     $id = (string) $offer['id'];
     $number = (string) ($offer['number'] ?? '');
     queue_notification(static fn () => notify_admins('offer-reply', "Satıcı yanıt verdi: $number", "$number numaralı teklifte satıcı istediğin bilgiyi gönderdi.\n\nGörmek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
+    return ['offer' => seller_view($offer)];
+}
+
+/** The seller accepts or declines our price offer ("teklif-verildi"). */
+function offers_decide(): array
+{
+    $in = input();
+    $accept = ($in['accept'] ?? null) === true;
+    $message = $accept ? '' : text_field($in, 'message', 1000);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $row = customer_record_access('offer', $in['id'] ?? null, $in['key'] ?? null, true);
+        $offer = decode_record($row);
+        if (($offer['status'] ?? '') !== 'teklif-verildi') {
+            throw new HttpError(422, 'Bu teklif için bekleyen bir fiyat teklifi yok.');
+        }
+        $status = $accept ? 'kabul-edildi' : 'reddedildi';
+        $now = iso_now();
+        $event = ['id' => $offer['id'] . '_e' . count($offer['events'] ?? []), 'at' => $now, 'kind' => 'satici-karari', 'status' => $status];
+        if ($message !== '') {
+            $event['message'] = $message;
+        }
+        $offer['events'][] = $event;
+        $offer['status'] = $status;
+        $offer['updatedAt'] = $now;
+        write_record('offer', $offer['id'], $offer, $row);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+    $id = (string) $offer['id'];
+    $number = (string) ($offer['number'] ?? '');
+    $verb = $accept ? 'kabul etti' : 'reddetti';
+    queue_notification(static fn () => notify_admins('offer-decision', "Satıcı fiyat teklifini $verb: $number", "$number numaralı teklifte satıcı fiyat teklifimizi $verb.\n\nGörmek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
     return ['offer' => seller_view($offer)];
 }
 

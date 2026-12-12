@@ -132,6 +132,7 @@ export const pipeline = (db: Db): Record<OfferStatus, number> => {
   const counts: Record<OfferStatus, number> = {
     inceleniyor: 0,
     "bilgi-bekleniyor": 0,
+    "teklif-verildi": 0,
     "kabul-edildi": 0,
     reddedildi: 0,
   };
@@ -140,7 +141,7 @@ export const pipeline = (db: Db): Record<OfferStatus, number> => {
 };
 
 export const inventory = (db: Db) => {
-  const live = db.listings.filter((listing) => listing.status === "yayinda");
+  const live = db.listings.filter((listing) => listing.status === "yayinda" || listing.status === "rezerve");
   return {
     live: live.length,
     liveValue: live.reduce((sum, listing) => sum + listing.price, 0),
@@ -151,8 +152,9 @@ export const inventory = (db: Db) => {
   };
 };
 
-/** Listings that are physically in hand: published or still a draft. Sold and removed ones are not counted. */
-export const inHand = (listing: Listing) => listing.status === "yayinda" || listing.status === "taslak";
+/** Listings that are physically in hand: published, reserved or still a draft. Sold and removed ones are not counted. */
+export const inHand = (listing: Listing) =>
+  listing.status === "yayinda" || listing.status === "rezerve" || listing.status === "taslak";
 
 export type StockItem = {
   /** Same title within a category counts as the same part. */
@@ -185,7 +187,7 @@ export const stockByCategory = (db: Db): CategoryStock[] =>
       const key = fold(listing.title.trim().replace(/\s+/g, " "));
       const item = items.get(key) ?? { title: listing.title.trim(), count: 0, live: 0, drafts: 0, value: 0, listingIds: [] };
       item.count += 1;
-      if (listing.status === "yayinda") item.live += 1;
+      if (listing.status === "yayinda" || listing.status === "rezerve") item.live += 1;
       else item.drafts += 1;
       item.value += listing.price;
       item.listingIds.push(listing.id);
@@ -194,7 +196,7 @@ export const stockByCategory = (db: Db): CategoryStock[] =>
     return {
       category,
       inHand: held.length,
-      live: held.filter((listing) => listing.status === "yayinda").length,
+      live: held.filter((listing) => listing.status === "yayinda" || listing.status === "rezerve").length,
       drafts: held.filter((listing) => listing.status === "taslak").length,
       sold: listings.filter((listing) => listing.status === "satildi").length,
       removed: listings.filter((listing) => listing.status === "kaldirildi").length,

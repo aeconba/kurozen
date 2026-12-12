@@ -30,7 +30,7 @@ function share_listing(string $id): ?array
         return null;
     }
     $listing = json_decode((string) $row['data'], true);
-    if (!is_array($listing) || !in_array($listing['status'] ?? '', ['yayinda', 'satildi'], true)) {
+    if (!is_array($listing) || !in_array($listing['status'] ?? '', ['yayinda', 'rezerve', 'satildi'], true)) {
         return null;
     }
     $listing['_version'] = (int) $row['version'];
@@ -86,7 +86,8 @@ function share_listing_page(string $staticFile): never
     $category = SHARE_CATEGORIES[$listing['category'] ?? ''] ?? '';
     $condition = SHARE_CONDITIONS[$listing['condition'] ?? ''] ?? '';
     $summary = share_text($listing['summary'] ?? '', 140);
-    $headline = $title . ' · ' . ($sold ? 'Satıldı' : $price);
+    $reserved = ($listing['status'] ?? '') === 'rezerve';
+    $headline = $title . ' · ' . ($sold ? 'Satıldı' : $price . ($reserved ? ' · Rezerve' : ''));
     $parts = array_filter([$summary, $condition !== '' ? "Kondisyon: $condition." : '', 'Antalya içi alım ve satış.']);
     $description = share_text(implode(' ', $parts), 200);
     $url = SITE_URL . '/ilan/?id=' . rawurlencode($id);
@@ -133,7 +134,7 @@ function share_listing_page(string $staticFile): never
             '@type' => 'Offer',
             'price' => max(0, (int) ($listing['price'] ?? 0)),
             'priceCurrency' => 'TRY',
-            'availability' => $sold ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+            'availability' => $sold ? 'https://schema.org/SoldOut' : ($reserved ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock'),
             'url' => $url,
             'areaServed' => 'Antalya',
         ],
@@ -171,7 +172,7 @@ function share_sitemap(string $staticFile): never
     $entries = '';
     foreach ($rows as $row) {
         $listing = json_decode((string) $row['data'], true);
-        if (!is_array($listing) || ($listing['status'] ?? '') !== 'yayinda') {
+        if (!is_array($listing) || !in_array($listing['status'] ?? '', ['yayinda', 'rezerve'], true)) {
             continue;
         }
         $modified = substr((string) ($listing['updatedAt'] ?? ''), 0, 10);
@@ -430,7 +431,16 @@ function share_render(array $listing): \GdImage
         share_rounded_rect($img, $left, $top, $left + $lw + 44, $top + 54, 10, imagecolorallocate($img, 190, 40, 46));
         share_draw_text($img, $label, 22, $heavy, $white, $left + 22, $top + 38, 3);
     } else {
-        share_draw_text($img, share_price($listing['price'] ?? 0), 50, $heavy, $white, $left, $priceBaseline);
+        $priceW = share_draw_text($img, share_price($listing['price'] ?? 0), 50, $heavy, $white, $left, $priceBaseline);
+        if (($listing['status'] ?? '') === 'rezerve') {
+            // Reserved: the price stays, with an amber tag so nobody expects it to be free tomorrow.
+            $label = 'REZERVE';
+            $lw = (int) share_text_width($label, 16, $heavy, 3);
+            $x0 = (int) ($left + $priceW + 22);
+            $top = $priceBaseline - 36;
+            share_rounded_rect($img, $x0, $top, $x0 + $lw + 32, $top + 40, 8, imagecolorallocate($img, 217, 149, 30));
+            share_draw_text($img, $label, 16, $heavy, imagecolorallocate($img, 20, 16, 8), $x0 + 16, $top + 28, 3);
+        }
     }
 
     // Footer line: condition, area, domain.

@@ -1,6 +1,6 @@
-export type OfferStatus = "inceleniyor" | "bilgi-bekleniyor" | "kabul-edildi" | "reddedildi";
+export type OfferStatus = "inceleniyor" | "bilgi-bekleniyor" | "teklif-verildi" | "kabul-edildi" | "reddedildi";
 
-export type ListingStatus = "taslak" | "yayinda" | "satildi" | "kaldirildi";
+export type ListingStatus = "taslak" | "yayinda" | "rezerve" | "satildi" | "kaldirildi";
 
 export type ListingCategory =
   | "hazir-sistem"
@@ -43,7 +43,8 @@ export type OfferFields = {
   description: string;
 };
 
-export type OfferEventKind = "olusturuldu" | "durum" | "kullanici-yaniti" | "dahili-not";
+/** "satici-karari": the seller accepted or declined our price offer ("teklif-verildi"). */
+export type OfferEventKind = "olusturuldu" | "durum" | "kullanici-yaniti" | "satici-karari" | "dahili-not";
 
 export type OfferEvent = {
   id: string;
@@ -55,6 +56,8 @@ export type OfferEvent = {
   /** Internal note, only visible in the admin panel. */
   note?: string;
   photos?: Photo[];
+  /** Our price on "teklif-verildi" / "kabul-edildi" status events, kept so the history shows each offer. */
+  price?: number;
 };
 
 export type Offer = {

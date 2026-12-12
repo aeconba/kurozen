@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { newId, saveListing } from "@/lib/domain";
+import { matchingRequests, newId, saveListing } from "@/lib/domain";
 import { useListingStat } from "@/lib/listing-stats";
 import {
   categories,
@@ -13,6 +13,7 @@ import {
   conditionLabel,
   conditions,
   formatDateTime,
+  formatPrice,
   listingStatusLabel,
   listingStatuses,
 } from "@/lib/labels";
@@ -32,6 +33,8 @@ import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { withBase } from "@/lib/base-path";
 import { Kbd, Panel } from "./admin-ui";
+import { useServerMeta } from "@/lib/server-db";
+import { NotifyButton, usePartFoundSent } from "./admin-part-found";
 
 type Draft = {
   title: string;
@@ -81,6 +84,43 @@ const StatsPanel = ({ listingId }: { listingId: string }) => {
         Favori sayısı ilan sayfasında herkese görünür (0 iken gösterilmez). Demo sürümde sayılar yalnızca bu tarayıcıdaki
         ziyaretlerden gelir.
       </p>
+    </Panel>
+  );
+};
+
+/** Open part requests this listing would answer, with a "part found" SMS per request when SMS is set up. */
+const RequestsPanel = ({ listing }: { listing: Listing }) => {
+  const db = useDb();
+  const meta = useServerMeta();
+  const sent = usePartFoundSent();
+  const requests = db ? matchingRequests(db, listing) : [];
+  if (requests.length === 0) return null;
+  return (
+    <Panel title={`Bu ilanı arayanlar (${requests.length})`}>
+      <ul className="divide-y divide-line">
+        {requests.map((request) => (
+          <li key={request.id} className="flex flex-col gap-2 px-5 py-3.5">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{request.part}</p>
+              <p className="text-xs text-subtle">
+                {request.name}
+                {request.maxBudget !== null && ` · en fazla ${formatPrice(request.maxBudget)}`}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {meta?.sms && request.phoneVerified && (
+                <NotifyButton request={request} listingId={listing.id} sent={sent.has(`request:${request.id}|${listing.id}`)} />
+              )}
+              <Link href="/yonetim/talepler/" className="text-xs font-semibold text-muted underline-offset-2 hover:text-fg hover:underline">
+                Talebi aç
+              </Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {!meta?.sms && (
+        <p className="border-t border-line px-5 py-3 text-xs text-subtle">SMS ayarlanınca buradan tek tıkla haber verebilirsin.</p>
+      )}
     </Panel>
   );
 };
@@ -533,6 +573,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
             </ul>
           </Panel>
 
+          {listing && listing.status === "yayinda" && <RequestsPanel listing={listing} />}
           {listing && <StatsPanel listingId={listing.id} />}
 
           <Panel title="Kart önizlemesi">

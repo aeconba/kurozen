@@ -5,17 +5,19 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { mutateDb, useDb, type Session } from "@/lib/client-store";
-import { addSellerReply, sellerTimeline } from "@/lib/domain";
+import { addSellerReply, decidePriceOffer, sellerTimeline } from "@/lib/domain";
 import { formatDate, formatPrice } from "@/lib/labels";
 import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
-import { apiPost, errorText, serverMode } from "@/lib/api";
+import { ApiError, apiPost, errorText, serverMode } from "@/lib/api";
 import { readMyRecords, rememberOffer } from "@/lib/my-records";
+import { parsePrice } from "@/lib/validation";
 import { keyedOffer, refreshServerDb, updateServerDb } from "@/lib/server-db";
 import { useSmsEnabled } from "@/lib/server-config";
 import { TrackingLink } from "./tracking-link";
 import type { Offer, Photo } from "@/lib/types";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonLink } from "../ui/button";
+import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
@@ -115,6 +117,101 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }
   );
 };
 
+/** Our price offer: the seller accepts it or declines it, with an optional note. */
+const PriceOfferPanel = ({ offer, session, message }: { offer: Offer; session: Session | null; message?: string }) => {
+  const toast = useToast();
+  const sms = useSmsEnabled();
+  const [declining, setDeclining] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const decide = async (accept: boolean) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (serverMode) {
+        const key = readMyRecords().offers[offer.id] ?? "";
+        if (!key && !sms) throw new Error("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
+        const result = await apiPost<{ offer: Offer }>("offers/decide", { id: offer.id, key, accept, message: accept ? "" : note });
+        const shown = keyedOffer(result.offer, key);
+        updateServerDb((db) => ({ ...db, offers: db.offers.map((item) => (item.id === shown.id ? shown : item)) }));
+      } else {
+        if (!session) return;
+        mutateDb((db) => decidePriceOffer(db, offer.id, session.phone, accept, note, new Date().toISOString()));
+      }
+      setDeclining(false);
+      toast(accept ? "Fiyat teklifini kabul ettin" : "Fiyat teklifini reddettin");
+    } catch (problem) {
+      setError(problem instanceof Error && !(problem instanceof ApiError) ? problem.message : errorText(problem));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="fiyat-teklifi" className="flex flex-col gap-4 rounded-xl border border-line-strong p-5 sm:p-6">
+      <div className="flex flex-col gap-1">
+        <h2 id="fiyat-teklifi" className="font-display text-lg font-bold">
+          Fiyat teklifimiz
+        </h2>
+        {offer.quotedPrice !== null && (
+          <p className="font-display text-3xl font-bold tabular-nums">{formatPrice(offer.quotedPrice)}</p>
+        )}
+        <p className="text-sm text-subtle">
+          Beklediğin tutar:{" "}
+          {parsePrice(offer.fields.expectedPrice) !== null
+            ? formatPrice(parsePrice(offer.fields.expectedPrice) ?? 0)
+            : offer.fields.expectedPrice}
+        </p>
+      </div>
+      {message && <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{message}</p>}
+      <p className="text-[13px] leading-relaxed text-subtle">
+        Kabul edersen seninle telefonla iletişime geçip cihazı görmek için buluşuruz. Tutar, cihaz görülüp test edildikten
+        sonra kesinleşir; kabul etmek satış zorunluluğu doğurmaz.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button disabled={busy} onClick={() => void decide(true)}>
+          {busy ? "Gönderiliyor…" : "Teklifi kabul et"}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={() => setDeclining(true)}>
+          Reddet
+        </Button>
+      </div>
+      <Dialog open={declining} onClose={() => setDeclining(false)} title="Fiyat teklifini reddet" size="sm">
+        <p className="text-sm leading-relaxed text-muted">
+          Teklif kapanır. İstersen nedenini ya da düşündüğün tutarı yaz; yeniden değerlendirebiliriz.
+        </p>
+        <Field label="Notun" optional className="mt-4">
+          {(props) => (
+            <textarea
+              {...props}
+              rows={3}
+              maxLength={1000}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              className={inputClass(false, "resize-y")}
+            />
+          )}
+        </Field>
+        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={() => setDeclining(false)}>
+            Vazgeç
+          </Button>
+          <Button variant="danger" disabled={busy} onClick={() => void decide(false)}>
+            Teklifi reddet
+          </Button>
+        </div>
+      </Dialog>
+    </section>
+  );
+};
+
 /** Opening the private link on a new device: keep its key here and load the offer with it. */
 const useLinkKey = (id: string) => {
   const linkKey = useSearchParams().get("k");
@@ -161,6 +258,7 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
   }
 
   const statusMessage = latestStatusMessage(offer);
+  const sellerDecided = offer.events.at(-1)?.kind === "satici-karari";
 
   return (
     <div className="flex flex-col gap-10">
@@ -187,23 +285,32 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
           {statusMessage ?? "Teklifinle ilgili ek bilgiye ihtiyacımız var."}
         </Notice>
       )}
+      {offer.status === "teklif-verildi" && <PriceOfferPanel offer={offer} session={session} message={statusMessage} />}
       {offer.status === "kabul-edildi" && (
         <div className="flex flex-col gap-3 rounded-xl bg-ok-soft p-5 text-ok sm:p-6">
-          <p className="font-semibold">Teklifin kabul edildi</p>
+          <p className="font-semibold">{sellerDecided ? "Fiyatta anlaştık" : "Teklifin kabul edildi"}</p>
           {offer.quotedPrice !== null && (
             <p className="text-sm">
-              Kurozen Gear&rsquo;ın önerdiği tutar:{" "}
+              {sellerDecided ? "Anlaşılan tutar" : "Kurozen Gear’ın önerdiği tutar"}:{" "}
               <span className="font-display text-2xl font-bold tabular-nums">{formatPrice(offer.quotedPrice)}</span>
             </p>
           )}
-          {statusMessage && <p className="text-sm leading-relaxed opacity-90">{statusMessage}</p>}
+          {statusMessage && !sellerDecided && <p className="text-sm leading-relaxed opacity-90">{statusMessage}</p>}
+          <p className="text-sm leading-relaxed opacity-90">
+            Tutar, cihaz görülüp test edildikten sonra kesinleşir. Teslim için seninle telefonla iletişime geçeceğiz.
+          </p>
         </div>
       )}
-      {offer.status === "reddedildi" && (
-        <Notice tone="danger" title="Bu teklifle şu an ilerleyemiyoruz">
-          {statusMessage}
-        </Notice>
-      )}
+      {offer.status === "reddedildi" &&
+        (sellerDecided ? (
+          <Notice tone="info" title="Fiyat teklifimizi reddettin">
+            Teklif kapandı. Fikrin değişirse sistemini yeniden gönderebilirsin.
+          </Notice>
+        ) : (
+          <Notice tone="danger" title="Bu teklifle şu an ilerleyemiyoruz">
+            {statusMessage}
+          </Notice>
+        ))}
 
       <div className="grid gap-10 lg:grid-cols-[1.5fr_1fr]">
         <div className="flex flex-col gap-10">

@@ -3,6 +3,7 @@ import type { ListingCategory, ListingCondition, ListingStatus, OfferStatus } fr
 export const offerStatusLabel: Record<OfferStatus, string> = {
   inceleniyor: "İnceleniyor",
   "bilgi-bekleniyor": "Bilgi bekleniyor",
+  "teklif-verildi": "Fiyat teklifi verildi",
   "kabul-edildi": "Kabul edildi",
   reddedildi: "Reddedildi",
 };
@@ -12,6 +13,7 @@ export const offerStatuses = Object.keys(offerStatusLabel) as OfferStatus[];
 export const listingStatusLabel: Record<ListingStatus, string> = {
   taslak: "Taslak",
   yayinda: "Yayında",
+  rezerve: "Rezerve",
   satildi: "Satıldı",
   kaldirildi: "Yayından kaldırıldı",
 };

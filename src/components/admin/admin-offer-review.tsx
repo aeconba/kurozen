@@ -27,9 +27,14 @@ import { useServerMeta } from "@/lib/server-db";
 
 const decisions: Array<{ status: OfferStatus; label: string; help: string }> = [
   {
+    status: "teklif-verildi",
+    label: "Fiyat teklifi ver",
+    help: "Satıcı tutarı görür, teklif sayfasından kabul eder ya da reddeder. Kararı sana e-postayla bildirilir.",
+  },
+  {
     status: "kabul-edildi",
     label: "Kabul et",
-    help: "Satıcı teklifinin kabul edildiğini ve önerilen tutarı görür.",
+    help: "Fiyatta anlaşıldıysa (ör. telefonda) doğrudan kabul et; satıcı kabul edildiğini ve tutarı görür.",
   },
   {
     status: "bilgi-bekleniyor",
@@ -68,6 +73,12 @@ const templates: Partial<Record<OfferStatus, Array<{ label: string; text: string
       text: "Ekran kartının ve anakartın seri numarası etiketlerinin fotoğrafını ekleyebilir misin?",
     },
   ],
+  "teklif-verildi": [
+    {
+      label: "Görüp test edince kesinleşir",
+      text: "Sistemini inceledik. Tutar, cihazı görüp test ettikten sonra kesinleşir. Uygunsa teklif sayfandan kabul edebilirsin.",
+    },
+  ],
   "kabul-edildi": [
     {
       label: "Teslim için arayacağız",
@@ -103,7 +114,7 @@ const LastSms = ({ record }: { record: string }) => {
 const DecisionForm = ({ offer }: { offer: Offer }) => {
   const toast = useToast();
   const ids = { price: useId() };
-  const [status, setStatus] = useState<OfferStatus>(offer.status === "inceleniyor" ? "kabul-edildi" : offer.status);
+  const [status, setStatus] = useState<OfferStatus>(offer.status === "inceleniyor" ? "teklif-verildi" : offer.status);
   const [message, setMessage] = useState("");
   const [note, setNote] = useState("");
   const [price, setPrice] = useState(offer.quotedPrice ? offer.quotedPrice.toLocaleString("tr-TR") : "");
@@ -118,7 +129,8 @@ const DecisionForm = ({ offer }: { offer: Offer }) => {
     const found: typeof errors = {};
     if (status === "bilgi-bekleniyor" && message.trim() === "")
       found.message = "Satıcıdan hangi bilgiyi istediğini yaz.";
-    if (status === "kabul-edildi" && price.trim() !== "" && parsePrice(price) === null)
+    if (status === "teklif-verildi" && !parsePrice(price)) found.price = "Fiyat teklifi için tutarı yaz, örneğin 34.000.";
+    else if (status === "kabul-edildi" && price.trim() !== "" && parsePrice(price) === null)
       found.price = "Tutarı rakamla yaz, örneğin 34.000.";
     setErrors(found);
     if (Object.keys(found).length > 0) return;
@@ -128,7 +140,7 @@ const DecisionForm = ({ offer }: { offer: Offer }) => {
           status,
           message,
           note,
-          quotedPrice: status === "kabul-edildi" ? parsePrice(price) : null,
+          quotedPrice: status === "kabul-edildi" || status === "teklif-verildi" ? parsePrice(price) : null,
           now: new Date().toISOString(),
         }),
       );
@@ -190,11 +202,11 @@ const DecisionForm = ({ offer }: { offer: Offer }) => {
         {help && <p className="mt-2 text-xs text-subtle">{help}</p>}
       </fieldset>
 
-      {status === "kabul-edildi" && (
+      {(status === "kabul-edildi" || status === "teklif-verildi") && (
         <Field
           id={ids.price}
-          label="Önerilen tutar (₺)"
-          optional
+          label={status === "teklif-verildi" ? "Teklif ettiğin tutar (₺)" : "Önerilen tutar (₺)"}
+          optional={status === "kabul-edildi"}
           error={errors.price}
           hint={`Satıcının beklentisi: ${offer.fields.expectedPrice} ₺`}
         >

@@ -111,21 +111,28 @@ type StatusChange = {
   now: string;
 };
 
+/** Statuses that carry our price: an agreed deal or a price offer waiting for the seller. */
+const pricedStatus = (status: OfferStatus) => status === "kabul-edildi" || status === "teklif-verildi";
+
 export const changeOfferStatus = (db: Db, offerId: string, change: StatusChange): Db => {
   if (change.status === "bilgi-bekleniyor" && change.message.trim() === "") {
     throw new Error("Bilgi isterken satıcıya ne gerektiğini yaz.");
+  }
+  if (change.status === "teklif-verildi" && !(change.quotedPrice && change.quotedPrice > 0)) {
+    throw new Error("Fiyat teklifi için tutar yaz.");
   }
   return updateOffer(db, offerId, (offer) =>
     appendEvent(
       {
         ...offer,
         status: change.status,
-        quotedPrice: change.status === "kabul-edildi" ? (change.quotedPrice ?? null) : offer.quotedPrice,
+        quotedPrice: pricedStatus(change.status) ? (change.quotedPrice ?? null) : offer.quotedPrice,
       },
       {
         at: change.now,
         kind: "durum",
         status: change.status,
+        price: pricedStatus(change.status) ? (change.quotedPrice ?? undefined) : undefined,
         message: change.message.trim() || undefined,
         note: change.note?.trim() || undefined,
       },
@@ -154,6 +161,22 @@ export const addSellerReply = (
       { ...offer, status: "inceleniyor", photos: [...offer.photos, ...photos] },
       { at: now, kind: "kullanici-yaniti", status: "inceleniyor", message: message.trim() || undefined, photos },
     );
+  });
+
+/** The seller answers our price offer: accepting agrees the deal, declining closes the offer. */
+export const decidePriceOffer = (
+  db: Db,
+  offerId: string,
+  ownerPhone: string,
+  accept: boolean,
+  message: string,
+  now: string,
+): Db =>
+  updateOffer(db, offerId, (offer) => {
+    if (offer.ownerPhone !== ownerPhone) throw new Error("Bu teklif sana ait değil.");
+    if (offer.status !== "teklif-verildi") throw new Error("Bu teklif için bekleyen bir fiyat teklifi yok.");
+    const status: OfferStatus = accept ? "kabul-edildi" : "reddedildi";
+    return appendEvent({ ...offer, status }, { at: now, kind: "satici-karari", status, message: message.trim() || undefined });
   });
 
 /** Events the seller may see: no internal notes, no note text on status events. */
@@ -264,7 +287,8 @@ export const recordListingView = (db: Db, listingId: string): Db => bumpStats(db
 export const recordFavorite = (db: Db, listingId: string, added: boolean): Db =>
   bumpStats(db, listingId, { favorites: added ? 1 : -1 });
 
-export const isPublic = (listing: Listing) => listing.status === "yayinda" || listing.status === "satildi";
+export const isPublic = (listing: Listing) =>
+  listing.status === "yayinda" || listing.status === "rezerve" || listing.status === "satildi";
 
 export type ListingSort = "yeni" | "fiyat-artan" | "fiyat-azalan";
 
@@ -285,7 +309,7 @@ export const queryListings = (listings: Listing[], query: ListingQuery) => {
   const text = fold(query.q.trim());
   return listings
     .filter((listing) => {
-      if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda") return false;
+      if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda" && listing.status !== "rezerve") return false;
       if (query.category && listing.category !== query.category) return false;
       if (query.condition && listing.condition !== query.condition) return false;
       if (query.minPrice !== null && listing.price < query.minPrice) return false;
@@ -293,7 +317,9 @@ export const queryListings = (listings: Listing[], query: ListingQuery) => {
       return !text || listingSearchText(listing).includes(text);
     })
     .sort((a, b) => {
-      const soldOrder = Number(a.status === "satildi") - Number(b.status === "satildi");
+      // Available first, then reserved, then sold.
+      const rank = (listing: Listing) => (listing.status === "satildi" ? 2 : listing.status === "rezerve" ? 1 : 0);
+      const soldOrder = rank(a) - rank(b);
       if (soldOrder !== 0) return soldOrder;
       if (query.sort === "fiyat-artan") return a.price - b.price;
       if (query.sort === "fiyat-azalan") return b.price - a.price;
@@ -356,18 +382,26 @@ export const deletePartRequest = (db: Db, id: string): Db => ({
 export const partRequestsOf = (db: Db, phone: string) => db.requests.filter((request) => request.phone === phone);
 
 /** Public listings that look like a match for a request: same category, within budget, sharing a search word. */
-export const matchingListings = (db: Db, request: PartRequest) => {
+/** A published listing fits a part request: same category, within budget, sharing a word of 3+ letters. */
+export const listingFitsRequest = (listing: Listing, request: PartRequest) => {
+  if (listing.status !== "yayinda") return false;
+  if (listing.category !== request.category) return false;
+  if (request.maxBudget !== null && listing.price > request.maxBudget) return false;
   const words = fold(request.part)
     .split(/[^\p{L}\p{N}]+/u)
     .filter((word) => word.length >= 3);
-  return db.listings.filter((listing) => {
-    if (listing.status !== "yayinda") return false;
-    if (listing.category !== request.category) return false;
-    if (request.maxBudget !== null && listing.price > request.maxBudget) return false;
-    const haystack = fold([listing.title, listing.summary, ...listing.specs.map((spec) => spec.value)].join(" "));
-    return words.length === 0 || words.some((word) => haystack.includes(word));
-  });
+  const haystack = fold([listing.title, listing.summary, ...listing.specs.map((spec) => spec.value)].join(" "));
+  return words.length === 0 || words.some((word) => haystack.includes(word));
 };
+
+export const matchingListings = (db: Db, request: PartRequest) =>
+  db.listings.filter((listing) => listingFitsRequest(listing, request));
+
+/** Open part requests a listing would answer, newest first (for the listing editor). */
+export const matchingRequests = (db: Db, listing: Listing) =>
+  db.requests
+    .filter((request) => !request.handled && listingFitsRequest(listing, request))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 /** Copies a listing as a new draft without photos (stored photo files belong to one listing), never featured. */
 export const duplicateListing = (db: Db, id: string, newListingId: string, now: string) => {

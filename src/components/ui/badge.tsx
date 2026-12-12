@@ -30,6 +30,7 @@ export const Badge = ({ tone = "neutral", className, children }: { tone?: Tone; 
 const offerTone: Record<OfferStatus, Tone> = {
   inceleniyor: "neutral",
   "bilgi-bekleniyor": "warn",
+  "teklif-verildi": "inverse",
   "kabul-edildi": "ok",
   reddedildi: "danger",
 };
@@ -47,6 +48,7 @@ export const OfferStatusBadge = ({ status }: { status: OfferStatus }) => {
 const listingTone: Record<ListingStatus, Tone> = {
   taslak: "outline",
   yayinda: "ok",
+  rezerve: "warn",
   satildi: "inverse",
   kaldirildi: "neutral",
 };

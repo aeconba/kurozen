@@ -4,7 +4,7 @@ import { PackageSearch, Search, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { useDb } from "@/lib/client-store";
-import { queryListings, type ListingQuery, type ListingSort } from "@/lib/domain";
+import { isPublic, queryListings, type ListingQuery, type ListingSort } from "@/lib/domain";
 import { categories, categoryLabel, conditionLabel, conditions, formatPrice } from "@/lib/labels";
 import type { ListingCategory, ListingCondition } from "@/lib/types";
 import { parsePrice } from "@/lib/validation";
@@ -66,7 +66,7 @@ export const ListingsExplorer = () => {
     const all = queryListings(db.listings, base);
     return Object.fromEntries(categories.map((category) => [category, all.filter((l) => l.category === category).length]));
   }, [db, query]);
-  const anyPublished = db?.listings.some((listing) => listing.status === "yayinda" || listing.status === "satildi");
+  const anyPublished = db?.listings.some((listing) => isPublic(listing));
   const requestHref = (() => {
     const params = new URLSearchParams();
     if (query.q) params.set("q", query.q);

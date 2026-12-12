@@ -114,6 +114,7 @@ export const renderShareImage = async (listing: Listing, photoSrc: string | null
   let badgeX = 56;
   if (listing.isSample) badgeX += pill(ctx, "ÖRNEK İLAN", badgeX, 56, false) + 14;
   if (listing.status === "satildi") pill(ctx, "SATILDI", badgeX, 56, true);
+  if (listing.status === "rezerve") pill(ctx, "REZERVE", badgeX, 56, false);
 
   const left = 72;
   const textWidth = width - left * 2;

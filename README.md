@@ -117,6 +117,13 @@ kodu görünür.
 **Kullanıcılar** sayfasındaki "Bildirim e-postan" kutusundan kendisi girer. E-postada müşteri bilgisi yoktur, yalnızca
 panele bağlantı vardır. Saatte en fazla 60 e-posta gönderilir.
 
+**Fiyat teklifi ve rezerve:** teklif incelemesinde **Fiyat teklifi ver** seçilip tutar yazılınca satıcı teklif
+sayfasında tutarı görür ve **Teklifi kabul et** ya da **Reddet** der (reddederken not bırakabilir); karar yöneticilere
+e-postayla bildirilir ve teklif geçmişinde görünür. Tutarın cihaz görülüp test edildikten sonra kesinleşeceği satıcıya
+yazılır. Fiyatta telefonda anlaşıldıysa **Kabul et** ile doğrudan kapatılabilir. İlanlar **Rezerve** durumuna alınabilir:
+ilan sitede kalır, "Rezerve" etiketi ve fiyatı görünür, ziyaretçi "Sıraya gir" ile ilgisini bırakır. Yayındaki bir
+ilanın düzenleme sayfasında, ona uyan açık parça talepleri "Bu ilanı arayanlar" kutusunda listelenir.
+
 **Eski tarayıcı ilanları:** sunucu öncesinde panelden bu tarayıcıya eklenmiş ilanlar varsa, yönetim **Genel bakış**
 sayfasının üstünde "Bu tarayıcıdaki ilanlar" kutusu çıkar ("Sunucuya aktar"); ilanlar **taslak** olarak aktarılır, kontrol
 edip yayına alırsınız. Örnek ilanlar ve demo teklifleri aktarılmaz.

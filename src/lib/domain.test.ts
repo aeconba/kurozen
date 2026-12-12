@@ -4,6 +4,8 @@ import {
   addPartRequest,
   deletePartRequest,
   matchingListings,
+  matchingRequests,
+  decidePriceOffer,
   partRequestsOf,
   setPartRequestHandled,
   upgradeDb,
@@ -113,6 +115,35 @@ const listingInput = (overrides: Partial<ListingInput> = {}): ListingInput => ({
   ...overrides,
 });
 
+describe("price offers", () => {
+  const offered = () =>
+    changeOfferStatus(withOffer().db, "o1", { status: "teklif-verildi", message: "", quotedPrice: 21000, now: "2026-12-02T10:00:00.000Z" });
+
+  it("needs an amount and keeps it on the offer and in the history", () => {
+    expect(() =>
+      changeOfferStatus(withOffer().db, "o1", { status: "teklif-verildi", message: "", quotedPrice: null, now: "2026-12-02T10:00:00.000Z" }),
+    ).toThrow();
+    const offer = offered().offers[0]!;
+    expect(offer.quotedPrice).toBe(21000);
+    expect(offer.events.at(-1)).toMatchObject({ kind: "durum", status: "teklif-verildi", price: 21000 });
+  });
+
+  it("lets only the owner accept or decline, once", () => {
+    expect(() => decidePriceOffer(offered(), "o1", "5550000000", true, "", "2026-12-03T10:00:00.000Z")).toThrow();
+    const accepted = decidePriceOffer(offered(), "o1", "5321234567", true, "", "2026-12-03T10:00:00.000Z");
+    expect(accepted.offers[0]).toMatchObject({ status: "kabul-edildi", quotedPrice: 21000 });
+    expect(accepted.offers[0]!.events.at(-1)).toMatchObject({ kind: "satici-karari", status: "kabul-edildi" });
+    expect(() => decidePriceOffer(accepted, "o1", "5321234567", false, "", "2026-12-03T11:00:00.000Z")).toThrow();
+    const declined = decidePriceOffer(offered(), "o1", "5321234567", false, " 25 bin olur ", "2026-12-03T10:00:00.000Z");
+    expect(declined.offers[0]!.status).toBe("reddedildi");
+    expect(declined.offers[0]!.events.at(-1)?.message).toBe("25 bin olur");
+  });
+
+  it("cannot be answered while no price offer is waiting", () => {
+    expect(() => decidePriceOffer(withOffer().db, "o1", "5321234567", true, "", "2026-12-03T10:00:00.000Z")).toThrow();
+  });
+});
+
 describe("listings", () => {
   it("creates and updates listings, stamping the sale date once", () => {
     const created = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
@@ -142,6 +173,15 @@ describe("listings", () => {
     expect(queryListings(db.listings, { ...base, q: "işlemci" }).map((l) => l.id)).toEqual(["b"]);
     expect(queryListings(db.listings, { ...base, q: "İŞLEMCİ" }).map((l) => l.id)).toEqual(["b"]);
     expect(queryListings(db.listings, { ...base, q: "gddr6" }).map((l) => l.id)).toEqual(["b", "a"]);
+  });
+
+  it("shows reserved listings after available ones and before sold ones", () => {
+    let db = emptyDb();
+    db = saveListing(db, { id: "a", input: listingInput({ title: "A" }), now: "2026-12-01T10:00:00.000Z" }).db;
+    db = saveListing(db, { id: "r", input: listingInput({ title: "R", status: "rezerve" }), now: "2026-12-05T10:00:00.000Z" }).db;
+    db = saveListing(db, { id: "s", input: listingInput({ title: "S", status: "satildi" }), now: "2026-12-06T10:00:00.000Z" }).db;
+    const base = { q: "", category: "" as const, condition: "" as const, minPrice: null, maxPrice: null, includeSold: true, sort: "yeni" as const };
+    expect(queryListings(db.listings, base).map((l) => l.id)).toEqual(["a", "r", "s"]);
   });
 });
 
@@ -207,6 +247,15 @@ describe("part requests", () => {
     expect(matchingListings(db, request).map((listing) => listing.id)).toEqual(["ornek-rtx-3070"]);
     expect(matchingListings(db, { ...request, maxBudget: 10000 })).toHaveLength(0);
     expect(matchingListings(db, { ...request, part: "RX 7900" })).toHaveLength(0);
+  });
+
+  it("finds the open requests a listing answers", () => {
+    const db = { ...seedDb(new Date("2026-12-10T10:00:00.000Z")), requests: [] as Db["requests"] };
+    const request = { ...base(emptyDb()).requests[0]!, part: "RTX 3070", maxBudget: 20000 };
+    const listing = db.listings.find((item) => item.id === "ornek-rtx-3070")!;
+    expect(matchingRequests({ ...db, requests: [request] }, listing).map((item) => item.id)).toEqual(["talep_1"]);
+    expect(matchingRequests({ ...db, requests: [{ ...request, handled: true }] }, listing)).toHaveLength(0);
+    expect(matchingRequests({ ...db, requests: [request] }, { ...listing, status: "satildi" })).toHaveLength(0);
   });
 });
 

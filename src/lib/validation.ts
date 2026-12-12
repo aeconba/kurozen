@@ -149,7 +149,7 @@ export const validateListingDraft = (draft: ListingDraftCheck) => {
   if (draft.title.trim() === "") errors.title = "İlan başlığı gerekli.";
   if (draft.summary.trim() === "") errors.summary = "Kartta görünecek kısa özeti yaz.";
   if (parsePrice(draft.price) === null) errors.price = "Fiyatı rakamla yaz, örneğin 15.750.";
-  if (draft.status === "yayinda" && draft.photoCount === 0) {
+  if ((draft.status === "yayinda" || draft.status === "rezerve") && draft.photoCount === 0) {
     errors.photos = "Yayınlamak için en az bir fotoğraf ekle.";
   }
   return errors;

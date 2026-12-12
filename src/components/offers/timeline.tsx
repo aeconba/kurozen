@@ -1,10 +1,15 @@
-import { formatDateTime, offerStatusLabel } from "@/lib/labels";
+import { formatDateTime, formatPrice, offerStatusLabel } from "@/lib/labels";
 import type { OfferEvent } from "@/lib/types";
 import { cn } from "../ui/cn";
 
-const eventTitle = (event: OfferEvent) => {
+const eventTitle = (event: OfferEvent, audience: "satici" | "yonetici") => {
   if (event.kind === "olusturuldu") return "Teklif gönderildi";
   if (event.kind === "kullanici-yaniti") return "Yanıtın gönderildi";
+  if (event.kind === "satici-karari") {
+    const accepted = event.status === "kabul-edildi";
+    if (audience === "satici") return accepted ? "Fiyat teklifini kabul ettin" : "Fiyat teklifini reddettin";
+    return accepted ? "Satıcı fiyat teklifini kabul etti" : "Satıcı fiyat teklifini reddetti";
+  }
   return `Durum: ${event.status ? offerStatusLabel[event.status] : "güncellendi"}`;
 };
 
@@ -21,7 +26,8 @@ export const Timeline = ({ events, audience }: { events: OfferEvent[]; audience:
         />
         <p className="text-xs text-subtle">{formatDateTime(event.at)}</p>
         <p className="mt-0.5 text-sm font-semibold">
-          {event.kind === "dahili-not" ? "Dahili not" : eventTitle(event)}
+          {event.kind === "dahili-not" ? "Dahili not" : eventTitle(event, audience)}
+          {event.price !== undefined && <span className="font-normal tabular-nums text-muted"> · {formatPrice(event.price)}</span>}
           {audience === "yonetici" && event.kind === "kullanici-yaniti" && " (satıcı)"}
         </p>
         {event.message && <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-muted">{event.message}</p>}

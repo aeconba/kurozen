@@ -27,6 +27,7 @@ export const ListingCard = ({ listing, headingLevel = "h3" }: { listing: Listing
         <div className="absolute left-3 top-3 flex gap-1.5">
           {listing.isSample && <SampleBadge />}
           {sold && <Badge tone="inverse">Satıldı</Badge>}
+          {listing.status === "rezerve" && <Badge tone="warn">Rezerve</Badge>}
         </div>
         <FavoriteIconButton listing={listing} className="absolute right-3 top-3" />
         {photoCount > 1 && (

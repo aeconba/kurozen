@@ -38,6 +38,7 @@ const kindMeta: Record<QueueItem["kind"], { label: string; icon: typeof Inbox }>
 const barColor: Record<string, string> = {
   inceleniyor: "bg-fg",
   "bilgi-bekleniyor": "bg-warn",
+  "teklif-verildi": "bg-muted",
   "kabul-edildi": "bg-ok",
   reddedildi: "bg-danger",
 };

@@ -22,7 +22,8 @@ const checklist = [
 const statuses = [
   { status: "inceleniyor" as const, text: "Teklifin bize ulaştı, bilgilerin inceleniyor." },
   { status: "bilgi-bekleniyor" as const, text: "Senden ek bilgi ya da fotoğraf istedik; teklif sayfandan yanıt verebilirsin." },
-  { status: "kabul-edildi" as const, text: "Teklifinle ilgileniyoruz; sonraki adımları teklif sayfanda görürsün." },
+  { status: "teklif-verildi" as const, text: "Sistemin için fiyat teklifimizi gönderdik; teklif sayfandan kabul edebilir ya da reddedebilirsin." },
+  { status: "kabul-edildi" as const, text: "Fiyatta anlaştık; cihazı görmek ve teslim için seninle iletişime geçeriz." },
   { status: "reddedildi" as const, text: "Bu teklifle şu an ilerleyemiyoruz; varsa nedeni teklif sayfanda yazar." },
 ];
 
