@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { mutateDb, useDb, type Session } from "@/lib/client-store";
 import { addSellerReply, decidePriceOffer, sellerTimeline } from "@/lib/domain";
+import { closedBySeller } from "@/lib/offer-progress";
 import { formatDate, formatPrice } from "@/lib/labels";
 import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
 import { ApiError, apiPost, errorText, serverMode } from "@/lib/api";
@@ -22,6 +23,7 @@ import { Field } from "../ui/field";
 import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
+import { OfferProgress } from "./offer-progress";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
 import { Timeline } from "./timeline";
@@ -258,7 +260,9 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
   }
 
   const statusMessage = latestStatusMessage(offer);
-  const sellerDecided = offer.events.at(-1)?.kind === "satici-karari";
+  const sellerDecided = closedBySeller(offer);
+  // The server texts status changes only to numbers confirmed by SMS code (see offer_status_sms).
+  const smsUpdates = sms && offer.phoneVerified === true && /^5\d{9}$/.test(offer.ownerPhone);
 
   return (
     <div className="flex flex-col gap-10">
@@ -277,6 +281,9 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
             <p className="mt-2 text-sm text-subtle">Gönderildi: {formatDate(offer.createdAt)}</p>
           </div>
           <OfferStatusBadge status={offer.status} />
+        </div>
+        <div className="mt-6">
+          <OfferProgress offer={offer} smsUpdates={smsUpdates} />
         </div>
       </div>
 

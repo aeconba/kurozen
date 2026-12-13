@@ -304,6 +304,7 @@ await step("Satıcı çıkış yapınca teklifler bu tarayıcıdan gider, bağla
   await visible(page.getByText("Teklif bulunamadı"));
   await page.goto(trackingLink, { waitUntil: "networkidle" });
   await visible(page.getByRole("heading", { name: TITLE }));
+  await visible(page.getByRole("region", { name: "Teklifin hangi adımda" }).getByText("Gönderildi"));
 });
 
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {

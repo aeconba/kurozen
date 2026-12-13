@@ -12,6 +12,7 @@ import { signOutWithTransition } from "@/lib/sign-out";
 import type { Offer, OfferStatus } from "@/lib/types";
 import { formatPhoneIntl } from "@/lib/validation";
 import { expectedPriceText } from "../offers/offer-summary";
+import { OfferProgressBar } from "../offers/offer-progress";
 import { offerStatusStyle } from "../offers/offer-status-style";
 import { PhotoView } from "../photo";
 import { MyPartRequests } from "../requests/my-part-requests";
@@ -59,6 +60,7 @@ const OfferCard = ({ offer }: { offer: Offer }) => {
         </p>
         <p className="mt-1 line-clamp-2 font-display text-base font-bold leading-snug sm:text-lg">{offer.fields.title}</p>
         {summary && <p className="mt-1 line-clamp-2 text-sm text-muted">{summary}</p>}
+        <OfferProgressBar offer={offer} className="mt-3 max-w-56" />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 sm:hidden">
           <OfferStatusBadge status={offer.status} />
           <span className="text-sm font-semibold tabular-nums">{expectedPriceText(offer.fields)}</span>

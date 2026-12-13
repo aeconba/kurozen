@@ -232,11 +232,32 @@ await step("Satıcı: isteği görür, dahili notu görmez, yanıtlar", async ()
   await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
   await expectVisible(page.getByText("Ekran kartının arka yüzünün fotoğrafını ekler misin?"));
   if (await page.getByText("Fiyat makul, fotoğraf bekleniyor.").count()) throw new Error("dahili not satıcıya görünüyor");
+  const steps = page.getByRole("region", { name: "Teklifin hangi adımda" });
+  await expectVisible(steps.locator('[aria-current="step"]', { hasText: "İnceleme" }));
+  await expectVisible(steps.getByText("Bilgi bekleniyor"));
+  await expectVisible(steps.getByText(/Sıra sende: istediğimiz bilgiyi/));
   await page.getByLabel("Mesajın").fill("Ekledim, arka yüzde çizik yok.");
   await page.locator('input[type="file"]').setInputFiles(photo);
   await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
   await page.getByRole("button", { name: /Yanıtı gönder|Gönder/ }).first().click();
   await expectVisible(page.getByText("İnceleniyor"));
+});
+
+await step("Yönetim: fiyat teklifi verilir, satıcı adım çubuğunda sırasını görür", async () => {
+  await go("/yonetim/teklifler/");
+  await page.getByPlaceholder("No, başlık, bileşen ya da telefon ara").fill(offerNumber);
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  await page.locator("label", { hasText: "Fiyat teklifi ver" }).click();
+  await page.getByLabel("Teklif ettiğin tutar (₺)").fill("25000");
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await expectVisible(page.getByText("Fiyat teklifi verildi").first());
+  await go("/hesabim/");
+  await expectVisible(page.getByRole("img", { name: /İlerleme: 4 adımın 3\. adımı, Fiyat teklifi/ }).first());
+  await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
+  const steps = page.getByRole("region", { name: "Teklifin hangi adımda" });
+  await expectVisible(steps.locator('[aria-current="step"]', { hasText: "Fiyat teklifi" }));
+  await expectVisible(steps.getByText("Sıra sende", { exact: true }));
+  await expectVisible(page.getByRole("button", { name: "Teklifi kabul et" }));
 });
 
 await step("Yönetim: teklif kabul edilir, satıcı tutarı görür", async () => {
@@ -251,6 +272,10 @@ await step("Yönetim: teklif kabul edilir, satıcı tutarı görür", async () =
   await go("/hesabim/");
   await page.getByRole("link", { name: new RegExp(TITLE) }).first().click();
   await expectVisible(page.getByText("26.000"));
+  const steps = page.getByRole("region", { name: "Teklifin hangi adımda" });
+  if (await steps.locator('[aria-current="step"]').count()) throw new Error("kapanan teklifte hâlâ şu anki adım var");
+  await expectVisible(steps.getByText("Kabul edildi"));
+  if (await steps.getByText("Sırada ne var?").count()) throw new Error("kapanan teklifte 'Sırada ne var?' görünüyor");
 });
 
 const LISTING = "E2E Ekran Kartı RX 6600";

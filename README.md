@@ -198,7 +198,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.8.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.8.1". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -230,8 +230,15 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - Yönetim panelinde altta sekme çubuğu var: Genel bakış, Teklifler, İlanlar, Yeni ilan, Menü.
 - **Sistemini sat:** telefonla giriş → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
   1-10 fotoğraf, JPG/PNG/WebP, dosya başına 10 MB) → özet → onay. Form taslağı otomatik kaydedilir.
-- **Teklif takibi:** İnceleniyor / Bilgi bekleniyor / Kabul edildi / Reddedildi; zaman çizelgesi, ek bilgi isteğine
-  yanıt ve ek fotoğraf.
+- **Teklif takibi:** İnceleniyor / Bilgi bekleniyor / Fiyat teklifi verildi / Kabul edildi / Reddedildi; zaman çizelgesi,
+  ek bilgi isteğine yanıt ve ek fotoğraf.
+  - Sayfanın üstünde dört adımlı ilerleme çubuğu: Gönderildi → İnceleme → Fiyat teklifi → Sonuç. Şu anki adım
+    işaretlidir; bilgi beklenirken sarı yanar, sıra satıcıdaysa "Sıra sende" yazar. Altta "Sırada ne var?" satırı bir
+    sonraki adımı anlatır.
+  - İnceleme sırasında reddedilen ya da tutar yazılmadan kabul edilen teklifte "Fiyat teklifi" adımı kesik çizgiyle atlanmış görünür.
+  - "SMS ile de haber veririz" cümlesi yalnızca SMS açıkken ve numara kodla doğrulanmışken çıkar.
+  - Hesabım'daki teklif kartlarında aynı ilerleme dört ince çizgiyle görünür.
+  - Kod: `src/lib/offer-progress.ts` (adımlar), `src/components/offers/offer-progress.tsx` (görünüm).
 - **Yönetim paneli (demo):**
   - Genel bakış: sıradaki işler (en eski en üstte, bekleme süresiyle), teklif hattı, stok özeti, son hareketler.
   - Teklifler: durum sekmeleri, arama, tarih filtresi, sıralama; detayda önceki / sonraki teklif (J / K), Ara /
