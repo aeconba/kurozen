@@ -34,6 +34,7 @@ $routes = [
         'share/image' => 'share_image',
         'auth/config' => 'site_config',
         'admin/audit' => 'admin_audit',
+        'admin/settings' => 'admin_settings_get',
     ],
     'POST' => [
         'auth/login' => 'auth_login',
@@ -54,6 +55,8 @@ $routes = [
         'offers/decide' => 'offers_decide',
         'admin/sms-switch' => 'admin_sms_switch',
         'admin/mail-switch' => 'admin_mail_switch',
+        'admin/settings' => 'admin_settings_save',
+        'admin/mail-test' => 'admin_mail_test',
         'contacts/confirm' => 'contacts_confirm',
         'contacts/start' => 'contacts_start',
         'contacts/link' => 'contacts_link',

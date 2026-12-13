@@ -159,10 +159,16 @@ function customer_logout(): array
     return ['ok' => true];
 }
 
-/** GET auth/config: what this install offers, so the site can show the right sign-in. */
+/** GET auth/config: what this install offers (sign-in, contact links, customer e-mail), for the public site. */
 function site_config(): array
 {
-    return ['sms' => sms_enabled(), 'turnstile' => turnstile_site_key()];
+    return [
+        'sms' => sms_enabled(),
+        'turnstile' => turnstile_site_key(),
+        'whatsapp' => setting('contact_whatsapp'),
+        'googleReview' => setting('contact_google_review'),
+        'mail' => customer_mail_enabled(),
+    ];
 }
 
 /** True when the signed-in customer owns the record (by the number they verified). */

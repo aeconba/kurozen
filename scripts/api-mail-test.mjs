@@ -284,6 +284,36 @@ const moveOffer = async (id, status) => {
   check("ilgi bildirimi alındı e-postası gider", interest.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").some((s) => s.includes("RTX 3070 8 GB")));
 }
 
+// ---- Task 4: settings (event switches, limits, test mail, log)
+{
+  check("müşteri e-postası açık bilgisi sitede görünür", (await stranger.call("auth/config")).data?.mail === true);
+  await ali.call("admin/settings", { body: { events: { "admin-new-offer": { mail: false } } } });
+  const offer2 = (await newOffer(customer)).data?.offer;
+  await wait(300);
+  const mailsForOffer = (number) => smtp.messages.filter((m) => decodeSubject(m.data).includes(number)).length;
+  check("kapatılan olay için e-posta gitmez", Boolean(offer2) && mailsForOffer(offer2.number) === 0);
+  await ali.call("admin/settings", { body: { events: { "admin-new-offer": { mail: true } } } });
+
+  const tested = await ali.call("admin/mail-test", { body: {} });
+  const testMail = lastMail();
+  check("test e-postası yöneticinin adresine gider", tested.status === 200 && Boolean(testMail) && testMail.to[0] === "ali@ornek.com" && decodeSubject(testMail.data).includes("Test"), JSON.stringify(tested));
+  check("ziyaretçi test e-postası gönderemez", (await stranger.call("admin/mail-test", { body: {} })).status === 401);
+
+  await ali.call("admin/settings", { body: { limits: { mailHourly: 1 } } });
+  const before = smtp.messages.length;
+  await ali.call("admin/mail-test", { body: {} });
+  check("panelden düşürülen saatlik sınır uygulanır", smtp.messages.length === before);
+  await ali.call("admin/settings", { body: { limits: { mailHourly: 1000 } } });
+
+  await smtp.close();
+  await ali.call("admin/mail-test", { body: {} });
+  const settings = await ali.call("admin/settings");
+  check("SMTP hatası ayar günlüğünde görünür", settings.data?.log?.some((l) => l.channel === "mail" && l.status === "failed" && l.purpose === "mail-test" && l.record === null));
+  smtp = await startFakeSmtp(2525);
+  const audit = JSON.stringify((await ali.call("admin/audit")).data ?? {});
+  check("test e-postası işlem geçmişine yazılır", audit.includes("eposta-test"));
+}
+
 await smtp.close();
 if (failures > 0) {
   console.log(`\n${failures} kontrol başarısız.`);

@@ -407,6 +407,44 @@ const lastTry = browser();
 const lockedLogin = await lastTry.call("auth/login", { body: { username: "atakananilates", password: "AtakanYeni-2028" } });
 check("yeniden şifre girmek kod tahminini sıfırlamaz (hesap kilitlenir)", codeStatus === 429 || lockedLogin.status === 429, `${codeStatus}/${lockedLogin.status}`);
 
+// ---- settings: contact links, event switches, limits
+{
+  check("ziyaretçi ayarları göremez", (await outsider.call("admin/settings")).status === 401);
+  check("ziyaretçi ayarları değiştiremez", (await outsider.call("admin/settings", { body: { contact: { whatsapp: "905321234567" } } })).status === 401);
+  const initial = await ali.call("admin/settings");
+  check(
+    "ayarlar olay listesini varsayılanlarla verir",
+    initial.status === 200 && initial.data.events.length === 13
+      && initial.data.events.find((e) => e.key === "offer-received")?.sms === false && initial.data.events.find((e) => e.key === "offer-price")?.sms === true
+      && initial.data.events.find((e) => e.key === "admin-new-offer")?.audience === "admin",
+    JSON.stringify(initial.data?.events?.[0]),
+  );
+  check("ayarlarda SMS ve e-posta durumu var", typeof initial.data?.sms?.configured === "boolean" && typeof initial.data?.mail?.configured === "boolean" && Array.isArray(initial.data?.log));
+  check("varsayılan sınırlar", initial.data?.limits?.smsDaily === 300 && initial.data?.limits?.mailHourly === 60, JSON.stringify(initial.data?.limits));
+  check("hatalı WhatsApp reddedilir", (await ali.call("admin/settings", { body: { contact: { whatsapp: "05321234567" } } })).status === 422);
+  const saved = await ali.call("admin/settings", { body: { contact: { whatsapp: "905321234567" } } });
+  check("WhatsApp kaydedilir ve sitede görünür", saved.status === 200 && saved.data.contact.whatsapp === "905321234567" && (await outsider.call("auth/config")).data.whatsapp === "905321234567");
+  check("Google dışı bağlantı reddedilir", (await ali.call("admin/settings", { body: { contact: { googleReview: "https://evil.example/g.page" } } })).status === 422);
+  check("http Google bağlantısı reddedilir", (await ali.call("admin/settings", { body: { contact: { googleReview: "http://g.page/r/abc/review" } } })).status === 422);
+  check("Google alt alan adı taklidi reddedilir", (await ali.call("admin/settings", { body: { contact: { googleReview: "https://g.page.evil.example/r" } } })).status === 422);
+  await ali.call("admin/settings", { body: { contact: { googleReview: "https://g.page/r/abc/review" } } });
+  check("Google bağlantısı kaydedilir", (await outsider.call("auth/config")).data.googleReview === "https://g.page/r/abc/review");
+  check("WhatsApp ayrı kaydedilince Google korunur", (await outsider.call("auth/config")).data.whatsapp === "905321234567");
+  await ali.call("admin/settings", { body: { contact: { whatsapp: "" } } });
+  check("boş değer ayarı siler", (await outsider.call("auth/config")).data.whatsapp === null);
+  check("müşteri e-postası kapalı bilgisi", (await outsider.call("auth/config")).data.mail === false);
+  const events = (await ali.call("admin/settings", { body: { events: { "offer-price": { mail: false } } } })).data.events;
+  check("olay anahtarı kaydedilir", events.find((e) => e.key === "offer-price").mail === false && events.find((e) => e.key === "offer-price").sms === true);
+  check("SMS sınırı panelden değişir", (await ali.call("admin/settings", { body: { limits: { smsDaily: 50 } } })).data.limits.smsDaily === 50);
+  check("aralık dışı sınır reddedilir", (await ali.call("admin/settings", { body: { limits: { mailHourly: 0 } } })).status === 422);
+  check("kesirli sınır reddedilir", (await ali.call("admin/settings", { body: { limits: { smsDaily: 2.5 } } })).status === 422);
+  check("bilinmeyen olay reddedilir", (await ali.call("admin/settings", { body: { events: { uydurma: { sms: true } } } })).status === 422);
+  check("olay değeri açık/kapalı olmalı", (await ali.call("admin/settings", { body: { events: { "offer-price": { sms: "evet" } } } })).status === 422);
+  check("e-posta ayarsızken test e-postası gönderilemez", (await ali.call("admin/mail-test", { body: {} })).status === 422);
+  const audit = JSON.stringify((await ali.call("admin/audit")).data ?? {});
+  check("ayar değişiklikleri işlem geçmişine yazılır", audit.includes("ayar-iletisim") && audit.includes("ayar-bildirim"));
+}
+
 // ---- rate limit
 const brute = browser();
 let last = 0;

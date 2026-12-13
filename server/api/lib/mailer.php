@@ -215,9 +215,14 @@ function mail_deliver(string $to, string $subject, string $text, ?string $html =
     return [$ok, $ok ? 'mail' : 'mail() başarısız'];
 }
 
+/** The panel's limit, else config.php's, else the default. */
 function mail_hourly_limit(): int
 {
-    $limit = config()['mail']['hourly_limit'] ?? MAIL_HOURLY_LIMIT;
+    $stored = setting('mail_hourly_limit');
+    if ($stored !== null && ctype_digit($stored) && (int) $stored > 0) {
+        return (int) $stored;
+    }
+    $limit = mail_config()['hourly_limit'] ?? MAIL_HOURLY_LIMIT;
     return is_int($limit) && $limit > 0 ? $limit : MAIL_HOURLY_LIMIT;
 }
 

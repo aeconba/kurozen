@@ -73,6 +73,17 @@ function admin_sms_switch(): array
     return ['sms' => sms_status()];
 }
 
+/** The panel's limit, else config.php's, else the default. */
+function sms_daily_limit(): int
+{
+    $stored = setting('sms_daily_limit');
+    if ($stored !== null && ctype_digit($stored) && (int) $stored > 0) {
+        return (int) $stored;
+    }
+    $configured = sms_config()['daily_limit'] ?? null;
+    return is_int($configured) && $configured > 0 ? $configured : SMS_DAILY_LIMIT_DEFAULT;
+}
+
 /** SMS goes only to Turkish mobile numbers (5xx xxx xx xx); the provider is a Turkish operator. */
 function sms_reachable(?string $phone): bool
 {
@@ -106,8 +117,7 @@ function send_sms(string $phone, string $text, string $purpose, ?string $recordR
     if (!sms_enabled() || !sms_reachable($phone)) {
         return false;
     }
-    $limit = (int) (sms_config()['daily_limit'] ?? SMS_DAILY_LIMIT_DEFAULT);
-    if (notifications_since('sms', 86400) >= $limit) {
+    if (notifications_since('sms', 86400) >= sms_daily_limit()) {
         log_notification('sms', $purpose, $recordRef, $phone, 'skipped', 'Günlük SMS sınırı doldu');
         return false;
     }
@@ -220,17 +230,167 @@ function flush_notifications(): void
     }
 }
 
-/** Latest SMS result per record, for the admin panel ("SMS gönderildi 14:02"). */
+/** Latest send results per record, for the admin panel ("SMS gönderildi 14:02"). */
 function recent_notifications(): array
 {
     $rows = db()->query("SELECT channel, purpose, record_ref, status, detail, created_at FROM notifications
         WHERE record_ref IS NOT NULL ORDER BY id DESC LIMIT 300")->fetchAll();
-    return array_map(static fn (array $row): array => [
+    return array_map('notification_view', $rows);
+}
+
+function notification_view(array $row): array
+{
+    return [
         'channel' => $row['channel'],
         'purpose' => $row['purpose'],
         'record' => $row['record_ref'],
         'status' => $row['status'],
         'detail' => (string) $row['detail'],
         'at' => gmdate('Y-m-d\TH:i:s\Z', strtotime($row['created_at'] . ' UTC')),
-    ], $rows);
+    ];
+}
+
+/* -------------------------------- Settings ------------------------------- */
+
+const GOOGLE_REVIEW_HOSTS = ['google.com', 'www.google.com', 'search.google.com', 'maps.google.com', 'g.page', 'maps.app.goo.gl'];
+
+/** GET admin/settings: contact links, channel status, limits, event switches and the latest 50 sends. */
+function admin_settings_get(): array
+{
+    require_user();
+    return settings_view();
+}
+
+function settings_view(): array
+{
+    $events = [];
+    foreach (NOTIFY_EVENTS as $key => [$label, $audience]) {
+        $events[] = ['key' => $key, 'label' => $label, 'audience' => $audience, 'sms' => event_channel_on($key, 'sms'), 'mail' => event_channel_on($key, 'mail')];
+    }
+    $log = db()->query('SELECT channel, purpose, record_ref, status, detail, created_at FROM notifications ORDER BY id DESC LIMIT 50')->fetchAll();
+    return [
+        'contact' => ['whatsapp' => setting('contact_whatsapp'), 'googleReview' => setting('contact_google_review')],
+        'sms' => sms_status(),
+        'mail' => mail_status(),
+        'limits' => ['smsDaily' => sms_daily_limit(), 'mailHourly' => mail_hourly_limit()],
+        'events' => $events,
+        'log' => array_map('notification_view', $log),
+    ];
+}
+
+/** A Google review link: https on a Google host, no user, password or port, at most 300 characters. */
+function valid_google_review(string $url): bool
+{
+    if (strlen($url) > 300 || !str_starts_with($url, 'https://') || preg_match('/[\s<>"\\\\\x00-\x1f\x7f]/', $url) === 1) {
+        return false;
+    }
+    $parts = parse_url($url);
+    return is_array($parts) && ($parts['scheme'] ?? '') === 'https' && !isset($parts['user']) && !isset($parts['pass']) && !isset($parts['port'])
+        && in_array(strtolower((string) ($parts['host'] ?? '')), GOOGLE_REVIEW_HOSTS, true);
+}
+
+/**
+ * POST admin/settings {contact?, limits?, events?}: everything is checked first and then saved together, so a
+ * bad value never leaves half a change behind.
+ */
+function admin_settings_save(): array
+{
+    require_user();
+    $in = input();
+    $writes = [];
+    $deletes = [];
+    $contact = $in['contact'] ?? null;
+    if ($contact !== null) {
+        if (!is_array($contact)) {
+            throw new HttpError(400, 'Geçersiz istek.');
+        }
+        if (array_key_exists('whatsapp', $contact)) {
+            $number = is_string($contact['whatsapp']) ? trim($contact['whatsapp']) : null;
+            if ($number === null || ($number !== '' && preg_match('/^905\d{9}$/', $number) !== 1)) {
+                throw new HttpError(422, 'WhatsApp numarasını 905xxxxxxxxx biçiminde yaz.');
+            }
+            $number === '' ? $deletes[] = 'contact_whatsapp' : $writes['contact_whatsapp'] = $number;
+        }
+        if (array_key_exists('googleReview', $contact)) {
+            $url = is_string($contact['googleReview']) ? trim($contact['googleReview']) : null;
+            if ($url === null || ($url !== '' && !valid_google_review($url))) {
+                throw new HttpError(422, 'Google bağlantısı google.com, g.page ya da maps.app.goo.gl adresi olmalı.');
+            }
+            $url === '' ? $deletes[] = 'contact_google_review' : $writes['contact_google_review'] = $url;
+        }
+    }
+    $limits = $in['limits'] ?? null;
+    if ($limits !== null) {
+        if (!is_array($limits)) {
+            throw new HttpError(400, 'Geçersiz istek.');
+        }
+        foreach (['smsDaily' => ['sms_daily_limit', 5000, 'Günlük SMS sınırı 1 ile 5000 arasında olmalı.'], 'mailHourly' => ['mail_hourly_limit', 1000, 'Saatlik e-posta sınırı 1 ile 1000 arasında olmalı.']] as $key => [$name, $max, $message]) {
+            if (!array_key_exists($key, $limits)) {
+                continue;
+            }
+            $value = $limits[$key];
+            if (!is_int($value) || $value < 1 || $value > $max) {
+                throw new HttpError(422, $message);
+            }
+            $writes[$name] = (string) $value;
+        }
+    }
+    $events = $in['events'] ?? null;
+    if ($events !== null) {
+        if (!is_array($events)) {
+            throw new HttpError(400, 'Geçersiz istek.');
+        }
+        foreach ($events as $event => $channels) {
+            if (!is_string($event) || !isset(NOTIFY_EVENTS[$event]) || !is_array($channels)) {
+                throw new HttpError(422, 'Bilinmeyen bildirim olayı.');
+            }
+            foreach ($channels as $channel => $on) {
+                if (!in_array($channel, ['sms', 'mail'], true) || !is_bool($on)) {
+                    throw new HttpError(422, 'Bildirim anahtarı açık ya da kapalı olmalı.');
+                }
+                $writes["notify.$event.$channel"] = $on ? '1' : '0';
+            }
+        }
+    }
+    $pdo = db();
+    $save = $pdo->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+    $drop = $pdo->prepare('DELETE FROM settings WHERE name = ?');
+    $pdo->beginTransaction();
+    try {
+        foreach ($writes as $name => $value) {
+            $save->execute([$name, $value]);
+        }
+        foreach ($deletes as $name) {
+            $drop->execute([$name]);
+        }
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+    if ($contact !== null) {
+        audit('ayar-iletisim');
+    }
+    if ($limits !== null || $events !== null) {
+        audit('ayar-bildirim', '', implode(', ', array_keys(array_filter($writes, static fn (string $name): bool => !str_starts_with($name, 'contact_'), ARRAY_FILTER_USE_KEY))));
+    }
+    return settings_view();
+}
+
+/** POST admin/mail-test: a test e-mail to the signed-in admin's own address. */
+function admin_mail_test(): array
+{
+    $user = require_user();
+    if (!mail_configured()) {
+        throw new HttpError(422, 'E-posta ayarlı değil. config.php içindeki mail bölümünü doldur.');
+    }
+    $email = (string) ($user['email'] ?? '');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        throw new HttpError(422, 'Önce Kullanıcılar sayfasından profiline e-posta ekle.');
+    }
+    rate_limit('mail-test', 10, 3600);
+    $text = "Merhaba,\n\nBu, Kurozen Gear yönetim panelinden gönderilen bir test e-postası. Bunu görüyorsan e-posta ayarların çalışıyor.\n\nİsteyen: " . $user['display_name'];
+    $sent = send_email('mail-test', null, $email, 'Test e-postası: Kurozen Gear', $text, mail_html($text, null, null, ADMIN_MAIL_FOOTER));
+    audit('eposta-test', '', $sent ? 'gönderildi' : 'gönderilemedi');
+    return ['sent' => $sent];
 }
