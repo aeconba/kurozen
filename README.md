@@ -267,7 +267,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.11.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.11.1". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -322,6 +322,8 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   birimleri işaretsiz, not). Yönetim → **Sistem talepleri** (kısayol G Y)'nde yönetici kısa bir öneri metni yazar ve en
   fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de ya da (SMS kapalıyken) takip bağlantısıyla
   `/hesabim/sistem/` sayfasında görür. Sonradan satılan ilan "Satıldı" etiketiyle kalır, kaldırılan ilan görünmez.
+  Forma ana sayfadaki "Ne alacağını bilmiyor musun?" kutusundan, ilanlar listesinin altındaki kutudan, mobil menüden
+  ve footer'dan (Satış → Bana Sistem Topla) gidilir.
 - **Mobil:**
   - Sayfa büyütme / küçültme kapalı (işletme sahibinin tercihi; `src/app/layout.tsx` → `viewport`, iOS için
     `src/lib/theme.ts`). Fotoğraflar tam ekran görüntüleyicide iki parmakla ya da çift dokunuşla yine büyütülebilir.

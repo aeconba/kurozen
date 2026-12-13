@@ -653,6 +653,22 @@ await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi
   await expectVisible(page.getByRole("link", { name: picked }));
 });
 
+await step("Sistem topla bağlantısı: ana sayfa, ilanlar, mobil menü", async () => {
+  const opens = async (link) => {
+    await link.click();
+    await page.waitForURL(/\/sistem-topla\/$/);
+  };
+  await go("/");
+  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla" }));
+  await go("/ilanlar/");
+  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla" }));
+  await page.setViewportSize({ width: 375, height: 800 });
+  await go("/");
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  await opens(page.getByRole("navigation", { name: "Mobil menü" }).getByRole("link", { name: "Bana sistem topla" }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
 await step("Mobil menü açılır, Escape ile kapanır", async () => {
   await page.setViewportSize({ width: 375, height: 800 });
   await go("/");

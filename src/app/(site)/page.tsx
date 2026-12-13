@@ -14,6 +14,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mark } from "@/components/brand";
+import { BuildPromo } from "@/components/builds/build-promo";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
 import { RecentlyViewed } from "@/components/listings/recently-viewed";
@@ -165,6 +166,11 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
+          <BuildPromo
+            className="mt-4"
+            title="Ne alacağını bilmiyor musun?"
+            text="Bütçeni ve ne için kullanacağını söyle, eldeki ilanlardan sana uygun bir sistem önerelim. Almak zorunda değilsin."
+          />
         </Container>
       </section>
 

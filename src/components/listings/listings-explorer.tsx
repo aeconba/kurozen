@@ -30,6 +30,7 @@ import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmptyState } from "../ui/states";
+import { BuildPromo } from "../builds/build-promo";
 import { inputClass } from "../ui/styles";
 import { CategoryIcon, GroupIcon } from "./category-tiles";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
@@ -718,14 +719,17 @@ export const ListingsExplorer = () => {
               {results.some((listing) => listing.isSample) && (
                 <p className="mt-6 text-xs text-subtle">&ldquo;Örnek&rdquo; etiketli ilanlar demo amaçlıdır, satışta değildir.</p>
               )}
-              <div className="mt-10 flex flex-col gap-4 rounded-xl border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-display font-bold">Aradığını bulamadın mı?</p>
-                  <p className="mt-1 text-sm text-muted">Talep bırak, aradığın ürün elimize geçince sana haber verelim.</p>
+              <div className="mt-10 flex flex-col gap-4">
+                <div className="flex flex-col gap-4 rounded-xl border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-display font-bold">Aradığını bulamadın mı?</p>
+                    <p className="mt-1 text-sm text-muted">Talep bırak, aradığın ürün elimize geçince sana haber verelim.</p>
+                  </div>
+                  <ButtonLink href={requestHref} variant="secondary" className="shrink-0">
+                    Bu parçayı arıyorum
+                  </ButtonLink>
                 </div>
-                <ButtonLink href={requestHref} variant="secondary" className="shrink-0">
-                  Bu parçayı arıyorum
-                </ButtonLink>
+                <BuildPromo title="Hangi parçaları alacağını bilemedin mi?" text="Bütçeni ve ne için kullanacağını yaz, ilanlardan sana uygun sistemi önerelim." />
               </div>
             </>
           )}

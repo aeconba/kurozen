@@ -133,6 +133,18 @@ export const SiteHeader = () => {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link
+                href="/sistem-topla/"
+                aria-current={isActive(pathname, "/sistem-topla/") ? "page" : undefined}
+                className={cn(
+                  "flex h-12 items-center border-b border-line font-display text-base font-semibold",
+                  isActive(pathname, "/sistem-topla/") ? "text-fg" : "text-muted",
+                )}
+              >
+                Bana sistem topla
+              </Link>
+            </li>
           </ul>
           <div className="flex flex-wrap gap-2 py-4">
             <ButtonLink href="/sistemini-sat/" className="flex-1">
