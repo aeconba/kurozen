@@ -1,6 +1,6 @@
 {
   "name": "kurozen-gear",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Kurozen Gear demo web sitesi: ilanlar, sistemini sat akışı ve demo yönetim paneli.",
   "scripts": {

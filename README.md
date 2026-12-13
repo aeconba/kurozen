@@ -106,6 +106,7 @@ yalnızca `config.php`'ye yazılır; panelde görünmez, kimseyle paylaşılmama
 | İlgi bildirimi alındı | Ziyaretçi | kapalı | açık |
 | Parça talebi alındı | Talep sahibi | kapalı | açık |
 | Aranan parça bulundu | Talep sahibi | açık | açık |
+| Fiyat alarmı: fiyat düştü | Alarmı kuran | açık | açık |
 | Yeni teklif / yeni ilgi / yeni parça talebi | Yöneticiler | kapalı | açık |
 | Satıcı bilgi isteğini yanıtladı / fiyat teklifine karar verdi | Yöneticiler | kapalı | açık |
 
@@ -113,6 +114,11 @@ Giriş kodu SMS'i bu tablonun dışındadır; SMS açıksa her zaman gider. "Ara
 yönetici **Parça talepleri** sayfasında eşleşen ilanın yanındaki **Haber ver**'e basar (aynı talep–ilan için bir kez;
 SMS ve e-postadan hangisi ulaşabiliyorsa). Yönetici SMS'leri, **Kullanıcılar** sayfasında cep telefonunu yazan ve
 "Yeni kayıtlar için bana bildirim gönder" kutusunu işaretleyen yöneticilere gider.
+
+"Fiyat alarmı: fiyat düştü", yönetici yayındaki ya da rezerve bir ilanın fiyatını düşürüp kaydedince gider: alarmın
+kurulduğu fiyatın altına inen her alarma bir kez (SMS koduyla doğrulanmış numaraya ya da doğrulanmış e-posta
+adresine). Satılan, gizlenen ya da taslaktaki ilan için gönderilmez. Alarmlar `price_alerts` tablosunda durur; numara
+ve e-posta kişisel veridir, yalnızca bu bildirim için kullanılır ve alarm kaldırılınca silinir.
 
 **NetGSM:** NetGSM'de bir hesap açıp gönderici adı (başlık) onaylatın, API kullanıcısı / şifresi oluşturun. Sonra
 `config.php` içine şunu ekleyin (değerleri kendiniz yazın, kimseyle paylaşmayın):
@@ -248,7 +254,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.9.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.10.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -271,6 +277,25 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     `stok=hemen`, `satilanlar=1`, `sirala`. Örnek: `/ilanlar/?grup=aksesuar&marka=logitech&ozellik=kutulu`.
   - Detay sayfasında galeri, marka, kutu / fatura / garanti rozetleri, özellikler, "İlgileniyorum" formu, Instagram DM,
     bağlantı kopyalama.
+  - **Ayrıntılı filtreler:** her kategorinin kendi alanları var (telefonda depolama, RAM, batarya sağlığı, IMEI kaydı;
+    ekran kartında yonga, bellek, güç bağlantısı; dizüstünde işlemci, RAM, ekran, dokunmatik… toplam 25 kategori).
+    Kategori seçilince filtre panelinde o kategorilerin ortak alanları çıkar: seçim listeleri, en az / en çok aralığı ve
+    hazır çipler (ör. 16 GB, %90+), evet / hayır anahtarları. Adres çubuğunda `a.<alan>=` olarak durur, ör.
+    `/ilanlar/?kategori=dizustu&a.ramGb=16-&a.touchscreen=1`. Bilgisi girilmemiş ilanlar o filtrede gösterilmez ve
+    kaç tane olduğu yazar. Alanlar yönetimde ilan düzenleyicinin "Ayrıntılar" bölümünde girilir (hepsi isteğe bağlı) ve
+    ilan sayfasının özellik tablosunda görünür.
+  - **Fiyat geçmişi:** yönetici fiyatı düşürünce kartta ve ilan sayfasında 14 gün boyunca "Fiyatı düştü" rozeti ve
+    üstü çizili önceki fiyat görünür. Önceki fiyatı sunucu kendisi hesaplar; fiyat artınca rozet kalkar.
+  - **Favorilerde düşüş:** favoriye eklendiğinden beri fiyatı düşen ilanda "Eklediğinden beri ₺… düştü" yazar.
+  - **Son baktıkların:** son 8 ilan ilanlar sayfasında, ana sayfada ve ilan sayfasının altında şerit olarak görünür.
+  - **Karşılaştırma:** kartta ve ilan sayfasında "Karşılaştır" ile en fazla 3 ilan seçilir; altta çıkan çubuktan
+    `/karsilastir/` sayfasına gidilir. Tabloda fiyat, kondisyon, marka, kategori ve ayrıntı alanları yan yana; farklı
+    satırlar vurgulu.
+  - **Fiyat alarmı (sunucu sürümü):** ilan sayfasında fiyatın altında "Fiyat düşerse haber ver". SMS açıksa ve
+    giriş yapılmışsa tek dokunuşla SMS alarmı kurulur; müşteri e-postası açıksa e-posta adresiyle kurulur (ilk seferde
+    doğrulama bağlantısı gider). İkisi de kapalıysa ve demo sürümde düğme görünmez. Alarmlar Hesabım'da "Fiyat
+    alarmlarım" altında listelenir ve kaldırılabilir. Son baktıkların, karşılaştırma ve favori fiyatları yalnızca
+    tarayıcıda tutulur.
 - **Mobil:**
   - Sayfa büyütme / küçültme kapalı (işletme sahibinin tercihi; `src/app/layout.tsx` → `viewport`, iOS için
     `src/lib/theme.ts`). Fotoğraflar tam ekran görüntüleyicide iki parmakla ya da çift dokunuşla yine büyütülebilir.
@@ -326,6 +351,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 | SSS | `src/content/faq.ts` |
 | Yasal metinler | `src/content/legal.tsx`, sayfa listesi ve "gerekli mi" notları `src/content/legal-index.ts` |
 | Örnek ilanlar ve teklifler | `src/lib/seed.ts` |
+| İlan ayrıntı alanları (kategori başına alanlar, seçenekler, birimler, çipler) | `server/api/lib/attributes.json`: site ve sunucu aynı dosyayı kullanır. |
 | Renkler, yazı tipleri | `src/app/globals.css` |
 | Hakkımızda metni ("Hikâyemiz" yer tutucusu) | `src/app/(site)/hakkimizda/page.tsx` |
 

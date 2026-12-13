@@ -42,12 +42,13 @@ const kvkk = (
     <h2>2. İşlenen kişisel veriler</h2>
     <ul>
       <li>
-        <strong>Kimlik ve iletişim:</strong> cep telefonu numarası; ilgi bildirimi formunda paylaşırsan adın.
+        <strong>Kimlik ve iletişim:</strong> cep telefonu numarası; ilgi bildirimi formunda paylaşırsan adın; formlarda ya da
+        fiyat alarmında isteğe bağlı olarak yazarsan e-posta adresin.
       </li>
       <li>
         <strong>Müşteri işlem bilgileri:</strong> teklif formunda girdiğin cihaz bilgileri, kullanım durumu, beklediğin fiyat,
         açıklamalar, teklif geçmişi ve yazışmalar; ilan sayfalarından gönderdiğin ilgi bildirimleri; parça talebi
-        formunda yazdığın aradığın parça, bütçe ve notlar.
+        formunda yazdığın aradığın parça, bütçe ve notlar; fiyat alarmı kurduğun ilan ve alarmın kurulduğu fiyat.
       </li>
       <li>
         <strong>Görsel kayıtlar:</strong> teklif için yüklediğin cihaz fotoğrafları. Fotoğraflarda yüzünün, adresinin ya da
@@ -74,6 +75,7 @@ const kvkk = (
       <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (SMS bildirimi açıksa teklifinin durumu değiştiğinde doğrulanmış numarana kısa bir bilgilendirme mesajı gönderilmesi),</li>
       <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
       <li>Parça taleplerinde aradığın ürün bulunduğunda seninle telefonla ya da SMS ile iletişime geçilmesi,</li>
+      <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde doğrulanmış numarana ya da e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında bu kayıt silinir),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
