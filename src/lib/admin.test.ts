@@ -12,6 +12,7 @@ import {
   workQueue,
 } from "./admin";
 import { addSellerReply, changeOfferStatus, createOffer, duplicateListing, emptyDb } from "./domain";
+import { categories } from "./labels";
 import { seedDb } from "./seed";
 import { emptyOfferFields } from "./validation";
 
@@ -186,7 +187,7 @@ describe("stockByCategory", () => {
     const psu = stock.find((row) => row.category === "guc-kaynagi")!;
     expect(psu.inHand).toBe(0);
     expect(psu.sold).toBe(1);
-    expect(stock.map((row) => row.category)).toHaveLength(9);
+    expect(stock.map((row) => row.category)).toHaveLength(categories.length);
   });
 });
 

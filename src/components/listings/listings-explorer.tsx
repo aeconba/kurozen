@@ -1,43 +1,341 @@
 "use client";
 
-import { PackageSearch, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, LayoutGrid, PackageSearch, Rows3, Search, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useDb } from "@/lib/client-store";
-import { isPublic, queryListings, type ListingQuery, type ListingSort } from "@/lib/domain";
-import { categories, categoryLabel, conditionLabel, conditions, formatPrice } from "@/lib/labels";
-import type { ListingCategory, ListingCondition } from "@/lib/types";
+import {
+  brandKey,
+  isPublic,
+  listingExtras,
+  listingFacets,
+  queryListings,
+  type ListingExtra,
+  type ListingFacets,
+  type ListingQuery,
+  type ListingSort,
+} from "@/lib/domain";
+import { categories, categoryGroups, categoryLabel, conditionLabel, conditions, formatPrice } from "@/lib/labels";
+import type { CategoryGroup, ListingCategory, ListingCondition } from "@/lib/types";
+import { usePhone } from "@/lib/use-media";
 import { parsePrice } from "@/lib/validation";
 import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
+import { Dialog } from "../ui/dialog";
 import { EmptyState } from "../ui/states";
 import { inputClass } from "../ui/styles";
-import { CategoryPicker } from "./category-tiles";
+import { CategoryIcon, GroupIcon } from "./category-tiles";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
+
+/* --------------------------------- URL state -------------------------------- */
 
 const sortLabels: Record<ListingSort, string> = {
   yeni: "En yeni",
+  eski: "En eski",
   "fiyat-artan": "Fiyat: düşükten yükseğe",
   "fiyat-azalan": "Fiyat: yüksekten düşüğe",
 };
 
+const extraLabel: Record<ListingExtra, string> = { kutulu: "Kutusu var", faturali: "Faturası var", garantili: "Garantisi devam ediyor" };
+const extraChip: Record<ListingExtra, string> = { kutulu: "Kutulu", faturali: "Faturalı", garantili: "Garantili" };
+
+const list = (value: string | null) => (value ? value.split(",").map((item) => item.trim()).filter(Boolean) : []);
+const only = <T extends string>(values: string[], allowed: readonly T[]) =>
+  [...new Set(values)].filter((value): value is T => (allowed as readonly string[]).includes(value));
+
 const readQuery = (params: URLSearchParams): ListingQuery => {
-  const category = params.get("kategori");
-  const condition = params.get("durum");
+  const group = categoryGroups.find((item) => item.id === params.get("grup"));
+  const picked = only(list(params.get("kategori")), categories);
   const sort = params.get("sirala");
   return {
     q: params.get("q") ?? "",
-    category: categories.includes(category as ListingCategory) ? (category as ListingCategory) : "",
-    condition: conditions.includes(condition as ListingCondition) ? (condition as ListingCondition) : "",
+    categories: picked.length > 0 ? picked : (group?.categories ?? []),
+    conditions: only(list(params.get("durum")), conditions),
+    brands: [...new Set(list(params.get("marka")).map(brandKey).filter(Boolean))].slice(0, 20),
+    extras: only(list(params.get("ozellik")), listingExtras),
     minPrice: parsePrice(params.get("min") ?? ""),
     maxPrice: parsePrice(params.get("max") ?? ""),
+    availableOnly: params.get("stok") === "hemen",
     includeSold: params.get("satilanlar") === "1",
     sort: sort && sort in sortLabels ? (sort as ListingSort) : "yeni",
   };
 };
 
-const hasFilters = (query: ListingQuery) =>
-  Boolean(query.q || query.category || query.condition || query.minPrice || query.maxPrice || query.includeSold);
+/** The group whose categories are exactly the chosen ones, if any. */
+const wholeGroup = (picked: ListingCategory[]) =>
+  categoryGroups.find(
+    (group) => group.categories.length === picked.length && group.categories.every((category) => picked.includes(category)),
+  );
+
+const activeCount = (query: ListingQuery) =>
+  (query.categories.length > 0 ? 1 : 0) +
+  query.conditions.length +
+  query.brands.length +
+  query.extras.length +
+  (query.minPrice || query.maxPrice ? 1 : 0) +
+  (query.availableOnly ? 1 : 0) +
+  (query.includeSold ? 1 : 0);
+
+const VIEW_KEY = "kurozen:ilan-gorunum";
+type View = "kompakt" | "genis";
+
+/* ------------------------------- Filter pieces ------------------------------ */
+
+const Section = ({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) => (
+  <fieldset className="min-w-0 border-t border-line pt-5 first:border-t-0 first:pt-0">
+    <div className="flex items-center justify-between gap-3">
+      <legend className="eyebrow float-left">{title}</legend>
+      {action}
+    </div>
+    <div className="clear-both mt-3">{children}</div>
+  </fieldset>
+);
+
+const Check = ({
+  checked,
+  indeterminate = false,
+  onChange,
+  count,
+  children,
+  className,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: (checked: boolean) => void;
+  count?: number;
+  children: ReactNode;
+  className?: string;
+}) => {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  const empty = count === 0 && !checked;
+  return (
+    <label
+      className={cn(
+        "flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-md px-1 text-sm transition-colors hover:bg-surface sm:min-h-9",
+        empty ? "text-subtle" : "text-fg",
+        className,
+      )}
+    >
+      <input
+        ref={ref}
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="size-[18px] shrink-0 cursor-pointer accent-[var(--fg)]"
+      />
+      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      {count !== undefined && <span className="shrink-0 text-xs tabular-nums text-subtle">{count}</span>}
+    </label>
+  );
+};
+
+const CategoryTree = ({
+  picked,
+  counts,
+  onChange,
+}: {
+  picked: ListingCategory[];
+  counts: ListingFacets["categories"] | null;
+  onChange: (next: ListingCategory[]) => void;
+}) => {
+  const [open, setOpen] = useState<Set<CategoryGroup>>(
+    () => new Set(categoryGroups.filter((group) => group.categories.some((category) => picked.includes(category))).map((group) => group.id)),
+  );
+  // Groups chosen from outside (quick chips, links) open up; nothing closes by itself.
+  const pickedKey = picked.join(",");
+  useEffect(() => {
+    const withPicks = categoryGroups.filter((group) => group.categories.some((category) => pickedKey.split(",").includes(category)));
+    if (withPicks.length === 0) return;
+    setOpen((current) => (withPicks.every((group) => current.has(group.id)) ? current : new Set([...current, ...withPicks.map((group) => group.id)])));
+  }, [pickedKey]);
+  const toggleOpen = (id: CategoryGroup) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <ul className="flex flex-col">
+      {categoryGroups.map((group) => {
+        const chosen = group.categories.filter((category) => picked.includes(category));
+        const total = counts ? group.categories.reduce((sum, category) => sum + (counts[category] ?? 0), 0) : undefined;
+        const single = group.categories.length === 1;
+        const expanded = open.has(group.id) && !single;
+        const listId = `kategori-${group.id}`;
+        return (
+          <li key={group.id}>
+            <div className="flex items-center gap-1">
+              <Check
+                className="flex-1 font-medium"
+                checked={chosen.length === group.categories.length}
+                indeterminate={chosen.length > 0 && chosen.length < group.categories.length}
+                count={total}
+                onChange={(checked) =>
+                  onChange(
+                    checked
+                      ? [...new Set([...picked, ...group.categories])]
+                      : picked.filter((category) => !group.categories.includes(category)),
+                  )
+                }
+              >
+                <GroupIcon group={group.id} className="size-4 shrink-0 text-muted" />
+                <span className="truncate">{group.label}</span>
+              </Check>
+              {!single && (
+                <button
+                  type="button"
+                  onClick={() => toggleOpen(group.id)}
+                  aria-expanded={expanded}
+                  aria-controls={listId}
+                  aria-label={`${group.label}: alt kategoriler`}
+                  className="grid size-11 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-surface hover:text-fg sm:size-9"
+                >
+                  <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} aria-hidden />
+                </button>
+              )}
+            </div>
+            {!single && (
+              <ul id={listId} hidden={!expanded} className="mb-1 ml-3 border-l border-line pl-3">
+                {group.categories.map((category) => (
+                  <li key={category}>
+                    <Check
+                      checked={picked.includes(category)}
+                      count={counts ? (counts[category] ?? 0) : undefined}
+                      onChange={(checked) =>
+                        onChange(checked ? [...picked, category] : picked.filter((item) => item !== category))
+                      }
+                    >
+                      <CategoryIcon category={category} className="size-4 shrink-0 text-subtle" />
+                      <span className="truncate">{categoryLabel[category]}</span>
+                    </Check>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+const BrandList = ({
+  brands,
+  picked,
+  onChange,
+}: {
+  brands: ListingFacets["brands"];
+  picked: string[];
+  onChange: (next: string[]) => void;
+}) => {
+  const [all, setAll] = useState(false);
+  const [filter, setFilter] = useState("");
+  const searchId = useId();
+  const needle = brandKey(filter);
+  const matching = needle ? brands.filter((brand) => brand.key.includes(needle)) : brands;
+  const shown = all || needle ? matching : matching.slice(0, 8);
+  return (
+    <div className="flex flex-col gap-1">
+      {brands.length > 10 && (
+        <>
+          <label htmlFor={searchId} className="sr-only">
+            Marka ara
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder="Marka ara"
+            className={inputClass(false, "mb-2 py-2 text-sm")}
+          />
+        </>
+      )}
+      {shown.map((brand) => (
+        <Check
+          key={brand.key}
+          checked={picked.includes(brand.key)}
+          count={brand.count}
+          onChange={(checked) => onChange(checked ? [...picked, brand.key] : picked.filter((key) => key !== brand.key))}
+        >
+          <span className="truncate">{brand.label}</span>
+        </Check>
+      ))}
+      {shown.length === 0 && <p className="py-2 text-sm text-subtle">Bu adla marka yok.</p>}
+      {!needle && matching.length > 8 && (
+        <button
+          type="button"
+          onClick={() => setAll((value) => !value)}
+          className="mt-1 self-start text-sm font-semibold underline-offset-4 hover:underline"
+        >
+          {all ? "Daha az göster" : `Tüm markalar (${matching.length})`}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const PriceRange = ({
+  min,
+  max,
+  range,
+  onApply,
+}: {
+  min: number | null;
+  max: number | null;
+  range: ListingFacets["price"];
+  onApply: (min: number | null, max: number | null) => void;
+}) => {
+  const ids = { min: useId(), max: useId() };
+  const [draft, setDraft] = useState({ min: min ? min.toLocaleString("tr-TR") : "", max: max ? max.toLocaleString("tr-TR") : "" });
+  // Follow outside changes (a chip removed, "clear all").
+  useEffect(() => {
+    setDraft({ min: min ? min.toLocaleString("tr-TR") : "", max: max ? max.toLocaleString("tr-TR") : "" });
+  }, [min, max]);
+  const apply = () => {
+    let low = parsePrice(draft.min);
+    let high = parsePrice(draft.max);
+    if (low && high && low > high) [low, high] = [high, low];
+    if (low !== min || high !== max) onApply(low, high);
+  };
+  return (
+    <form
+      className="flex items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        apply();
+      }}
+    >
+      {(["min", "max"] as const).map((key) => (
+        <div key={key} className="flex min-w-0 flex-1 flex-col gap-1">
+          <label htmlFor={ids[key]} className="text-xs text-subtle">
+            {key === "min" ? "En az" : "En çok"}
+          </label>
+          <input
+            id={ids[key]}
+            inputMode="numeric"
+            enterKeyHint="done"
+            value={draft[key]}
+            placeholder={range ? (key === "min" ? range.min : range.max).toLocaleString("tr-TR") : ""}
+            onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+            onBlur={apply}
+            className={inputClass(false, "py-2 text-sm tabular-nums")}
+          />
+        </div>
+      ))}
+      <Button type="submit" variant="secondary" size="sm" className="h-[42px] sm:h-[38px]">
+        Uygula
+      </Button>
+    </form>
+  );
+};
+
+/* --------------------------------- Explorer --------------------------------- */
 
 export const ListingsExplorer = () => {
   const db = useDb();
@@ -45,9 +343,20 @@ export const ListingsExplorer = () => {
   const pathname = usePathname();
   const params = useSearchParams();
   const query = useMemo(() => readQuery(new URLSearchParams(params.toString())), [params]);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [priceDraft, setPriceDraft] = useState({ min: params.get("min") ?? "", max: params.get("max") ?? "" });
-  const ids = { search: useId(), sort: useId(), min: useId(), max: useId() };
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [text, setText] = useState(query.q);
+  const [view, setView] = useState<View>("kompakt");
+  const phone = usePhone();
+  const ids = { search: useId(), sort: useId(), sortMobile: useId() };
+
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (saved === "genis" || saved === "kompakt") setView(saved);
+  }, []);
+  const chooseView = (next: View) => {
+    setView(next);
+    localStorage.setItem(VIEW_KEY, next);
+  };
 
   const update = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -59,228 +368,325 @@ export const ListingsExplorer = () => {
     router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
   };
 
+  // Typing searches after a short pause, so the URL is not rewritten on every key.
+  useEffect(() => {
+    if (text.trim() === query.q) return;
+    const timer = window.setTimeout(() => update({ q: text.trim() || null }), 250);
+    return () => window.clearTimeout(timer);
+    // Only the typed text starts this; update() reads the current params itself.
+  }, [text]);
+  // A chip or "clear all" emptied the search.
+  useEffect(() => {
+    if (query.q === "") setText((current) => (current.trim() === "" ? current : ""));
+  }, [query.q]);
+
+  const setCategories = (next: ListingCategory[]) => {
+    const group = wholeGroup(next);
+    update(group && group.categories.length > 1 ? { grup: group.id, kategori: null } : { grup: null, kategori: next.join(",") || null });
+  };
+  const setConditions = (next: ListingCondition[]) => update({ durum: next.join(",") || null });
+  const setBrands = (next: string[]) => update({ marka: next.join(",") || null });
+  const setExtras = (next: ListingExtra[]) => update({ ozellik: next.join(",") || null });
+  const setPrice = (min: number | null, max: number | null) => update({ min: min ? String(min) : null, max: max ? String(max) : null });
+
   const results = useMemo(() => (db ? queryListings(db.listings, query) : null), [db, query]);
-  const counts = useMemo(() => {
-    if (!db) return null;
-    const base = { ...query, category: "" as const };
-    const all = queryListings(db.listings, base);
-    return Object.fromEntries(categories.map((category) => [category, all.filter((l) => l.category === category).length]));
-  }, [db, query]);
+  const facets = useMemo(() => (db ? listingFacets(db.listings, query) : null), [db, query]);
   const anyPublished = db?.listings.some((listing) => isPublic(listing));
+  const filtersOn = activeCount(query);
+  const compact = phone && view === "kompakt";
+
   const requestHref = (() => {
-    const params = new URLSearchParams();
-    if (query.q) params.set("q", query.q);
-    if (query.category) params.set("kategori", query.category);
-    const search = params.toString();
-    return search ? `/parca-talebi/?${search}` : "/parca-talebi/";
+    const search = new URLSearchParams();
+    if (query.q) search.set("q", query.q);
+    if (query.categories.length === 1) search.set("kategori", query.categories[0]!);
+    const value = search.toString();
+    return value ? `/parca-talebi/?${value}` : "/parca-talebi/";
   })();
 
-  const activeChips = [
-    query.q && { label: `“${query.q}”`, clear: () => update({ q: null }) },
-    query.category && { label: categoryLabel[query.category], clear: () => update({ kategori: null }) },
-    query.condition && { label: `Kondisyon: ${conditionLabel[query.condition]}`, clear: () => update({ durum: null }) },
-    query.minPrice && { label: `En az ${formatPrice(query.minPrice)}`, clear: () => (setPriceDraft((d) => ({ ...d, min: "" })), update({ min: null })) },
-    query.maxPrice && { label: `En çok ${formatPrice(query.maxPrice)}`, clear: () => (setPriceDraft((d) => ({ ...d, max: "" })), update({ max: null })) },
-    query.includeSold && { label: "Satılanlar dahil", clear: () => update({ satilanlar: null }) },
-  ].filter((chip): chip is { label: string; clear: () => void } => Boolean(chip));
-
   const clearAll = () => {
-    setPriceDraft({ min: "", max: "" });
-    router.replace(pathname, { scroll: false });
+    setText("");
+    const keep = new URLSearchParams();
+    if (query.sort !== "yeni") keep.set("sirala", query.sort);
+    const value = keep.toString();
+    router.replace(value ? `${pathname}?${value}` : pathname, { scroll: false });
   };
 
-  const applyPrice = () => {
-    const min = parsePrice(priceDraft.min);
-    const max = parsePrice(priceDraft.max);
-    update({ min: min ? String(min) : null, max: max ? String(max) : null });
-  };
+  const group = wholeGroup(query.categories);
+  const activeChips = [
+    query.q && { key: "q", label: `“${query.q}”`, clear: () => (setText(""), update({ q: null })) },
+    ...(group
+      ? [{ key: `grup-${group.id}`, label: group.label, clear: () => setCategories([]) }]
+      : query.categories.map((category) => ({
+          key: `kategori-${category}`,
+          label: categoryLabel[category],
+          clear: () => setCategories(query.categories.filter((item) => item !== category)),
+        }))),
+    ...query.conditions.map((condition) => ({
+      key: `durum-${condition}`,
+      label: `Kondisyon: ${conditionLabel[condition]}`,
+      clear: () => setConditions(query.conditions.filter((item) => item !== condition)),
+    })),
+    ...query.brands.map((key) => ({
+      key: `marka-${key}`,
+      label: facets?.brands.find((brand) => brand.key === key)?.label ?? key,
+      clear: () => setBrands(query.brands.filter((item) => item !== key)),
+    })),
+    ...query.extras.map((extra) => ({
+      key: `ozellik-${extra}`,
+      label: extraChip[extra],
+      clear: () => setExtras(query.extras.filter((item) => item !== extra)),
+    })),
+    (query.minPrice || query.maxPrice) && {
+      key: "fiyat",
+      label:
+        query.minPrice && query.maxPrice
+          ? `${formatPrice(query.minPrice)} – ${formatPrice(query.maxPrice)}`
+          : query.minPrice
+            ? `En az ${formatPrice(query.minPrice)}`
+            : `En çok ${formatPrice(query.maxPrice ?? 0)}`,
+      clear: () => setPrice(null, null),
+    },
+    query.availableOnly && { key: "stok", label: "Hemen alınabilir", clear: () => update({ stok: null }) },
+    query.includeSold && { key: "satilan", label: "Satılanlar dahil", clear: () => update({ satilanlar: null }) },
+  ].filter((chip): chip is { key: string; label: string; clear: () => void } => Boolean(chip));
 
   const filters = (
-    <div className="flex flex-col gap-8">
-      <fieldset>
-        <legend className="eyebrow">Kondisyon</legend>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[{ value: "", label: "Hepsi" }, ...conditions.map((c) => ({ value: c, label: conditionLabel[c] }))].map((option) => (
-            <label
-              key={option.value || "hepsi"}
-              className={cn(
-                "relative cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
-                query.condition === option.value ? "border-fg bg-inverse text-inverse-fg" : "border-line-strong text-muted hover:border-fg hover:text-fg",
-              )}
+    <div className="flex flex-col gap-6">
+      <Section title="Kategori">
+        <CategoryTree picked={query.categories} counts={facets?.categories ?? null} onChange={setCategories} />
+      </Section>
+
+      <Section title="Fiyat (₺)">
+        <PriceRange min={query.minPrice} max={query.maxPrice} range={facets?.price ?? null} onApply={setPrice} />
+      </Section>
+
+      <Section title="Kondisyon">
+        <div className="flex flex-col">
+          {conditions.map((condition) => (
+            <Check
+              key={condition}
+              checked={query.conditions.includes(condition)}
+              count={facets ? (facets.conditions[condition] ?? 0) : undefined}
+              onChange={(checked) =>
+                setConditions(checked ? [...query.conditions, condition] : query.conditions.filter((item) => item !== condition))
+              }
             >
-              <input
-                type="radio"
-                name="durum"
-                value={option.value}
-                checked={query.condition === option.value}
-                onChange={() => update({ durum: option.value || null })}
-                className="sr-only"
-              />
-              {option.label}
-            </label>
+              {conditionLabel[condition]}
+            </Check>
           ))}
         </div>
-      </fieldset>
+      </Section>
 
-      <fieldset>
-        <legend className="eyebrow">Fiyat (₺)</legend>
-        <form
-          className="mt-3 flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            applyPrice();
-          }}
-        >
-          <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor={ids.min} className="text-xs text-subtle">
-              En az
-            </label>
-            <input
-              id={ids.min}
-              inputMode="numeric"
-              value={priceDraft.min}
-              onChange={(event) => setPriceDraft((draft) => ({ ...draft, min: event.target.value }))}
-              onBlur={applyPrice}
-              className={inputClass(false, "py-2 text-sm")}
-            />
-          </div>
-          <div className="flex flex-1 flex-col gap-1">
-            <label htmlFor={ids.max} className="text-xs text-subtle">
-              En çok
-            </label>
-            <input
-              id={ids.max}
-              inputMode="numeric"
-              value={priceDraft.max}
-              onChange={(event) => setPriceDraft((draft) => ({ ...draft, max: event.target.value }))}
-              onBlur={applyPrice}
-              className={inputClass(false, "py-2 text-sm")}
-            />
-          </div>
-          <Button type="submit" variant="secondary" size="sm" className="h-[38px]">
-            Uygula
-          </Button>
-        </form>
-      </fieldset>
-
-      <label className="flex cursor-pointer items-center gap-3 text-sm text-muted">
-        <input
-          type="checkbox"
-          checked={query.includeSold}
-          onChange={(event) => update({ satilanlar: event.target.checked ? "1" : null })}
-          className="size-5 accent-[var(--fg)]"
-        />
-        Satılan ilanları da göster
-      </label>
-
-      {hasFilters(query) && (
-        <Button variant="ghost" size="sm" onClick={clearAll} className="self-start">
-          <X className="size-4" aria-hidden />
-          Filtreleri temizle
-        </Button>
+      {facets && facets.brands.length > 0 && (
+        <Section title="Marka">
+          <BrandList brands={facets.brands} picked={query.brands} onChange={setBrands} />
+        </Section>
       )}
+
+      <Section title="Ürün bilgisi">
+        <div className="flex flex-col">
+          {listingExtras.map((extra) => (
+            <Check
+              key={extra}
+              checked={query.extras.includes(extra)}
+              count={facets?.extras[extra]}
+              onChange={(checked) => setExtras(checked ? [...query.extras, extra] : query.extras.filter((item) => item !== extra))}
+            >
+              {extraLabel[extra]}
+            </Check>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Durum">
+        <div className="flex flex-col">
+          <Check checked={query.availableOnly} onChange={(checked) => update({ stok: checked ? "hemen" : null })}>
+            Yalnızca hemen alınabilir (rezerve olmayan)
+          </Check>
+          <Check checked={query.includeSold} onChange={(checked) => update({ satilanlar: checked ? "1" : null })}>
+            Satılan ilanları da göster
+          </Check>
+        </div>
+      </Section>
     </div>
   );
 
-  return (
-    <div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end lg:col-start-2">
-        <div className="relative flex-1">
-          <label htmlFor={ids.search} className="sr-only">
-            İlanlarda ara
-          </label>
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
-          <input
-            id={ids.search}
-            type="search"
-            placeholder="Model, parça ya da özellik ara"
-            defaultValue={query.q}
-            onChange={(event) => update({ q: event.target.value.trim() || null })}
-            className={inputClass(false, "pl-10")}
-          />
-        </div>
-        <div className="flex gap-3">
-          <Button
-            variant="secondary"
-            className="lg:hidden"
-            aria-expanded={filtersOpen}
-            aria-controls="filtreler"
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            <SlidersHorizontal className="size-4" aria-hidden />
-            Filtreler
-          </Button>
-          <div className="flex-1">
-            <label htmlFor={ids.sort} className="sr-only">
-              Sırala
-            </label>
-            <select
-              id={ids.sort}
-              value={query.sort}
-              onChange={(event) => update({ sirala: event.target.value === "yeni" ? null : event.target.value })}
-              className={inputClass(false, "h-11 cursor-pointer py-0 pr-8")}
-            >
-              {Object.entries(sortLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <aside
-        id="filtreler"
-        aria-label="Filtreler"
-        className={cn(
-          "lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block",
-          filtersOpen ? "mt-4 block rounded-xl border border-line p-5 lg:mt-0 lg:rounded-none lg:border-0 lg:p-0" : "hidden",
-        )}
+  const sortSelect = (id: string, className?: string) => (
+    <>
+      <label htmlFor={id} className="sr-only">
+        Sırala
+      </label>
+      <select
+        id={id}
+        value={query.sort}
+        onChange={(event) => update({ sirala: event.target.value === "yeni" ? null : event.target.value })}
+        className={inputClass(false, cn("h-11 cursor-pointer py-0 pr-8", className))}
       >
-        <div className="lg:sticky lg:top-24 lg:rounded-2xl lg:border lg:border-line lg:p-5">
-          <p className="mb-6 hidden font-display text-sm font-bold lg:block">Filtreler</p>
+        {Object.entries(sortLabels).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-x-10 lg:grid-cols-[280px_minmax(0,1fr)]">
+      {/* Desktop sidebar */}
+      <aside aria-label="Filtreler" className="hidden lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:block">
+        <div className="sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line p-5">
+          <div className="mb-5 flex items-center justify-between gap-3">
+            <p className="font-display text-sm font-bold">Filtreler</p>
+            {filtersOn > 0 && (
+              <button type="button" onClick={clearAll} className="text-xs font-semibold text-muted underline-offset-4 hover:text-fg hover:underline">
+                Temizle
+              </button>
+            )}
+          </div>
           {filters}
         </div>
       </aside>
 
-      <div className="min-w-0 lg:col-start-2">
-        <div className="mt-6">
-          <CategoryPicker value={query.category} counts={counts} onChange={(value) => update({ kategori: value || null })} />
+      {/* Search, sort and (phones) the filter button. Sticks under the header while scrolling. */}
+      <div className="sticky top-16 z-30 -mx-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-canvas/80 sm:-mx-6 sm:px-6 lg:static lg:col-start-2 lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="flex gap-2 sm:gap-3">
+          <div className="relative min-w-0 flex-1">
+            <label htmlFor={ids.search} className="sr-only">
+              İlanlarda ara
+            </label>
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
+            <input
+              id={ids.search}
+              type="search"
+              enterKeyHint="search"
+              placeholder="Model, marka ya da özellik ara"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              className={inputClass(false, "h-11 pl-10")}
+            />
+          </div>
+          <Button
+            variant="secondary"
+            className="relative h-11 shrink-0 px-3.5 lg:hidden"
+            aria-haspopup="dialog"
+            onClick={() => setSheetOpen(true)}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            <span className="sr-only min-[400px]:not-sr-only">Filtrele</span>
+            {filtersOn > 0 && (
+              <span className="grid min-w-5 place-items-center rounded-full bg-inverse px-1 text-[11px] font-bold tabular-nums text-inverse-fg">
+                {filtersOn}
+                <span className="sr-only"> filtre açık</span>
+              </span>
+            )}
+          </Button>
+          <div className="hidden w-60 shrink-0 sm:block">{sortSelect(ids.sort)}</div>
         </div>
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <p aria-live="polite" className="mr-2 text-sm">
+
+        {/* Quick group switch: replaces the old picture tiles. */}
+        <ul className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Kategori grupları">
+          {[{ id: "" as const, label: "Tümü" }, ...categoryGroups.filter((item) => item.id !== "diger").map((item) => ({ id: item.id, label: item.short }))].map(
+            (item) => {
+              const selected = item.id === "" ? query.categories.length === 0 : group?.id === item.id;
+              const groupCategories = categoryGroups.find((entry) => entry.id === item.id)?.categories ?? [];
+              const count =
+                facets && item.id !== ""
+                  ? groupCategories.reduce((sum, category) => sum + (facets.categories[category] ?? 0), 0)
+                  : facets
+                    ? Object.values(facets.categories).reduce((sum, value) => sum + (value ?? 0), 0)
+                    : null;
+              return (
+                <li key={item.id || "tumu"} className="shrink-0">
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setCategories(selected ? [] : groupCategories)}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-sm transition-colors",
+                      selected ? "border-fg bg-inverse text-inverse-fg" : "border-line-strong text-muted hover:border-fg hover:text-fg",
+                    )}
+                  >
+                    {item.id !== "" && <GroupIcon group={item.id} className="size-4" />}
+                    {item.label}
+                    {count !== null && <span className={cn("text-xs tabular-nums", selected ? "opacity-70" : "text-subtle")}>{count}</span>}
+                  </button>
+                </li>
+              );
+            },
+          )}
+        </ul>
+      </div>
+
+      <div className="min-w-0 lg:col-start-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <p aria-live="polite" className="mr-auto text-sm sm:mr-2">
             {results === null ? (
               <span className="text-subtle">İlanlar yükleniyor…</span>
             ) : (
               <>
-                <strong className="font-display font-bold tabular-nums">{results.length}</strong>{" "}
-                <span className="text-muted">ilan</span>
+                <strong className="font-display font-bold tabular-nums">{results.length}</strong> <span className="text-muted">ilan</span>
               </>
             )}
           </p>
-          {activeChips.map((chip) => (
-            <button
-              key={chip.label}
-              type="button"
-              onClick={chip.clear}
-              aria-label={`Filtreyi kaldır: ${chip.label}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface py-1 pl-3 pr-2 text-xs font-medium transition-colors hover:border-fg"
-            >
-              {chip.label}
-              <X className="size-3.5 text-subtle" aria-hidden />
-            </button>
-          ))}
-          {activeChips.length > 1 && (
-            <button type="button" onClick={clearAll} className="text-xs font-semibold text-muted underline-offset-4 hover:text-fg hover:underline">
-              Tümünü temizle
-            </button>
-          )}
+          {/* Phones: sort and layout next to the count. */}
+          <div className="flex items-center gap-2 sm:hidden">
+            {sortSelect(ids.sortMobile, "h-9 w-auto max-w-44 py-0 pl-3 text-sm")}
+            <div role="group" aria-label="Görünüm" className="flex rounded-md border border-line-strong p-0.5">
+              {(
+                [
+                  { value: "kompakt", label: "İki sütun", icon: LayoutGrid },
+                  { value: "genis", label: "Tek sütun", icon: Rows3 },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={view === option.value}
+                  aria-label={option.label}
+                  title={option.label}
+                  onClick={() => chooseView(option.value)}
+                  className={cn(
+                    "grid size-8 place-items-center rounded transition-colors",
+                    view === option.value ? "bg-inverse text-inverse-fg" : "text-muted",
+                  )}
+                >
+                  <option.icon className="size-4" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {activeChips.length > 0 && (
+          <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.clear}
+                aria-label={`Filtreyi kaldır: ${chip.label}`}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line-strong bg-surface pl-3 pr-2 text-xs font-medium transition-colors hover:border-fg"
+              >
+                {chip.label}
+                <X className="size-3.5 text-subtle" aria-hidden />
+              </button>
+            ))}
+            {activeChips.length > 1 && (
+              <button
+                type="button"
+                onClick={clearAll}
+                className="h-8 shrink-0 whitespace-nowrap px-1 text-xs font-semibold text-muted underline-offset-4 hover:text-fg hover:underline"
+              >
+                Tümünü temizle
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="mt-4">
           {results === null && (
-            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div className={cn("grid sm:grid-cols-2 sm:gap-6 xl:grid-cols-3", compact ? "grid-cols-2 gap-3" : "gap-6")}>
               <ListingCardSkeleton />
               <ListingCardSkeleton />
               <ListingCardSkeleton />
@@ -293,7 +699,7 @@ export const ListingsExplorer = () => {
               title={anyPublished ? "Bu filtrelere uyan ilan yok" : "Henüz yayında ilan yok"}
               action={
                 <div className="flex flex-wrap justify-center gap-3">
-                  {anyPublished && (
+                  {anyPublished && filtersOn + (query.q ? 1 : 0) > 0 && (
                     <Button variant="secondary" onClick={clearAll}>
                       Filtreleri temizle
                     </Button>
@@ -303,18 +709,18 @@ export const ListingsExplorer = () => {
               }
             >
               {anyPublished
-                ? "Aramayı genişletmeyi dene ya da talep bırak; aradığın parça elimize geçince haber verelim."
+                ? "Aramayı genişletmeyi dene ya da talep bırak; aradığın ürün elimize geçince haber verelim."
                 : "Yeni ilanlar yayınlandığında burada listelenecek. Instagram hesabımızdan da duyuruyoruz."}
             </EmptyState>
           )}
 
           {results !== null && results.length > 0 && (
             <>
-              <ul className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className={cn("grid sm:grid-cols-2 sm:gap-6 xl:grid-cols-3", compact ? "grid-cols-2 gap-3" : "gap-6")}>
                 {results.map((listing) => (
                   <li key={listing.id} className="flex">
                     <div className="w-full">
-                      <ListingCard listing={listing} headingLevel="h2" />
+                      <ListingCard listing={listing} headingLevel="h2" compact={compact} />
                     </div>
                   </li>
                 ))}
@@ -325,7 +731,7 @@ export const ListingsExplorer = () => {
               <div className="mt-10 flex flex-col gap-4 rounded-xl border border-dashed border-line-strong p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="font-display font-bold">Aradığını bulamadın mı?</p>
-                  <p className="mt-1 text-sm text-muted">Talep bırak, aradığın parça elimize geçince sana haber verelim.</p>
+                  <p className="mt-1 text-sm text-muted">Talep bırak, aradığın ürün elimize geçince sana haber verelim.</p>
                 </div>
                 <ButtonLink href={requestHref} variant="secondary" className="shrink-0">
                   Bu parçayı arıyorum
@@ -335,6 +741,26 @@ export const ListingsExplorer = () => {
           )}
         </div>
       </div>
+
+      {/* Phones and tablets: the same filters in a sheet; results update while choosing. */}
+      <Dialog
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title="Filtrele"
+        footer={
+          <div className="flex gap-3">
+            <Button variant="secondary" className="flex-1" onClick={clearAll} disabled={filtersOn === 0}>
+              Temizle
+            </Button>
+            <Button className="flex-[2]" onClick={() => setSheetOpen(false)}>
+              {results === null ? "İlanları göster" : results.length === 0 ? "Uyan ilan yok" : `${results.length} ilanı göster`}
+            </Button>
+          </div>
+        }
+      >
+        {filters}
+      </Dialog>
     </div>
   );
 };
+

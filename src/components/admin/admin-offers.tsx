@@ -143,27 +143,31 @@ export const AdminOffers = () => {
             className={inputClass(false, "h-10 py-0 pl-9")}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={ids.from} className="text-xs text-subtle">
-            Başlangıç
-          </label>
-          <input
-            id={ids.from}
-            type="date"
-            value={query.from}
-            onChange={(event) => update({ baslangic: event.target.value || null })}
-            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
-          />
-          <label htmlFor={ids.to} className="text-xs text-subtle">
-            Bitiş
-          </label>
-          <input
-            id={ids.to}
-            type="date"
-            value={query.to}
-            onChange={(event) => update({ bitis: event.target.value || null })}
-            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
-          />
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+          <div className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <label htmlFor={ids.from} className="text-xs text-subtle">
+              Başlangıç
+            </label>
+            <input
+              id={ids.from}
+              type="date"
+              value={query.from}
+              onChange={(event) => update({ baslangic: event.target.value || null })}
+              className={inputClass(false, "h-10 min-w-0 py-0 text-sm lg:w-auto")}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
+            <label htmlFor={ids.to} className="text-xs text-subtle">
+              Bitiş
+            </label>
+            <input
+              id={ids.to}
+              type="date"
+              value={query.to}
+              onChange={(event) => update({ bitis: event.target.value || null })}
+              className={inputClass(false, "h-10 min-w-0 py-0 text-sm lg:w-auto")}
+            />
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <label htmlFor={ids.sort} className="sr-only">
@@ -177,7 +181,7 @@ export const AdminOffers = () => {
                 sirala: event.target.value === "yeni" ? null : event.target.value,
               })
             }
-            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
+            className={inputClass(false, "h-10 flex-1 py-0 text-sm lg:w-auto lg:flex-none")}
           >
             {Object.entries(sortLabels).map(([value, label]) => (
               <option key={value} value={value}>

@@ -12,8 +12,13 @@ const SHARE_HEIGHT = 630;
 const SITE_URL = 'https://kurozen.tr';
 
 const SHARE_CATEGORIES = [
-    'hazir-sistem' => 'Hazır sistem', 'ekran-karti' => 'Ekran kartı', 'islemci' => 'İşlemci', 'anakart' => 'Anakart',
-    'ram' => 'RAM', 'depolama' => 'Depolama', 'guc-kaynagi' => 'Güç kaynağı', 'kasa' => 'Kasa', 'diger' => 'Diğer',
+    'hazir-sistem' => 'Hazır sistem', 'dizustu' => 'Dizüstü bilgisayar', 'monitor' => 'Monitör',
+    'ekran-karti' => 'Ekran kartı', 'islemci' => 'İşlemci', 'anakart' => 'Anakart', 'ram' => 'RAM',
+    'depolama' => 'Depolama', 'guc-kaynagi' => 'Güç kaynağı', 'kasa' => 'Kasa', 'sogutma' => 'Soğutma',
+    'klavye' => 'Klavye', 'mouse' => 'Mouse', 'kulaklik' => 'Kulaklık', 'mikrofon' => 'Mikrofon',
+    'hoparlor' => 'Hoparlör', 'web-kamerasi' => 'Web kamerası', 'ag-cihazi' => 'Modem ve ağ',
+    'aksesuar' => 'Diğer aksesuar', 'telefon' => 'Telefon', 'tablet' => 'Tablet', 'akilli-saat' => 'Akıllı saat',
+    'konsol' => 'Oyun konsolu', 'oyun-kolu' => 'Oyun kolu', 'diger' => 'Diğer',
 ];
 const SHARE_CONDITIONS = ['cok-iyi' => 'Çok iyi', 'iyi' => 'İyi', 'orta' => 'Orta'];
 
@@ -324,7 +329,7 @@ function share_round_corners(\GdImage $img, array $box, int $r, array $bg, array
     imageline($img, $x2 - 1, $y1 + $r, $x2 - 1, $y2 - $r - 1, $line);
 }
 
-/** The listing's first photo, or the category's studio render when it has none. */
+/** The listing's first public photo (published listings always have one); null when none can be read. */
 function share_photo(array $listing): ?\GdImage
 {
     foreach ($listing['photos'] ?? [] as $photo) {
@@ -340,12 +345,6 @@ function share_photo(array $listing): ?\GdImage
                 return $image;
             }
         }
-    }
-    $category = (string) ($listing['category'] ?? '');
-    $render = dirname(__DIR__, 2) . '/kategoriler/' . (array_key_exists($category, SHARE_CATEGORIES) ? $category : 'diger') . '.webp';
-    if (is_file($render) && function_exists('imagecreatefromwebp')) {
-        $image = @imagecreatefromwebp($render);
-        return $image === false ? null : $image;
     }
     return null;
 }
@@ -374,8 +373,23 @@ function share_render(array $listing): \GdImage
     if ($photo !== null) {
         share_cover($img, $photo, $card[0], $card[1], $card[2] - $card[0], $card[3] - $card[1]);
         imagedestroy($photo);
-        share_round_corners($img, $card, 22, [10, 10, 11], [46, 46, 50]);
+    } else {
+        // No readable photo: a quiet card with the supplied mark, scaled proportionally and faded.
+        imagefilledrectangle($img, $card[0], $card[1], $card[2] - 1, $card[3] - 1, imagecolorallocate($img, 18, 18, 20));
+        $faint = @imagecreatefrompng(__DIR__ . '/assets/mark-white.png');
+        if ($faint !== false) {
+            imagealphablending($faint, false);
+            imagesavealpha($faint, true);
+            imagefilter($faint, IMG_FILTER_COLORIZE, 0, 0, 0, 112);
+            $fh = 150;
+            $fw = (int) round(imagesx($faint) * $fh / imagesy($faint));
+            $fx = (int) (($card[0] + $card[2] - $fw) / 2);
+            $fy = (int) (($card[1] + $card[3] - $fh) / 2);
+            imagecopyresampled($img, $faint, $fx, $fy, 0, 0, $fw, $fh, imagesx($faint), imagesy($faint));
+            imagedestroy($faint);
+        }
     }
+    share_round_corners($img, $card, 22, [10, 10, 11], [46, 46, 50]);
 
     $left = 64;
     $textWidth = 560;

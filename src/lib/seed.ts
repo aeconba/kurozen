@@ -1,6 +1,5 @@
 import { changeOfferStatus, createOffer, emptyDb, saveListing, type ListingInput } from "./domain";
 import { emptyOfferFields } from "./validation";
-import { categoryImage } from "./labels";
 import type { Db, ListingCategory, OfferFields, Photo } from "./types";
 
 /**
@@ -10,7 +9,8 @@ import type { Db, ListingCategory, OfferFields, Photo } from "./types";
 
 export const DEMO_SELLER_PHONE = "5550001122";
 
-const img = (category: ListingCategory, alt: string): Photo => ({ kind: "url", src: categoryImage(category), alt });
+/** Demo seller photos for the sample offers (admin demo only; listings use no stock imagery). */
+const img = (category: ListingCategory, alt: string): Photo => ({ kind: "url", src: `/kategoriler/${category}.webp`, alt });
 
 const daysAgo = (now: Date, days: number, hour = 11) => {
   const date = new Date(now);
@@ -39,7 +39,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Anakart", value: "B550 yonga setli ATX" },
         { label: "Güç kaynağı", value: "650 W 80+ Bronze" },
       ],
-      photos: [img("hazir-sistem", "Örnek oyun sistemi kasası"), img("ekran-karti", "Sistemdeki ekran kartı")],
+      photos: [],
       status: "yayinda",
       featured: true,
     },
@@ -50,6 +50,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
     input: {
       title: "NVIDIA GeForce RTX 3070 8 GB",
       category: "ekran-karti",
+      brand: "NVIDIA",
       condition: "iyi",
       price: 15750,
       summary: "Çift fanlı, termal macunu yenilenmiş ekran kartı.",
@@ -59,7 +60,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Güç bağlantısı", value: "2× 8-pin" },
         { label: "Uzunluk", value: "Yaklaşık 28 cm" },
       ],
-      photos: [img("ekran-karti", "Örnek RTX 3070 ekran kartı")],
+      photos: [],
       status: "yayinda",
       featured: true,
     },
@@ -70,6 +71,8 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
     input: {
       title: "Intel Core i5-12400F (kutulu)",
       category: "islemci",
+      brand: "Intel",
+      hasBox: true,
       condition: "cok-iyi",
       price: 4250,
       summary: "Kutusu ve stok soğutucusuyla birlikte.",
@@ -79,7 +82,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Soket", value: "LGA1700" },
         { label: "Kutu", value: "Var" },
       ],
-      photos: [img("islemci", "Örnek Intel işlemci")],
+      photos: [],
       status: "yayinda",
       featured: true,
     },
@@ -98,7 +101,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Kapasite", value: "2×16 GB" },
         { label: "Hız", value: "3200 MHz CL16" },
       ],
-      photos: [img("ram", "Örnek DDR4 RAM kiti")],
+      photos: [],
       status: "yayinda",
       featured: false,
     },
@@ -117,7 +120,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Arayüz", value: "PCIe 3.0 x4 NVMe" },
         { label: "Form faktörü", value: "M.2 2280" },
       ],
-      photos: [img("depolama", "Örnek NVMe SSD")],
+      photos: [],
       status: "yayinda",
       featured: false,
     },
@@ -136,7 +139,7 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
         { label: "Güç", value: "650 W" },
         { label: "Verimlilik", value: "80+ Gold" },
       ],
-      photos: [img("guc-kaynagi", "Örnek modüler güç kaynağı")],
+      photos: [],
       status: "satildi",
       featured: false,
     },
@@ -147,12 +150,13 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
     input: {
       title: "AMD Ryzen 7 5800X3D",
       category: "islemci",
+      brand: "AMD",
       condition: "cok-iyi",
       price: 9500,
       summary: "Taslak: test sonuçları eklenince yayınlanacak.",
       description: "Bu bir örnek taslak ilandır; ziyaretçiler göremez.",
       specs: [{ label: "Soket", value: "AM4" }],
-      photos: [img("islemci", "Örnek AMD işlemci")],
+      photos: [],
       status: "taslak",
       featured: false,
     },

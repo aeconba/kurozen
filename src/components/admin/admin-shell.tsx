@@ -398,6 +398,58 @@ const SearchButton = ({ onClick, className }: { onClick: () => void; className?:
   </button>
 );
 
+/** Phones: the pages used most, one thumb away. Hidden on pages that have their own bottom bar (editors). */
+const MobileTabBar = ({ pathname, onMenu }: { pathname: string; onMenu: () => void }) => {
+  const counts = useCounts();
+  const tabs = allItems.filter((item) => ["/yonetim/", "/yonetim/teklifler/", "/yonetim/ilanlar/"].includes(item.href));
+  const tabClass = (active: boolean) =>
+    cn(
+      "relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors",
+      active ? "text-fg" : "text-subtle",
+    );
+  return (
+    <nav
+      aria-label="Hızlı geçiş"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-canvas/85 lg:hidden"
+    >
+      <ul className="flex">
+        {tabs.map((item) => {
+          const active = isActive(item, pathname);
+          const count = item.count && counts ? counts[item.count] : 0;
+          return (
+            <li key={item.href} className="flex flex-1">
+              <Link href={item.href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+                <span className="relative">
+                  <item.icon className="size-5" aria-hidden />
+                  {count > 0 && (
+                    <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-inverse px-1 text-center text-[10px] font-bold leading-4 tabular-nums text-inverse-fg">
+                      <span className="sr-only">, bekleyen: </span>
+                      {count}
+                    </span>
+                  )}
+                </span>
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+        <li className="flex flex-1">
+          <Link href="/yonetim/ilan/" className={tabClass(false)}>
+            <Plus className="size-5" aria-hidden />
+            Yeni ilan
+          </Link>
+        </li>
+        <li className="flex flex-1">
+          <button type="button" onClick={onMenu} className={tabClass(false)} aria-haspopup="dialog">
+            <Menu className="size-5" aria-hidden />
+            Menü
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+};
+
 const MobileDrawer = ({
   open,
   onClose,
@@ -473,6 +525,8 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
   const admin = useAdminDemo();
   const session = useAdminSession();
   const pathname = usePathname();
+  // Editors and the chat keep their own bar at the bottom of the screen.
+  const showTabBar = !["/yonetim/ilan/", "/yonetim/teklif/", "/yonetim/mesajlar/"].some((prefix) => pathname.startsWith(prefix));
   const [searchOpen, setSearchOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -570,10 +624,18 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
             </ButtonLink>
           </div>
         </header>
-        <main id="icerik" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8">
+        <main
+          id="icerik"
+          tabIndex={-1}
+          className={cn(
+            "min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8 lg:px-8 lg:pb-8",
+            showTabBar && "pb-[calc(5rem+env(safe-area-inset-bottom))]",
+          )}
+        >
           <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>
+      {showTabBar && <MobileTabBar pathname={pathname} onMenu={() => setMenuOpen(true)} />}
 
       <MobileDrawer
         open={menuOpen}

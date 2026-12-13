@@ -134,7 +134,7 @@ edip yayına alırsınız. Örnek ilanlar ve demo teklifleri aktarılmaz.
 
 **Paylaşım önizlemesi ve Google:** bir ilan bağlantısı (WhatsApp, Instagram, Telegram, X) paylaşıldığında ilanın
 başlığı, fiyatı ve 1200×630 bir banner görünür: solda logo, kategori, başlık, fiyat (satıldıysa "SATILDI"), sağda ilanın
-ilk fotoğrafı (yoksa kategorinin görseli). `.htaccess`, `/ilan/?id=…` ve `/sitemap.xml` isteklerini `api/share.php`'ye
+ilk fotoğrafı (okunamazsa logolu sade bir kart). `.htaccess`, `/ilan/?id=…` ve `/sitemap.xml` isteklerini `api/share.php`'ye
 yönlendirir; site haritasında yayındaki ilanlar da yer alır. Yalnızca yayındaki ve satılan ilanlar anlatılır; taslaklar,
 teklifler ve talepler asla. Banner'lar web kökü dışındaki `kurozen-cache` klasöründe saklanır, ilan değişince yenilenir.
 Yazı tipleri (Montserrat, Inter) SIL Open Font License ile `api/lib/assets` içindedir. WhatsApp önizlemeleri kendi
@@ -198,11 +198,36 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.4.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.8.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
-- **İlanlar:** arama, kategori / kondisyon / fiyat filtreleri, satılanları gösterme, sıralama; filtreler adres çubuğuna
-  yazılır, paylaşılabilir. Detay sayfasında galeri, özellikler, "İlgileniyorum" formu, Instagram DM, bağlantı kopyalama.
+- **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
+  - Bilgisayarlar: hazır sistem, dizüstü, monitör
+  - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma
+  - Aksesuar ve çevre birimleri: klavye, mouse, kulaklık, mikrofon, hoparlör, web kamerası, modem ve ağ, diğer aksesuar
+  - Telefon ve tablet: telefon, tablet, akıllı saat
+  - Konsol ve oyun: oyun konsolu, oyun kolu
+  - Diğer
+
+  Sunucudaki karşılığı `server/api/lib/data.php` → `LISTING_CATEGORIES` (parça talebi bu listeye göre kabul edilir).
+  Kategori kartlarında artık 3B çizim yok; fotoğrafı olmayan ilanda kategori ikonu görünür.
+- **İlanlar:**
+  - Arama: her kelime aranır, marka da dahil. Türkçe İ / ı farkı sorun çıkarmaz ("intel", "INTEL" ve "İntel" aynı sonucu verir).
+  - Filtreler: grup ve kategori ağacı (birden çok seçilebilir), kondisyon, marka (çoksa aramalı liste), ürün bilgisi
+    (kutulu / faturalı / garantili), fiyat aralığı, "yalnızca hemen alınabilenler" (rezerveleri gizler), satılanları gösterme.
+  - Her seçeneğin yanında, diğer filtrelere göre kaç ilan kaldığı yazar.
+  - Üstte grup kısayolları, sonuç sayısı, etkin filtre çipleri ("Tümünü temizle"), sıralama, ızgara / liste görünümü.
+  - Filtreler adres çubuğuna yazılır, paylaşılabilir: `q`, `grup`, `kategori`, `durum`, `marka`, `ozellik`, `min`, `max`,
+    `stok=hemen`, `satilanlar=1`, `sirala`. Örnek: `/ilanlar/?grup=aksesuar&marka=logitech&ozellik=kutulu`.
+  - Detay sayfasında galeri, marka, kutu / fatura / garanti rozetleri, özellikler, "İlgileniyorum" formu, Instagram DM,
+    bağlantı kopyalama.
+- **Mobil:**
+  - Sayfa büyütme / küçültme kapalı (işletme sahibinin tercihi; `src/app/layout.tsx` → `viewport`, iOS için
+    `src/lib/theme.ts`). Fotoğraflar tam ekran görüntüleyicide iki parmakla ya da çift dokunuşla yine büyütülebilir.
+  - Telefonda yazı alanları 16 px, böylece iOS odaklanınca sayfayı büyütmez.
+  - Filtreler ve diyaloglar alttan açılan panel olarak gelir; ilanlar telefonda iki sütun.
+  - Galeride kaydırarak geçiş yapılır.
+  - Yönetim panelinde altta sekme çubuğu var: Genel bakış, Teklifler, İlanlar, Yeni ilan, Menü.
 - **Sistemini sat:** telefonla giriş → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
   1-10 fotoğraf, JPG/PNG/WebP, dosya başına 10 MB) → özet → onay. Form taslağı otomatik kaydedilir.
 - **Teklif takibi:** İnceleniyor / Bilgi bekleniyor / Kabul edildi / Reddedildi; zaman çizelgesi, ek bilgi isteğine
@@ -213,7 +238,9 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     WhatsApp / Kopyala, kabul / ret / bilgi isteme, hazır mesaj şablonları, beklenen tutara göre fark, satıcının
     görmediği dahili notlar.
   - İlanlar: durum sekmeleri, kategori ve sıralama, satırdan durum değiştirme, önizleme, kopyalama (taslak olarak),
-    silme. Düzenleyicide canlı kart önizlemesi, "Yayına hazır mı?" listesi, kaydedilmemiş değişiklik çubuğu, ⌘/Ctrl+S.
+    silme. Düzenleyicide marka (daha önce yazılanlar önerilir), "Kutusu var / Faturası var / Garantisi devam ediyor"
+    kutuları; bunlar ilanlardaki marka ve ürün bilgisi filtrelerini besler. Ayrıca canlı kart önizlemesi, "Yayına hazır
+    mı?" listesi, kaydedilmemiş değişiklik çubuğu, ⌘/Ctrl+S.
   - İlgi bildirimleri ve parça talepleri: bekleyen / dönüş yapılan sekmeleri, arama, hızlı iletişim.
   - Her yerden arama (⌘/Ctrl+K ya da /) ve klavye kısayolları (? ile liste; g + o/t/i/s/b/p ile sayfalar, n ile yeni ilan).
 - **Görüntülenme ve favori sayısı:** her ilan için sekme oturumu başına bir görüntülenme ve favori sayısı tutulur. Favori
@@ -263,7 +290,8 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
   çıkışta sunucuda geçersiz kılınmalıdır.
 - Yönetim paneline herkes girebilir. Tarayıcıdaki "demo yönetici" işareti bir güvenlik önlemi **değildir**.
 - İlan detayları istemci tarafında `?id=` ile yüklendiği için ilanlar arama motorlarında tek tek indekslenmez.
-- Örnek ilan görselleri temsili çizimlerdir ve üzerlerinde "ÖRNEK GÖRSEL" yazar.
+- Örnek ilanlarda fotoğraf yoktur; kartta ve galeride kategori ikonu görünür. Demo tekliflerindeki fotoğraflar temsili
+  çizimlerdir (`public/kategoriler/`).
 
 ## Canlıya geçmeden önce
 

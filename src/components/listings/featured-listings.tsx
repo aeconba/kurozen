@@ -5,10 +5,12 @@ import { useMemo } from "react";
 import { useDb } from "@/lib/client-store";
 import { ButtonLink } from "../ui/button";
 import { EmptyState } from "../ui/states";
+import { usePhone } from "@/lib/use-media";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
 
 export const FeaturedListings = () => {
   const db = useDb();
+  const phone = usePhone();
   const featured = useMemo(() => {
     if (!db) return null;
     const published = db.listings.filter((listing) => listing.status === "yayinda");
@@ -18,7 +20,7 @@ export const FeaturedListings = () => {
 
   if (!featured) {
     return (
-      <div role="status" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div role="status" className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
         <span className="sr-only">İlanlar yükleniyor…</span>
         <ListingCardSkeleton />
         <ListingCardSkeleton />
@@ -45,9 +47,9 @@ export const FeaturedListings = () => {
 
   return (
     <>
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
         {featured.map((listing) => (
-          <ListingCard key={listing.id} listing={listing} />
+          <ListingCard key={listing.id} listing={listing} compact={phone} />
         ))}
       </div>
       {featured.some((listing) => listing.isSample) && (

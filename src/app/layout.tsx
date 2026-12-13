@@ -33,7 +33,13 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
+// Pinch and double-tap zoom are off on phones (owner's choice); text and inputs stay at least 16 px so nothing
+// needs zooming. iOS Safari ignores user-scalable, so the boot script also cancels its pinch gesture.
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },

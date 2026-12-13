@@ -1,106 +1,136 @@
+import {
+  Cable,
+  CircuitBoard,
+  Computer,
+  Cpu,
+  Fan,
+  Gamepad2,
+  Gpu,
+  HardDrive,
+  Headphones,
+  Joystick,
+  Keyboard,
+  Laptop,
+  MemoryStick,
+  Mic,
+  Monitor,
+  Mouse,
+  Package,
+  PcCase,
+  Plug,
+  Router,
+  Smartphone,
+  Speaker,
+  Tablet,
+  TabletSmartphone,
+  Watch,
+  Webcam,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { withBase } from "@/lib/base-path";
-import { categories, categoryImage, categoryLabel } from "@/lib/labels";
-import type { ListingCategory } from "@/lib/types";
+import { categoryGroups, categoryLabel } from "@/lib/labels";
+import type { CategoryGroup, ListingCategory } from "@/lib/types";
 import { cn } from "../ui/cn";
 
-/** The four renders shown together on the "Tümü" tile. */
-const collage: ListingCategory[] = ["ekran-karti", "islemci", "ram", "hazir-sistem"];
+const categoryIcons: Record<ListingCategory, LucideIcon> = {
+  "hazir-sistem": Computer,
+  dizustu: Laptop,
+  monitor: Monitor,
+  "ekran-karti": Gpu,
+  islemci: Cpu,
+  anakart: CircuitBoard,
+  ram: MemoryStick,
+  depolama: HardDrive,
+  "guc-kaynagi": Plug,
+  kasa: PcCase,
+  sogutma: Fan,
+  klavye: Keyboard,
+  mouse: Mouse,
+  kulaklik: Headphones,
+  mikrofon: Mic,
+  hoparlor: Speaker,
+  "web-kamerasi": Webcam,
+  "ag-cihazi": Router,
+  aksesuar: Cable,
+  telefon: Smartphone,
+  tablet: Tablet,
+  "akilli-saat": Watch,
+  konsol: Joystick,
+  "oyun-kolu": Gamepad2,
+  diger: Package,
+};
 
-/** Studio render of a category on its dark stage. Always dark, whatever the theme. */
-export const CategoryArt = ({ category, className }: { category: ListingCategory | ""; className?: string }) => (
-  <span className={cn("relative block overflow-hidden rounded-lg bg-[#0d0d0e]", className)}>
-    {category ? (
-      // eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized webp
-      <img
-        src={withBase(categoryImage(category))}
-        alt=""
-        width={1200}
-        height={900}
-        loading="lazy"
-        decoding="async"
-        className="size-full scale-[1.18] object-cover transition-transform duration-300 group-hover:scale-[1.24] motion-reduce:transition-none"
-      />
-    ) : (
-      <span className="grid size-full grid-cols-2 grid-rows-2">
-        {collage.map((item) => (
-          // eslint-disable-next-line @next/next/no-img-element -- static export, pre-sized webp
-          <img
-            key={item}
-            src={withBase(categoryImage(item))}
-            alt=""
-            width={1200}
-            height={900}
-            loading="lazy"
-            decoding="async"
-            className="size-full scale-125 object-cover"
-          />
-        ))}
-      </span>
-    )}
+const groupIcons: Record<CategoryGroup, LucideIcon> = {
+  bilgisayar: Computer,
+  parca: Cpu,
+  aksesuar: Headphones,
+  mobil: TabletSmartphone,
+  oyun: Gamepad2,
+  diger: Package,
+};
+
+export const CategoryIcon = ({ category, className }: { category: ListingCategory; className?: string }) => {
+  const Icon = categoryIcons[category] ?? Package;
+  return <Icon className={className} strokeWidth={1.5} aria-hidden />;
+};
+
+export const GroupIcon = ({ group, className }: { group: CategoryGroup; className?: string }) => {
+  const Icon = groupIcons[group];
+  return <Icon className={className} strokeWidth={1.5} aria-hidden />;
+};
+
+/** Stand-in for a listing without a photo: the category's icon on the dark photo stage. */
+export const CategoryPlaceholder = ({ category, className }: { category: ListingCategory; className?: string }) => (
+  <span className={cn("absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0d0d0e] text-white/45", className)}>
+    <CategoryIcon category={category} className="size-10 sm:size-12" />
+    <span className="text-[11px] font-medium uppercase tracking-[0.18em]">{categoryLabel[category]}</span>
   </span>
 );
 
-const tileText = "mt-2 flex items-baseline justify-between gap-2 px-0.5 text-sm";
-
-/** Category links for the home page; each opens the listings filtered by that category. */
-export const CategoryLinks = () => (
-  <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-9">
-    {categories.map((category) => (
-      <li key={category} className="w-36 shrink-0 snap-start sm:w-auto">
-        <Link href={`/ilanlar/?kategori=${category}`} className="group block rounded-xl focus-visible:outline-offset-4">
-          <CategoryArt category={category} className="aspect-square" />
-          <span className={cn(tileText, "font-medium")}>{categoryLabel[category]}</span>
-        </Link>
-      </li>
-    ))}
-  </ul>
+/** Small square with the category's icon (admin lists). */
+export const CategoryChip = ({ category, className }: { category: ListingCategory; className?: string }) => (
+  <span className={cn("grid shrink-0 place-items-center rounded-lg border border-line bg-surface text-fg", className)}>
+    <CategoryIcon category={category} className="size-1/2" />
+  </span>
 );
 
-/** Visual category filter: one radio per category, the render is the label. */
-export const CategoryPicker = ({
-  value,
-  counts,
-  onChange,
-}: {
-  value: ListingCategory | "";
-  counts: Record<string, number> | null;
-  onChange: (value: ListingCategory | "") => void;
-}) => {
-  const options: (ListingCategory | "")[] = ["", ...categories];
-  return (
-    <fieldset className="min-w-0">
-      <legend className="sr-only">Kategori</legend>
-      <ul className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-5 sm:overflow-visible sm:px-0">
-        {options.map((option) => {
-          const selected = value === option;
-          const count = option ? (counts?.[option] ?? 0) : null;
-          return (
-            <li key={option || "tumu"} className="w-32 shrink-0 snap-start sm:w-auto">
-              <label
-                className={cn(
-                  "group relative block cursor-pointer rounded-xl border p-1.5 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
-                  selected ? "border-fg bg-raised" : "border-line hover:border-line-strong",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="kategori"
-                  value={option}
-                  checked={selected}
-                  onChange={() => onChange(option)}
-                  className="sr-only"
-                />
-                <CategoryArt category={option} className="aspect-[4/3]" />
-                <span className={cn(tileText, "mt-1.5 pb-0.5", selected ? "font-semibold text-fg" : "text-muted")}>
-                  <span className="truncate">{option ? categoryLabel[option] : "Tümü"}</span>
-                  {count !== null && <span className="text-xs tabular-nums text-subtle">{count}</span>}
-                </span>
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-    </fieldset>
-  );
-};
+/** Home page: one card per group; the title opens the whole group, the chips one category. */
+export const CategoryLinks = () => (
+  <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    {categoryGroups
+      .filter((group) => group.id !== "diger")
+      .map((group) => (
+        <li
+          key={group.id}
+          className="relative flex flex-col rounded-2xl border border-line bg-canvas p-4 transition-colors hover:border-line-strong last:odd:col-span-2 lg:last:odd:col-span-1"
+        >
+          <Link
+            href={`/ilanlar/?grup=${group.id}`}
+            className="group flex flex-col gap-3 rounded-lg after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-offset-4 sm:flex-row sm:items-center sm:after:hidden"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-inverse text-inverse-fg">
+              <GroupIcon group={group.id} className="size-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-display text-sm font-bold leading-tight underline-offset-4 group-hover:underline">
+                {group.label}
+              </span>
+              <span className="mt-1 block text-xs text-subtle sm:hidden">{group.categories.length} kategori</span>
+            </span>
+          </Link>
+          <ul className="mt-3 hidden flex-wrap gap-1.5 sm:flex">
+            {group.categories.map((category) => (
+              <li key={category}>
+                <Link
+                  href={`/ilanlar/?kategori=${category}`}
+                  className="inline-flex min-h-8 items-center rounded-full border border-line px-2.5 text-xs text-muted transition-colors hover:border-fg hover:text-fg"
+                >
+                  {categoryLabel[category]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+  </ul>
+);

@@ -8,7 +8,7 @@ import { withBase } from "@/lib/base-path";
 import { mutateDb, useDb } from "@/lib/client-store";
 import { deleteListing, duplicateListing, fold, newId, setListingStatus } from "@/lib/domain";
 import { useListingStats } from "@/lib/listing-stats";
-import { categories, categoryLabel, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
+import { categories, categoryGroups, categoryLabel, formatPrice, listingStatusLabel, listingStatuses } from "@/lib/labels";
 import { removePhotos } from "@/lib/photos";
 import type { Listing, ListingCategory, ListingStatus } from "@/lib/types";
 import { PhotoView } from "../photo";
@@ -239,7 +239,7 @@ export const AdminListings = () => {
             className={inputClass(false, "h-10 py-0 pl-9")}
           />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
           <label htmlFor={ids.category} className="sr-only">
             Kategori
           </label>
@@ -247,13 +247,17 @@ export const AdminListings = () => {
             id={ids.category}
             value={category}
             onChange={(event) => update({ kategori: event.target.value || null })}
-            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
+            className={inputClass(false, "h-10 min-w-0 py-0 text-sm lg:w-auto")}
           >
             <option value="">Tüm kategoriler</option>
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {categoryLabel[value]}
-              </option>
+            {categoryGroups.map((group) => (
+              <optgroup key={group.id} label={group.label}>
+                {group.categories.map((value) => (
+                  <option key={value} value={value}>
+                    {categoryLabel[value]}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           <label htmlFor={ids.sort} className="sr-only">
@@ -267,7 +271,7 @@ export const AdminListings = () => {
                 sirala: event.target.value === "guncel" ? null : event.target.value,
               })
             }
-            className={inputClass(false, "h-10 w-auto py-0 text-sm")}
+            className={inputClass(false, "h-10 min-w-0 py-0 text-sm lg:w-auto")}
           >
             {Object.entries(sortLabels).map(([value, label]) => (
               <option key={value} value={value}>
@@ -276,7 +280,7 @@ export const AdminListings = () => {
             ))}
           </select>
           {filtered && (
-            <Button variant="ghost" size="sm" onClick={() => router.replace(pathname)}>
+            <Button variant="ghost" size="sm" className="col-span-2 justify-self-start" onClick={() => router.replace(pathname)}>
               <X className="size-4" aria-hidden />
               Temizle
             </Button>

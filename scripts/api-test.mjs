@@ -262,7 +262,7 @@ check("karar bir kez verilir", (await seller.call("offers/decide", { body: { id:
 // ---- records: listings, interests, requests
 const listingPhoto = (await ali.upload(PNG, "&scope=listing")).data;
 const listing = {
-  id: "ilan_test1", title: "RTX 3070", category: "ekran-karti", condition: "iyi", price: 12000, summary: "Temiz kart",
+  id: "ilan_test1", title: "RTX 3070", category: "ekran-karti", condition: "iyi", price: 12000, summary: "Temiz kart", brand: "NVIDIA", hasBox: true,
   description: "", specs: [], photos: [{ kind: "server", id: listingPhoto.id, alt: "kart" }], status: "yayinda", featured: false,
   isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
 };
@@ -273,6 +273,7 @@ const putListing = await ali.call("admin/sync", {
 check("yönetici ilan yayınlar", putListing.status === 200);
 const publicData = (await outsider.call("data/public")).data;
 check("ziyaretçi yalnızca yayındaki ilanı görür", publicData.listings.length === 1 && publicData.listings[0].id === listing.id);
+check("marka ve kutu bilgisi ilanla saklanır", publicData.listings[0].brand === "NVIDIA" && publicData.listings[0].hasBox === true);
 check("ilan fotoğrafı herkese açık", (await outsider.raw(`photos/get&id=${listingPhoto.id}`)).cache?.startsWith("public"));
 check(
   "var olan kaydı yeni diye yazmak reddedilir",
@@ -293,6 +294,12 @@ const request = await outsider.call("requests/create", {
   body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
 });
 check("parça talebi gönderilir (yurt dışı numara da olur)", request.status === 200 && typeof request.data.key === "string");
+check(
+  "yeni kategorilerle de talep gönderilir",
+  (await outsider.call("requests/create", { body: { part: "iPhone 13 128 GB", category: "telefon", maxBudget: 15000, note: "", name: "Ayşe", phone: "5329876501" } })).status === 200 &&
+    (await outsider.call("requests/create", { body: { part: "Kablosuz kulaklık", category: "kulaklik", maxBudget: null, note: "", name: "Ayşe", phone: "5329876501" } })).status === 200,
+);
+check("bilinmeyen kategori reddedilir", (await outsider.call("requests/create", { body: { part: "Bir şey", category: "uzay-gemisi", maxBudget: null, note: "", name: "Ayşe", phone: "5329876501" } })).status === 422);
 snapshot = (await ali.call("admin/snapshot")).data;
 check(
   "yönetici ilgi bildirimini ve talebi görür",

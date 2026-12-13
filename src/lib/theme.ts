@@ -10,7 +10,7 @@ export const THEME_KEY = "kurozen:theme";
  * Runs in <head> before first paint so the page never flashes the wrong theme.
  * Stored choice wins; otherwise the device preference is used.
  */
-export const themeBootScript = `(function(){try{var s=localStorage.getItem("${THEME_KEY}");var d=s?s==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}})();`;
+export const themeBootScript = `(function(){try{var s=localStorage.getItem("${THEME_KEY}");var d=s?s==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;var e=document.documentElement;e.classList.toggle("dark",d);e.style.colorScheme=d?"dark":"light";}catch(_){}document.addEventListener("gesturestart",function(v){v.preventDefault()},{passive:false});})();`;
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((listener) => listener());

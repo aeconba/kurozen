@@ -1,4 +1,4 @@
-import { categoryImage, categoryLabel } from "./labels";
+import { categoryLabel } from "./labels";
 import type {
   Db,
   Interest,
@@ -27,32 +27,18 @@ export const emptyDb = (): Db => ({
 
 /** Fills in collections added after a visitor's data was first saved, so older demo data keeps loading. */
 /** Sample photos used to be flat SVGs under /demo/; they are now category renders. */
-const legacyDemoPhotos: Record<string, ListingCategory> = {
-  sistem: "hazir-sistem",
-  "ekran-karti": "ekran-karti",
-  islemci: "islemci",
-  ram: "ram",
-  ssd: "depolama",
-  psu: "guc-kaynagi",
-};
+/** Sample photos of older demo versions (flat drawings, then category renders) are no longer shown. */
+const isRetiredSamplePhoto = (photo: Photo) =>
+  photo.kind === "url" && (photo.src.startsWith("/demo/") || photo.src.startsWith("/kategoriler/"));
 
-const upgradePhotos = <T extends { photos?: Photo[] }>(item: T): T => {
-  if (!item.photos?.some((photo) => photo.kind === "url" && photo.src.startsWith("/demo/"))) return item;
-  return {
-    ...item,
-    photos: (item.photos ?? []).map((photo) => {
-      if (photo.kind !== "url") return photo;
-      const legacy = /^\/demo\/([a-z-]+)\.svg$/.exec(photo.src)?.[1];
-      const category = legacy ? legacyDemoPhotos[legacy] : undefined;
-      return category ? { ...photo, src: categoryImage(category) } : photo;
-    }),
-  };
+const upgradePhotos = (listing: Listing): Listing => {
+  if (!listing.isSample || !listing.photos?.some(isRetiredSamplePhoto)) return listing;
+  return { ...listing, photos: listing.photos.filter((photo) => !isRetiredSamplePhoto(photo)) };
 };
 
 export const upgradeDb = (db: Db): Db => ({
   ...db,
   listings: db.listings.map(upgradePhotos),
-  offers: db.offers.map(upgradePhotos),
   requests: Array.isArray(db.requests) ? db.requests : [],
   stats: db.stats && typeof db.stats === "object" ? db.stats : {},
 });
@@ -60,7 +46,11 @@ export const upgradeDb = (db: Db): Db => ({
 export const newId = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-export const fold = (text: string) => text.toLocaleLowerCase("tr");
+/**
+ * Lower case for matching. Turkish rules ("İ" → "i"), then dotless "ı" counts as "i": brand and model names are
+ * often Latin, and "INTEL" lower-cased the Turkish way is "ıntel", which would not match "intel".
+ */
+export const fold = (text: string) => text.toLocaleLowerCase("tr").replace(/ı/g, "i");
 
 /* ---------------------------------- Offers --------------------------------- */
 
@@ -232,7 +222,8 @@ export const queryOffers = (offers: Offer[], query: OfferQuery) => {
 export type ListingInput = Pick<
   Listing,
   "title" | "category" | "condition" | "price" | "summary" | "description" | "specs" | "photos" | "status" | "featured"
->;
+> &
+  Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty">>;
 
 export const saveListing = (db: Db, args: { id: string; input: ListingInput; now: string; isSample?: boolean }) => {
   const existing = db.listings.find((listing) => listing.id === args.id);
@@ -290,41 +281,143 @@ export const recordFavorite = (db: Db, listingId: string, added: boolean): Db =>
 export const isPublic = (listing: Listing) =>
   listing.status === "yayinda" || listing.status === "rezerve" || listing.status === "satildi";
 
-export type ListingSort = "yeni" | "fiyat-artan" | "fiyat-azalan";
+export type ListingSort = "yeni" | "fiyat-artan" | "fiyat-azalan" | "eski";
+
+/** Yes/no details a listing may carry. */
+export type ListingExtra = "kutulu" | "faturali" | "garantili";
+
+export const listingExtras: ListingExtra[] = ["kutulu", "faturali", "garantili"];
+
+const hasExtra = (listing: Listing, extra: ListingExtra) =>
+  extra === "kutulu" ? listing.hasBox === true : extra === "faturali" ? listing.hasInvoice === true : listing.warranty === true;
 
 export type ListingQuery = {
   q: string;
-  category: ListingCategory | "";
-  condition: ListingCondition | "";
+  /** Empty: every category. */
+  categories: ListingCategory[];
+  conditions: ListingCondition[];
+  /** Brand keys (folded); empty: every brand. */
+  brands: string[];
+  /** Every one of these must hold. */
+  extras: ListingExtra[];
   minPrice: number | null;
   maxPrice: number | null;
+  /** Hide reserved listings. */
+  availableOnly: boolean;
   includeSold: boolean;
   sort: ListingSort;
 };
 
+export const emptyListingQuery: ListingQuery = {
+  q: "",
+  categories: [],
+  conditions: [],
+  brands: [],
+  extras: [],
+  minPrice: null,
+  maxPrice: null,
+  availableOnly: false,
+  includeSold: false,
+  sort: "yeni",
+};
+
+/** Brands compare without case ("asus" = "ASUS"); spaces are tidied. */
+export const brandKey = (brand: string | undefined) => fold((brand ?? "").trim().replace(/\s+/g, " "));
+
 const listingSearchText = (listing: Listing) =>
-  fold([listing.title, listing.summary, categoryLabel[listing.category], ...listing.specs.map((spec) => spec.value)].join(" "));
+  fold(
+    [listing.title, listing.summary, listing.brand ?? "", categoryLabel[listing.category], ...listing.specs.map((spec) => spec.value)].join(" "),
+  );
+
+type Facet = "category" | "condition" | "brand" | "extras";
+
+/** Every filter except `skip`, so a facet can count what choosing one of its options would give. */
+const matches = (listing: Listing, query: ListingQuery, words: string[], skip?: Facet) => {
+  if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda" && listing.status !== "rezerve") return false;
+  if (query.availableOnly && listing.status === "rezerve") return false;
+  if (skip !== "category" && query.categories.length > 0 && !query.categories.includes(listing.category)) return false;
+  if (skip !== "condition" && query.conditions.length > 0 && !query.conditions.includes(listing.condition)) return false;
+  if (skip !== "brand" && query.brands.length > 0 && !query.brands.includes(brandKey(listing.brand))) return false;
+  if (skip !== "extras" && !query.extras.every((extra) => hasExtra(listing, extra))) return false;
+  if (query.minPrice !== null && listing.price < query.minPrice) return false;
+  if (query.maxPrice !== null && listing.price > query.maxPrice) return false;
+  if (words.length === 0) return true;
+  const text = listingSearchText(listing);
+  return words.every((word) => text.includes(word));
+};
+
+const searchWords = (q: string) => fold(q).split(/\s+/).filter(Boolean);
 
 export const queryListings = (listings: Listing[], query: ListingQuery) => {
-  const text = fold(query.q.trim());
+  const words = searchWords(query.q);
   return listings
-    .filter((listing) => {
-      if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda" && listing.status !== "rezerve") return false;
-      if (query.category && listing.category !== query.category) return false;
-      if (query.condition && listing.condition !== query.condition) return false;
-      if (query.minPrice !== null && listing.price < query.minPrice) return false;
-      if (query.maxPrice !== null && listing.price > query.maxPrice) return false;
-      return !text || listingSearchText(listing).includes(text);
-    })
+    .filter((listing) => matches(listing, query, words))
     .sort((a, b) => {
       // Available first, then reserved, then sold.
       const rank = (listing: Listing) => (listing.status === "satildi" ? 2 : listing.status === "rezerve" ? 1 : 0);
       const soldOrder = rank(a) - rank(b);
       if (soldOrder !== 0) return soldOrder;
-      if (query.sort === "fiyat-artan") return a.price - b.price;
-      if (query.sort === "fiyat-azalan") return b.price - a.price;
+      if (query.sort === "fiyat-artan") return a.price - b.price || b.createdAt.localeCompare(a.createdAt);
+      if (query.sort === "fiyat-azalan") return b.price - a.price || b.createdAt.localeCompare(a.createdAt);
+      if (query.sort === "eski") return a.createdAt.localeCompare(b.createdAt);
       return b.createdAt.localeCompare(a.createdAt);
     });
+};
+
+export type ListingFacets = {
+  categories: Partial<Record<ListingCategory, number>>;
+  conditions: Partial<Record<ListingCondition, number>>;
+  /** Brands of the matching listings, most listings first; `label` is the most used spelling. */
+  brands: Array<{ key: string; label: string; count: number }>;
+  extras: Record<ListingExtra, number>;
+  /** Lowest and highest price among the matches, ignoring the price filter. */
+  price: { min: number; max: number } | null;
+};
+
+/** How many listings each option of each filter would show, given the other filters. */
+export const listingFacets = (listings: Listing[], query: ListingQuery): ListingFacets => {
+  const words = searchWords(query.q);
+  const categories: ListingFacets["categories"] = {};
+  const conditions: ListingFacets["conditions"] = {};
+  const brands = new Map<string, { count: number; spellings: Map<string, number> }>();
+  const extras: Record<ListingExtra, number> = { kutulu: 0, faturali: 0, garantili: 0 };
+  const unpriced = { ...query, minPrice: null, maxPrice: null };
+  let min = Infinity;
+  let max = -Infinity;
+  for (const listing of listings) {
+    if (matches(listing, query, words, "category")) categories[listing.category] = (categories[listing.category] ?? 0) + 1;
+    if (matches(listing, query, words, "condition")) conditions[listing.condition] = (conditions[listing.condition] ?? 0) + 1;
+    const key = brandKey(listing.brand);
+    if (key && matches(listing, query, words, "brand")) {
+      const entry = brands.get(key) ?? { count: 0, spellings: new Map<string, number>() };
+      entry.count += 1;
+      const spelling = (listing.brand ?? "").trim().replace(/\s+/g, " ");
+      entry.spellings.set(spelling, (entry.spellings.get(spelling) ?? 0) + 1);
+      brands.set(key, entry);
+    }
+    if (matches(listing, query, words, "extras")) {
+      for (const extra of listingExtras) if (hasExtra(listing, extra)) extras[extra] += 1;
+    }
+    if (matches(listing, unpriced, words)) {
+      min = Math.min(min, listing.price);
+      max = Math.max(max, listing.price);
+    }
+  }
+  // A chosen brand stays listed even when nothing matches any more, so it can be unticked.
+  for (const key of query.brands) if (!brands.has(key)) brands.set(key, { count: 0, spellings: new Map([[key, 1]]) });
+  return {
+    categories,
+    conditions,
+    brands: [...brands]
+      .map(([key, entry]) => ({
+        key,
+        label: [...entry.spellings].sort((a, b) => b[1] - a[1])[0]?.[0] ?? key,
+        count: entry.count,
+      }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr")),
+    extras,
+    price: Number.isFinite(min) ? { min, max } : null,
+  };
 };
 
 /* -------------------------------- Interests -------------------------------- */

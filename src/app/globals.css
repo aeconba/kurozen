@@ -80,6 +80,9 @@
     color: var(--fg);
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: 5rem;
+    /* No double-tap zoom (and no 300 ms tap delay). */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -264,6 +267,30 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Phones: form fields at 16 px or more, so iOS never zooms into a field. Unlayered, so it wins over utilities. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  dialog.kz-sheet[open] {
+    animation: sheet-up 240ms var(--ease-out-soft);
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
   }
 }
 

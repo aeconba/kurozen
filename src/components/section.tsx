@@ -41,9 +41,9 @@ export const PageHeader = ({
   children?: ReactNode;
   className?: string;
 }) => (
-  <div className={cn("border-b border-line pb-8 pt-12 sm:pt-16", className)}>
+  <div className={cn("border-b border-line pb-6 pt-8 sm:pb-8 sm:pt-16", className)}>
     <p className="eyebrow">{eyebrow}</p>
-    <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
-    {children && <div className="mt-4 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{children}</div>}
+    <h1 className="mt-3 font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
+    {children && <div className="mt-3 max-w-2xl text-[15px] leading-relaxed sm:mt-4 text-muted sm:text-lg">{children}</div>}
   </div>
 );

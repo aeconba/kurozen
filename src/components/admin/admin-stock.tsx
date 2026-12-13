@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { stockByCategory, type CategoryStock } from "@/lib/admin";
 import { useDb } from "@/lib/client-store";
 import { categoryLabel, formatPrice } from "@/lib/labels";
-import { CategoryArt } from "../listings/category-tiles";
+import { CategoryChip } from "../listings/category-tiles";
 import { ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { LoadingBlock } from "../ui/states";
@@ -51,7 +51,7 @@ const CategoryRow = ({ row, max }: { row: CategoryStock; max: number }) => {
             empty && "opacity-60",
           )}
         >
-          <CategoryArt category={row.category} className="aspect-[4/3] w-14 sm:w-[72px]" />
+          <CategoryChip category={row.category} className="aspect-[4/3] w-14 sm:w-[72px]" />
           <span className="min-w-0">
             <span className="block font-semibold">{categoryLabel[row.category]}</span>
             {empty ? (

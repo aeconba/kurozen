@@ -9,10 +9,12 @@ import { Button, ButtonLink } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyState } from "../ui/states";
 import { useToast } from "../ui/toast";
+import { usePhone } from "@/lib/use-media";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
 
 export const FavoritesView = () => {
   const db = useDb();
+  const phone = usePhone();
   const favorites = useFavorites();
   const toast = useToast();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -27,7 +29,7 @@ export const FavoritesView = () => {
 
   if (listings === null) {
     return (
-      <div role="status" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div role="status" className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
         <span className="sr-only">Favoriler yükleniyor…</span>
         {Array.from({ length: 3 }, (_, index) => (
           <ListingCardSkeleton key={index} />
@@ -57,9 +59,9 @@ export const FavoritesView = () => {
           Tümünü temizle
         </Button>
       </div>
-      <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
         {listings.map((listing) => (
-          <ListingCard key={listing.id} listing={listing} headingLevel="h2" />
+          <ListingCard key={listing.id} listing={listing} headingLevel="h2" compact={phone} />
         ))}
       </div>
       <Dialog open={confirmClear} onClose={() => setConfirmClear(false)} title="Favorileri temizle" size="sm">

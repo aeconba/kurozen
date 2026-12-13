@@ -3,7 +3,11 @@ export type OfferStatus = "inceleniyor" | "bilgi-bekleniyor" | "teklif-verildi" 
 export type ListingStatus = "taslak" | "yayinda" | "rezerve" | "satildi" | "kaldirildi";
 
 export type ListingCategory =
+  // Bilgisayarlar
   | "hazir-sistem"
+  | "dizustu"
+  | "monitor"
+  // Bilgisayar parçaları
   | "ekran-karti"
   | "islemci"
   | "anakart"
@@ -11,7 +15,26 @@ export type ListingCategory =
   | "depolama"
   | "guc-kaynagi"
   | "kasa"
+  | "sogutma"
+  // Aksesuar ve çevre birimleri
+  | "klavye"
+  | "mouse"
+  | "kulaklik"
+  | "mikrofon"
+  | "hoparlor"
+  | "web-kamerasi"
+  | "ag-cihazi"
+  | "aksesuar"
+  // Telefon ve tablet
+  | "telefon"
+  | "tablet"
+  | "akilli-saat"
+  // Konsol ve oyun
+  | "konsol"
+  | "oyun-kolu"
   | "diger";
+
+export type CategoryGroup = "bilgisayar" | "parca" | "aksesuar" | "mobil" | "oyun" | "diger";
 
 export type ListingCondition = "cok-iyi" | "iyi" | "orta";
 
@@ -90,6 +113,12 @@ export type Listing = {
   photos: Photo[];
   status: ListingStatus;
   featured: boolean;
+  /** Optional details for the filters. Older listings have none of them. */
+  brand?: string;
+  hasBox?: boolean;
+  hasInvoice?: boolean;
+  /** The maker's warranty is still running. */
+  warranty?: boolean;
   isSample: boolean;
   createdAt: string;
   updatedAt: string;

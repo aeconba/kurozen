@@ -1,4 +1,4 @@
-import type { ListingCategory, ListingCondition, ListingStatus, OfferStatus } from "./types";
+import type { CategoryGroup, ListingCategory, ListingCondition, ListingStatus, OfferStatus } from "./types";
 
 export const offerStatusLabel: Record<OfferStatus, string> = {
   inceleniyor: "İnceleniyor",
@@ -22,6 +22,8 @@ export const listingStatuses = Object.keys(listingStatusLabel) as ListingStatus[
 
 export const categoryLabel: Record<ListingCategory, string> = {
   "hazir-sistem": "Hazır sistem",
+  dizustu: "Dizüstü bilgisayar",
+  monitor: "Monitör",
   "ekran-karti": "Ekran kartı",
   islemci: "İşlemci",
   anakart: "Anakart",
@@ -29,13 +31,49 @@ export const categoryLabel: Record<ListingCategory, string> = {
   depolama: "Depolama",
   "guc-kaynagi": "Güç kaynağı",
   kasa: "Kasa",
+  sogutma: "Soğutma",
+  klavye: "Klavye",
+  mouse: "Mouse",
+  kulaklik: "Kulaklık",
+  mikrofon: "Mikrofon",
+  hoparlor: "Hoparlör",
+  "web-kamerasi": "Web kamerası",
+  "ag-cihazi": "Modem ve ağ",
+  aksesuar: "Diğer aksesuar",
+  telefon: "Telefon",
+  tablet: "Tablet",
+  "akilli-saat": "Akıllı saat",
+  konsol: "Oyun konsolu",
+  "oyun-kolu": "Oyun kolu",
   diger: "Diğer",
 };
 
-export const categories = Object.keys(categoryLabel) as ListingCategory[];
+/** Categories in groups, in the order the site shows them. */
+export const categoryGroups: ReadonlyArray<{ id: CategoryGroup; label: string; short: string; categories: ListingCategory[] }> = [
+  { id: "bilgisayar", label: "Bilgisayarlar", short: "Bilgisayar", categories: ["hazir-sistem", "dizustu", "monitor"] },
+  {
+    id: "parca",
+    label: "Bilgisayar parçaları",
+    short: "Parçalar",
+    categories: ["ekran-karti", "islemci", "anakart", "ram", "depolama", "guc-kaynagi", "kasa", "sogutma"],
+  },
+  {
+    id: "aksesuar",
+    label: "Aksesuar ve çevre birimleri",
+    short: "Aksesuar",
+    categories: ["klavye", "mouse", "kulaklik", "mikrofon", "hoparlor", "web-kamerasi", "ag-cihazi", "aksesuar"],
+  },
+  { id: "mobil", label: "Telefon ve tablet", short: "Telefon ve tablet", categories: ["telefon", "tablet", "akilli-saat"] },
+  { id: "oyun", label: "Konsol ve oyun", short: "Konsol", categories: ["konsol", "oyun-kolu"] },
+  { id: "diger", label: "Diğer", short: "Diğer", categories: ["diger"] },
+];
 
-/** 3D render of the category (studio shot on black). Also used as the sample listing photo. */
-export const categoryImage = (category: ListingCategory) => `/kategoriler/${category}.webp`;
+export const categories: ListingCategory[] = categoryGroups.flatMap((group) => group.categories);
+
+export const categoryGroupIds = categoryGroups.map((group) => group.id);
+
+export const groupOf = (category: ListingCategory) =>
+  categoryGroups.find((group) => group.categories.includes(category)) ?? categoryGroups[categoryGroups.length - 1];
 
 export const conditionLabel: Record<ListingCondition, string> = {
   "cok-iyi": "Çok iyi",
@@ -44,6 +82,12 @@ export const conditionLabel: Record<ListingCondition, string> = {
 };
 
 export const conditions = Object.keys(conditionLabel) as ListingCondition[];
+
+/** Short labels of the yes/no details ("Kutulu · Faturalı · Garantili"). */
+export const listingExtraLabels = (listing: { hasBox?: boolean; hasInvoice?: boolean; warranty?: boolean }) =>
+  [listing.hasBox && "Kutulu", listing.hasInvoice && "Faturalı", listing.warranty && "Garantili"].filter(
+    (label): label is string => Boolean(label),
+  );
 
 const priceFormatter = new Intl.NumberFormat("tr-TR", {
   style: "currency",

@@ -10,7 +10,14 @@ declare(strict_types=1);
  */
 
 const RECORD_KINDS = ['listing', 'offer', 'interest', 'request'];
-const LISTING_CATEGORIES = ['hazir-sistem', 'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'diger'];
+const LISTING_CATEGORIES = [
+    'hazir-sistem', 'dizustu', 'monitor',
+    'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'sogutma',
+    'klavye', 'mouse', 'kulaklik', 'mikrofon', 'hoparlor', 'web-kamerasi', 'ag-cihazi', 'aksesuar',
+    'telefon', 'tablet', 'akilli-saat',
+    'konsol', 'oyun-kolu',
+    'diger',
+];
 const MAX_RECORD_BYTES = 512 * 1024;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const MAX_PHOTOS_PER_OFFER = 10;

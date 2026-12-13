@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronRight,
   Eye,
   Heart,
@@ -20,7 +21,8 @@ import { recordView, useDb, useFavorites } from "@/lib/client-store";
 import { useIsAdmin } from "@/lib/admin-session";
 import { useListingStat } from "@/lib/listing-stats";
 import { isPublic } from "@/lib/domain";
-import { categoryLabel, conditionLabel, formatDate, formatPrice } from "@/lib/labels";
+import { categoryLabel, conditionLabel, formatDate, formatPrice, listingExtraLabels } from "@/lib/labels";
+import { usePhone } from "@/lib/use-media";
 import { site, whatsappChat } from "@/lib/site-config";
 import { InstagramIcon } from "../icons";
 import { Badge, ListingStatusBadge, SampleBadge } from "../ui/badge";
@@ -69,6 +71,7 @@ export const ListingDetail = () => {
   const listing = db?.listings.find((item) => item.id === id);
   const [interestOpen, setInterestOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const phone = usePhone();
   const listingId = listing?.id;
   const publicListing = listing ? isPublic(listing) : false;
 
@@ -153,6 +156,7 @@ export const ListingDetail = () => {
           <ListingGallery
             photos={listing.photos}
             title={listing.title}
+            category={listing.category}
             dimmed={sold}
             badges={
               <>
@@ -191,13 +195,28 @@ export const ListingDetail = () => {
             )}
             <div className="rounded-2xl border border-line bg-canvas p-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="eyebrow">{categoryLabel[listing.category]}</span>
+                <span className="eyebrow">
+                  {listing.brand ? `${listing.brand} · ` : ""}
+                  {categoryLabel[listing.category]}
+                </span>
                 <span aria-hidden className="text-subtle">
                   ·
                 </span>
                 <span className="text-xs text-muted">Kondisyon: {conditionLabel[listing.condition]}</span>
                 {admin && <ListingStatusBadge status={listing.status} />}
               </div>
+              {listingExtraLabels(listing).length > 0 && (
+                <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Ürün bilgisi">
+                  {listingExtraLabels(listing).map((label) => (
+                    <li key={label}>
+                      <Badge tone="outline">
+                        <Check className="size-3" aria-hidden />
+                        {label}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]">{listing.title}</h1>
 
               {stats.favorites > 0 && (
@@ -321,6 +340,12 @@ export const ListingDetail = () => {
                   <dt className="text-muted">Kondisyon</dt>
                   <dd className="font-medium">{conditionLabel[listing.condition]}</dd>
                 </div>
+                {listing.brand && (
+                  <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-t border-line px-4 py-3 text-sm">
+                    <dt className="text-muted">Marka</dt>
+                    <dd className="font-medium">{listing.brand}</dd>
+                  </div>
+                )}
               </dl>
             ) : (
               <p className="mt-4 text-sm text-muted">Bu ilan için teknik özellik eklenmemiş.</p>
@@ -359,16 +384,16 @@ export const ListingDetail = () => {
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
             {similar.map((item) => (
-              <ListingCard key={item.id} listing={item} />
+              <ListingCard key={item.id} listing={item} compact={phone} />
             ))}
           </div>
         </section>
       )}
 
       {!sold && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-muted">{listing.title}</p>

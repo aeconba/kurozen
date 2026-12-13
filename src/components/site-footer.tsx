@@ -2,7 +2,7 @@ import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { legalDocs } from "@/content/legal-index";
-import { categoryLabel } from "@/lib/labels";
+import { categoryGroups } from "@/lib/labels";
 import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
@@ -22,10 +22,9 @@ const columns = [
     title: "Alışveriş",
     links: [
       { href: "/ilanlar/", label: "Tüm İlanlar" },
-      ...(["hazir-sistem", "ekran-karti", "islemci", "ram"] as const).map((category) => ({
-        href: `/ilanlar/?kategori=${category}`,
-        label: titleCase(categoryLabel[category]),
-      })),
+      ...categoryGroups
+        .filter((group) => group.id !== "diger")
+        .map((group) => ({ href: `/ilanlar/?grup=${group.id}`, label: titleCase(group.label) })),
       { href: "/favoriler/", label: "Favorilerim" },
     ],
   },

@@ -9,7 +9,7 @@ import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberRequest } from "@/lib/my-records";
 import { updateServerDb } from "@/lib/server-db";
 import { addPartRequest, newId } from "@/lib/domain";
-import { categories, categoryLabel } from "@/lib/labels";
+import { categories, categoryGroups, categoryLabel } from "@/lib/labels";
 import type { ListingCategory, PartRequest } from "@/lib/types";
 import {
   formatTrPhone,
@@ -210,10 +210,14 @@ export const PartRequestForm = () => {
         <Field label="Kategori">
           {(props) => (
             <select {...props} value={values.category} onChange={(event) => set("category", event.target.value as ListingCategory)} className={inputClass(false)}>
-              {categories.map((category) => (
-                <option key={category} value={category}>
-                  {categoryLabel[category]}
-                </option>
+              {categoryGroups.map((group) => (
+                <optgroup key={group.id} label={group.label}>
+                  {group.categories.map((category) => (
+                    <option key={category} value={category}>
+                      {categoryLabel[category]}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           )}

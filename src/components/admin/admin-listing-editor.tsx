@@ -3,12 +3,12 @@
 import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Plus, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { mutateDb, useDb } from "@/lib/client-store";
 import { matchingRequests, newId, saveListing } from "@/lib/domain";
 import { useListingStat } from "@/lib/listing-stats";
 import {
-  categories,
+  categoryGroups,
   categoryLabel,
   conditionLabel,
   conditions,
@@ -47,6 +47,10 @@ type Draft = {
   photos: Photo[];
   status: ListingStatus;
   featured: boolean;
+  brand: string;
+  hasBox: boolean;
+  hasInvoice: boolean;
+  warranty: boolean;
 };
 
 const toDraft = (listing?: Listing): Draft => ({
@@ -60,7 +64,50 @@ const toDraft = (listing?: Listing): Draft => ({
   photos: listing?.photos ?? [],
   status: listing?.status ?? "taslak",
   featured: listing?.featured ?? false,
+  brand: listing?.brand ?? "",
+  hasBox: listing?.hasBox ?? false,
+  hasInvoice: listing?.hasInvoice ?? false,
+  warranty: listing?.warranty ?? false,
 });
+
+/** Brand as typed, tidied; commas would break the filter link, so they become spaces. */
+const cleanBrand = (brand: string) => brand.replace(/,/g, " ").trim().replace(/\s+/g, " ").slice(0, 40) || undefined;
+
+/** Marka with the brands already used as suggestions, so "Asus" and "ASUS" stay one filter option. */
+const BrandField = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => {
+  const db = useDb();
+  const listId = useId();
+  const used = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of db?.listings ?? []) {
+      const brand = cleanBrand(item.brand ?? "");
+      if (brand && !seen.has(brand.toLocaleLowerCase("tr"))) seen.set(brand.toLocaleLowerCase("tr"), brand);
+    }
+    return [...seen.values()].sort((a, b) => a.localeCompare(b, "tr"));
+  }, [db]);
+  return (
+    <Field label="Marka" optional hint="Filtrede görünür. Örn. ASUS, Apple, Logitech">
+      {(props) => (
+        <>
+          <input
+            {...props}
+            list={listId}
+            maxLength={40}
+            autoComplete="off"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className={inputClass(false)}
+          />
+          <datalist id={listId}>
+            {used.map((brand) => (
+              <option key={brand} value={brand} />
+            ))}
+          </datalist>
+        </>
+      )}
+    </Field>
+  );
+};
 
 const StatsPanel = ({ listingId }: { listingId: string }) => {
   const stats = useListingStat(listingId);
@@ -215,6 +262,10 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               photos,
               status: draft.status,
               featured: draft.featured,
+              brand: cleanBrand(draft.brand),
+              hasBox: draft.hasBox || undefined,
+              hasInvoice: draft.hasInvoice || undefined,
+              warranty: draft.warranty || undefined,
             },
           }).db,
       );
@@ -242,6 +293,10 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     photos: draft.photos,
     status: draft.status,
     featured: draft.featured,
+    brand: cleanBrand(draft.brand),
+    hasBox: draft.hasBox,
+    hasInvoice: draft.hasInvoice,
+    warranty: draft.warranty,
     isSample: listing?.isSample ?? false,
     createdAt: listing?.createdAt ?? "",
     updatedAt: listing?.updatedAt ?? "",
@@ -357,10 +412,14 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                       onChange={(e) => set("category", e.target.value as ListingCategory)}
                       className={inputClass(false, "h-11 py-0")}
                     >
-                      {categories.map((category) => (
-                        <option key={category} value={category}>
-                          {categoryLabel[category]}
-                        </option>
+                      {categoryGroups.map((group) => (
+                        <optgroup key={group.id} label={group.label}>
+                          {group.categories.map((category) => (
+                            <option key={category} value={category}>
+                              {categoryLabel[category]}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
                   )}
@@ -400,6 +459,21 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                     />
                   )}
                 </Field>
+              </div>
+              <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-start">
+                <BrandField value={draft.brand} onChange={(value) => set("brand", value)} />
+                <fieldset className="flex flex-col gap-2.5 sm:pt-7">
+                  <legend className="sr-only">Ürün bilgisi</legend>
+                  <Checkbox checked={draft.hasBox} onChange={(checked) => set("hasBox", checked)}>
+                    Kutusu var
+                  </Checkbox>
+                  <Checkbox checked={draft.hasInvoice} onChange={(checked) => set("hasInvoice", checked)}>
+                    Faturası var
+                  </Checkbox>
+                  <Checkbox checked={draft.warranty} onChange={(checked) => set("warranty", checked)}>
+                    Garantisi devam ediyor
+                  </Checkbox>
+                </fieldset>
               </div>
               <Field label="Kısa özet" hint="İlan kartında görünür, tek cümle." error={shown.summary}>
                 {(props) => (
@@ -589,7 +663,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
 
       <div
         className={cn(
-          "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 backdrop-blur transition-transform duration-200 lg:left-64",
+          "fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 lg:left-64",
           !dirty && "sm:invisible sm:translate-y-full",
         )}
       >

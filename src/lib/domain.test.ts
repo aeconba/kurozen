@@ -24,6 +24,8 @@ import {
   saveListing,
   sellerTimeline,
   setListingStatus,
+  emptyListingQuery,
+  listingFacets,
   type ListingInput,
 } from "./domain";
 import { seedDb } from "./seed";
@@ -165,10 +167,10 @@ describe("listings", () => {
     db = saveListing(db, { id: "c", input: listingInput({ title: "Taslak C", status: "taslak" }), now: "2026-12-03T10:00:00.000Z" }).db;
     db = saveListing(db, { id: "d", input: listingInput({ title: "Satılan D", status: "satildi", price: 1000 }), now: "2026-12-04T10:00:00.000Z" }).db;
 
-    const base = { q: "", category: "" as const, condition: "" as const, minPrice: null, maxPrice: null, includeSold: false, sort: "yeni" as const };
+    const base = emptyListingQuery;
     expect(queryListings(db.listings, base).map((l) => l.id)).toEqual(["b", "a"]);
     expect(queryListings(db.listings, { ...base, includeSold: true, sort: "fiyat-artan" }).map((l) => l.id)).toEqual(["b", "a", "d"]);
-    expect(queryListings(db.listings, { ...base, category: "islemci" }).map((l) => l.id)).toEqual(["b"]);
+    expect(queryListings(db.listings, { ...base, categories: ["islemci"] }).map((l) => l.id)).toEqual(["b"]);
     expect(queryListings(db.listings, { ...base, minPrice: 5000 }).map((l) => l.id)).toEqual(["a"]);
     expect(queryListings(db.listings, { ...base, q: "işlemci" }).map((l) => l.id)).toEqual(["b"]);
     expect(queryListings(db.listings, { ...base, q: "İŞLEMCİ" }).map((l) => l.id)).toEqual(["b"]);
@@ -180,8 +182,41 @@ describe("listings", () => {
     db = saveListing(db, { id: "a", input: listingInput({ title: "A" }), now: "2026-12-01T10:00:00.000Z" }).db;
     db = saveListing(db, { id: "r", input: listingInput({ title: "R", status: "rezerve" }), now: "2026-12-05T10:00:00.000Z" }).db;
     db = saveListing(db, { id: "s", input: listingInput({ title: "S", status: "satildi" }), now: "2026-12-06T10:00:00.000Z" }).db;
-    const base = { q: "", category: "" as const, condition: "" as const, minPrice: null, maxPrice: null, includeSold: true, sort: "yeni" as const };
+    const base = { ...emptyListingQuery, includeSold: true };
     expect(queryListings(db.listings, base).map((l) => l.id)).toEqual(["a", "r", "s"]);
+    expect(queryListings(db.listings, { ...base, availableOnly: true }).map((l) => l.id)).toEqual(["a", "s"]);
+  });
+
+  it("filters by several categories, conditions, brands and extras, and every search word", () => {
+    let db = emptyDb();
+    const add = (id: string, input: Partial<ListingInput>, day: number) => {
+      db = saveListing(db, { id, input: listingInput(input), now: `2026-12-0${day}T10:00:00.000Z` }).db;
+    };
+    add("k", { title: "Mekanik klavye", category: "klavye", brand: "Logitech", hasBox: true, condition: "cok-iyi", price: 1500 }, 1);
+    add("m", { title: "Kablosuz mouse", category: "mouse", brand: "logitech ", hasBox: true, hasInvoice: true, price: 700 }, 2);
+    add("t", { title: "iPhone 13 128 GB", category: "telefon", brand: "Apple", warranty: true, hasInvoice: true, price: 21000 }, 3);
+    add("g", { title: "RTX 3070", category: "ekran-karti", price: 14000 }, 4);
+    const ids = (query: Partial<typeof emptyListingQuery>) => queryListings(db.listings, { ...emptyListingQuery, ...query }).map((l) => l.id);
+
+    expect(ids({ categories: ["klavye", "mouse"] })).toEqual(["m", "k"]);
+    expect(ids({ conditions: ["cok-iyi"] })).toEqual(["k"]);
+    expect(ids({ brands: ["logitech"] })).toEqual(["m", "k"]);
+    expect(ids({ extras: ["kutulu", "faturali"] })).toEqual(["m"]);
+    expect(ids({ extras: ["garantili"] })).toEqual(["t"]);
+    expect(ids({ q: "128 iphone" })).toEqual(["t"]);
+    expect(ids({ q: "apple" })).toEqual(["t"]);
+    expect(ids({ q: "IPHONE" })).toEqual(["t"]);
+    expect(ids({ q: "LOGITECH" })).toEqual(["m", "k"]);
+    expect(ids({ sort: "eski" })).toEqual(["k", "m", "t", "g"]);
+
+    const facets = listingFacets(db.listings, { ...emptyListingQuery, categories: ["klavye"], brands: ["logitech"] });
+    // Category counts ignore the category filter but keep the brand filter.
+    expect(facets.categories).toEqual({ klavye: 1, mouse: 1 });
+    // Brand counts ignore the brand filter: the spelling used most is shown.
+    expect(facets.brands).toEqual([{ key: "logitech", label: "Logitech", count: 1 }]);
+    expect(facets.extras).toEqual({ kutulu: 1, faturali: 0, garantili: 0 });
+    expect(facets.price).toEqual({ min: 1500, max: 1500 });
+    expect(listingFacets(db.listings, emptyListingQuery).price).toEqual({ min: 700, max: 21000 });
   });
 });
 
@@ -225,19 +260,25 @@ describe("part requests", () => {
     expect(upgradeDb(old).requests).toEqual([]);
   });
 
-  it("moves old flat sample photos to the category renders", () => {
+  it("drops retired stock photos from sample listings", () => {
     const db = seedDb(new Date("2026-12-10T10:00:00.000Z"));
     const legacy: Db = {
       ...db,
       listings: db.listings.map((listing, index) =>
-        index === 0 ? { ...listing, photos: [{ kind: "url", src: "/demo/psu.svg", alt: "x" }, { kind: "stored", id: "p1", alt: "y" }] } : listing,
+        index === 0
+          ? {
+              ...listing,
+              photos: [
+                { kind: "url", src: "/demo/psu.svg", alt: "x" },
+                { kind: "url", src: "/kategoriler/ram.webp", alt: "z" },
+                { kind: "stored", id: "p1", alt: "y" },
+              ],
+            }
+          : listing,
       ),
     };
     const upgraded = upgradeDb(legacy);
-    expect(upgraded.listings[0]!.photos).toEqual([
-      { kind: "url", src: "/kategoriler/guc-kaynagi.webp", alt: "x" },
-      { kind: "stored", id: "p1", alt: "y" },
-    ]);
+    expect(upgraded.listings[0]!.photos).toEqual([{ kind: "stored", id: "p1", alt: "y" }]);
     expect(upgraded.listings[1]).toBe(legacy.listings[1]);
   });
 

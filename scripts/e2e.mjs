@@ -122,6 +122,54 @@ await step("İlan arama ve filtre", async () => {
   await expectVisible(page.getByText(`${before} ilan`, { exact: true }));
 });
 
+await step("Gelişmiş filtreler: grup, kategori, marka, ürün bilgisi; telefonda filtre paneli", async () => {
+  await go("/ilanlar/");
+  const filters = page.getByRole("complementary", { name: "Filtreler" });
+  await page.getByRole("button", { name: /^Parçalar/ }).click();
+  await page.waitForURL(/grup=parca/);
+  await expectVisible(page.getByRole("button", { name: "Filtreyi kaldır: Bilgisayar parçaları" }));
+  await filters.getByRole("checkbox", { name: /^İşlemci/ }).waitFor();
+  await page.getByRole("button", { name: "Filtreyi kaldır: Bilgisayar parçaları" }).click();
+  await page.waitForURL((url) => !url.search.includes("grup="));
+  // The group opened by the chip stays open.
+  const toggle = filters.getByRole("button", { name: "Bilgisayar parçaları: alt kategoriler" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") throw new Error("grup açık kalmadı");
+  await filters.getByRole("checkbox", { name: /^İşlemci/ }).click();
+  await page.waitForURL(/kategori=islemci/);
+  await expectVisible(page.getByText("1 ilan", { exact: true }));
+  await page.getByRole("button", { name: "Filtreyi kaldır: İşlemci" }).click();
+  await page.waitForURL((url) => !url.search.includes("kategori="));
+  await filters.getByRole("checkbox", { name: /^NVIDIA/ }).click();
+  await page.waitForURL(/marka=nvidia/);
+  await expectVisible(page.getByText("1 ilan", { exact: true }));
+  await page.getByRole("button", { name: "Filtreyi kaldır: NVIDIA" }).click();
+  await page.waitForURL((url) => !url.search.includes("marka="));
+  await filters.getByRole("checkbox", { name: /^Kutusu var/ }).click();
+  await page.waitForURL(/ozellik=kutulu/);
+  await expectVisible(page.getByText("1 ilan", { exact: true }));
+  await filters.getByRole("checkbox", { name: /^Çok iyi/ }).click();
+  await page.waitForURL(/durum=cok-iyi/);
+  await page.getByRole("button", { name: "Tümünü temizle" }).click();
+  await page.waitForURL((url) => url.search === "");
+
+  // Phones: the filters open in a sheet, results update live, the button shows the count.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const mobile = await phone.newPage();
+  await mobile.goto(`${BASE}/ilanlar/`, { waitUntil: "networkidle" });
+  const scale = await mobile.evaluate(() => document.querySelector('meta[name="viewport"]')?.getAttribute("content") ?? "");
+  if (!/maximum-scale=1/.test(scale) || !/user-scalable=no/.test(scale)) throw new Error(`zoom açık: ${scale}`);
+  await mobile.getByRole("button", { name: /Filtrele/ }).click();
+  const sheet = mobile.getByRole("dialog", { name: "Filtrele" });
+  await sheet.getByRole("checkbox", { name: /^Bilgisayar parçaları/ }).click();
+  await mobile.waitForURL(/grup=parca/);
+  await sheet.getByRole("button", { name: /4 ilanı göster/ }).click();
+  if (await sheet.isVisible()) throw new Error("filtre paneli kapanmadı");
+  await expectVisible(mobile.getByText("4 ilan", { exact: true }));
+  const columns = await mobile.locator("main ul.grid").first().evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  if (columns !== 2) throw new Error(`telefonda ${columns} sütun`);
+  await phone.close();
+});
+
 await step("Telefonla giriş (zorunlu onay olmadan ilerlemez, demo kodu)", async () => {
   await go("/giris/");
   await page.getByLabel("Cep telefonu numaran").fill(SELLER);

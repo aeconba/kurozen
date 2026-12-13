@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { queryListings, offersOf } from "./domain";
+import { emptyListingQuery, queryListings, offersOf } from "./domain";
 import { DEMO_SELLER_PHONE, seedDb } from "./seed";
 
 describe("seed data", () => {
@@ -10,10 +10,10 @@ describe("seed data", () => {
     expect(db.offers.every((offer) => offer.isSample)).toBe(true);
   });
 
-  it("publishes listings with photos and keeps drafts hidden", () => {
-    const visible = queryListings(db.listings, { q: "", category: "", condition: "", minPrice: null, maxPrice: null, includeSold: true, sort: "yeni" });
+  it("publishes sample listings without stock photos and keeps drafts hidden", () => {
+    const visible = queryListings(db.listings, { ...emptyListingQuery, includeSold: true });
     expect(visible.length).toBe(6);
-    expect(visible.every((listing) => listing.photos.length > 0)).toBe(true);
+    expect(visible.every((listing) => listing.photos.length === 0)).toBe(true);
     expect(visible.some((listing) => listing.status === "satildi")).toBe(true);
   });
 
