@@ -6,6 +6,8 @@
  *
  * Never point this at the live site: it runs setup and creates accounts.
  */
+import crypto from "node:crypto";
+
 const BASE = process.env.API_BASE ?? "http://127.0.0.1:8090/api";
 const DB_PASS = process.env.DB_PASS;
 if (!DB_PASS) {
@@ -315,6 +317,88 @@ await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: original
 check("kopyalanan ilanın fotoğrafı, asıl ilan silinince kalır", (await outsider.raw(`photos/get&id=${sharedPhoto.id}`)).status === 200);
 await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: copy.id, op: "delete", base: put.data.versions[`listing:${copy.id}`] }] } });
 check("son kullanan ilan da silinince fotoğraf silinir", (await outsider.raw(`photos/get&id=${sharedPhoto.id}`)).status === 404);
+
+// ---- two-step sign-in, activity log, backup
+const base32Decode = (text) => {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const char of text.replace(/[\s=]/g, "").toUpperCase()) bits += alphabet.indexOf(char).toString(2).padStart(5, "0");
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  return Buffer.from(bytes);
+};
+const totp = (secret, offset = 0) => {
+  const step = Math.floor(Date.now() / 1000 / 30) + offset;
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const hmac = crypto.createHmac("sha1", base32Decode(secret)).update(counter).digest();
+  const at = hmac[hmac.length - 1] & 0xf;
+  return String((hmac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+};
+const setup2fa = await ali.call("auth/2fa/setup", { body: {} });
+check("2 adımlı kurulum anahtar ve QR adresi verir", setup2fa.status === 200 && /^otpauth:\/\/totp\//.test(setup2fa.data.uri));
+const secret = setup2fa.data.secret;
+check("yanlış kodla 2 adımlı açılmaz", (await ali.call("auth/2fa/enable", { body: { code: "000000" === totp(secret) ? "111111" : "000000" } })).status === 422);
+const enabled = await ali.call("auth/2fa/enable", { body: { code: totp(secret) } });
+check("doğru kodla 2 adımlı açılır, 8 yedek kod gelir", enabled.status === 200 && enabled.data.user.twoFactor === true && enabled.data.backupCodes.length === 8);
+check("açan yöneticinin oturumu sürer", (await ali.call("auth/me")).data.user?.twoFactor === true);
+check("kullanıcı listesinde 2 adımlı görünür", (await ali.call("users/list")).data.users.some((u) => u.username === "alierenconba" && u.twoFactor));
+check("listede gizli anahtar yok", !JSON.stringify((await ali.call("users/list")).data).includes(secret.replace(/\s/g, "")));
+const backupCodes = enabled.data.backupCodes;
+
+const ali2 = browser();
+const step1 = await ali2.call("auth/login", { body: { username: "alierenconba", password: "AliYeniSifre-2027" } });
+check("şifre doğruysa kod istenir, oturum açılmaz", step1.status === 200 && step1.data.twoFactor === true && !step1.data.user);
+check("kod girilmeden panel kapalı", (await ali2.call("admin/snapshot")).status === 401 && (await ali2.call("auth/me")).data.user === null);
+check("açarken kullanılan kod tekrar kullanılamaz", (await ali2.call("auth/2fa/verify", { body: { code: totp(secret) } })).status === 422);
+const verified2 = await ali2.call("auth/2fa/verify", { body: { code: totp(secret, 1) } });
+check("sonraki kodla giriş tamamlanır", verified2.status === 200 && (await ali2.call("auth/me")).data.user?.username === "alierenconba");
+
+const ali3 = browser();
+await ali3.call("auth/login", { body: { username: "alierenconba", password: "AliYeniSifre-2027" } });
+check("yedek kodla giriş", (await ali3.call("auth/2fa/verify", { body: { code: backupCodes[0].toLowerCase() } })).status === 200);
+const ali4 = browser();
+await ali4.call("auth/login", { body: { username: "alierenconba", password: "AliYeniSifre-2027" } });
+check("aynı yedek kod ikinci kez çalışmaz", (await ali4.call("auth/2fa/verify", { body: { code: backupCodes[0] } })).status === 422);
+check("ön adımsız kod doğrulama reddedilir", (await browser().call("auth/2fa/verify", { body: { code: totp(secret, 1) } })).status === 401);
+
+check("yedek yanlış şifreyle inmez", (await ali.call("admin/backup", { body: { password: "yanlis-sifre" } })).status === 422);
+const backup = await ali.call("admin/backup", { body: { password: "AliYeniSifre-2027" } });
+check("yedek doğru şifreyle iner", backup.status === 200 && backup.data.backup.format === "kurozen-backup" && Array.isArray(backup.data.backup.offers));
+check("yedek oturumsuz alınamaz", (await browser().call("admin/backup", { body: { password: "AliYeniSifre-2027" } })).status === 401);
+
+const audit = (await ali.call("admin/audit")).data?.entries ?? [];
+const actions = new Set(audit.map((entry) => entry.action));
+check(
+  "işlem geçmişi girişleri ve güvenlik işlemlerini kaydeder",
+  ["iki-adim-ac", "giris", "yedek-kod-kullanildi", "yedek-indir", "sifre-sifirla", "kullanici-ekle", "kayit-guncelle"].every((a) => actions.has(a)),
+  [...actions].join(","),
+);
+check("işlem geçmişinde IP görünmez", !JSON.stringify(audit).includes("127.0.0.1"));
+check("işlem geçmişi oturumsuz kapalı", (await browser().call("admin/audit")).status === 401);
+const olderPage = (await ali.call(`admin/audit&before=${audit.at(-1)?.id ?? 1}`)).data;
+check("işlem geçmişi sayfalanır", Array.isArray(olderPage?.entries) && olderPage.entries.every((e) => e.id < audit.at(-1).id));
+
+check("yanlış şifreyle 2 adımlı kapanmaz", (await ali.call("auth/2fa/disable", { body: { password: "yanlis-sifre" } })).status === 422);
+await atakan.call("auth/password", { body: { current: "SifirlananSifre-1", next: "AtakanYeni-2028" } });
+check("kendi 2 adımlısını users/reset-2fa ile sıfırlayamaz", (await ali.call("users/reset-2fa", { body: { id: aliMe.id } })).status === 422);
+const cleared = await atakan.call("users/reset-2fa", { body: { id: aliMe.id } });
+check("başka yönetici 2 adımlıyı sıfırlar", cleared.status === 200 && cleared.data.users.some((u) => u.id === aliMe.id && !u.twoFactor));
+check("sıfırlanınca açık oturumlar kapanır", (await ali2.call("auth/me")).data.user === null);
+const aliBack = await ali.call("auth/login", { body: { username: "alierenconba", password: "AliYeniSifre-2027" } });
+check("sıfırlamadan sonra şifreyle giriş", aliBack.status === 200 && aliBack.data.user?.username === "alierenconba");
+
+const atakanSecret = (await atakan.call("auth/2fa/setup", { body: {} })).data.secret;
+await atakan.call("auth/2fa/enable", { body: { code: totp(atakanSecret) } });
+let codeStatus = 0;
+for (let ticket = 0; ticket < 2; ticket += 1) {
+  const guesser = browser();
+  await guesser.call("auth/login", { body: { username: "atakananilates", password: "AtakanYeni-2028" } });
+  for (let i = 0; i < 3; i += 1) codeStatus = (await guesser.call("auth/2fa/verify", { body: { code: String(100000 + ticket * 10 + i) } })).status;
+}
+const lastTry = browser();
+const lockedLogin = await lastTry.call("auth/login", { body: { username: "atakananilates", password: "AtakanYeni-2028" } });
+check("yeniden şifre girmek kod tahminini sıfırlamaz (hesap kilitlenir)", codeStatus === 429 || lockedLogin.status === 429, `${codeStatus}/${lockedLogin.status}`);
 
 // ---- rate limit
 const brute = browser();

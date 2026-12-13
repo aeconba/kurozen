@@ -62,8 +62,17 @@ export const setAdminUser = (user: AdminUser) => {
 
 export const currentAdmin = () => (state.status === "signed-in" ? state.user : null);
 
-export const adminLogin = async (username: string, password: string) => {
-  const { user } = await apiPost<{ user: AdminUser }>("auth/login", { username, password });
+/** Returns "code" when the account has two-step sign-in: the session opens only after adminVerifyCode. */
+export const adminLogin = async (username: string, password: string): Promise<"signed-in" | "code"> => {
+  const result = await apiPost<{ user?: AdminUser; twoFactor?: boolean }>("auth/login", { username, password });
+  if (result.twoFactor || !result.user) return "code";
+  setState({ status: "signed-in", user: result.user });
+  return "signed-in";
+};
+
+/** Second step: a code from the authenticator app or a backup code. */
+export const adminVerifyCode = async (code: string) => {
+  const { user } = await apiPost<{ user: AdminUser }>("auth/2fa/verify", { code });
   setState({ status: "signed-in", user });
   return user;
 };

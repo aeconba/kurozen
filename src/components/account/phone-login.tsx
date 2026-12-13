@@ -18,6 +18,7 @@ import { Checkbox, Field } from "../ui/field";
 import { LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
+import { useTurnstile } from "../ui/turnstile";
 
 /** Only same-site relative paths are accepted ("//host" and "/\\host" would leave the site). */
 const safeNext = (value: string | null) =>
@@ -97,6 +98,7 @@ export const PhoneLogin = () => {
   const [termsError, setTermsError] = useState<string>();
   const [marketing, setMarketing] = useState(false);
   const [sending, setSending] = useState(false);
+  const captcha = useTurnstile();
   const [code, setCode] = useState("");
   const [codeProblem, setCodeProblem] = useState<CodeProblem>();
   const [attemptsLeft, setAttemptsLeft] = useState(OTP_MAX_ATTEMPTS);
@@ -147,7 +149,9 @@ export const PhoneLogin = () => {
       return true;
     }
     try {
-      const sent = await apiPost<{ expiresIn: number; resendIn: number; attempts: number }>("customer/otp/send", { phone });
+      const turnstile = await captcha.token();
+      captcha.reset();
+      const sent = await apiPost<{ expiresIn: number; resendIn: number; attempts: number }>("customer/otp/send", { phone, turnstile });
       const issuedAt = Date.now();
       showCodeStep({ phone, demoCode: "", issuedAt, expiresAt: issuedAt + sent.expiresIn * 1000, resendMs: sent.resendIn * 1000, resent }, sent.attempts);
       return true;
@@ -322,6 +326,7 @@ export const PhoneLogin = () => {
             )}
           </Field>
 
+          {sms && captcha.widget}
           <div role="status" aria-live="polite" className="min-h-5 text-sm">
             {verified && (
               <span className="inline-flex items-center gap-2 font-semibold text-ok">
@@ -452,6 +457,7 @@ export const PhoneLogin = () => {
         </p>
       </div>
 
+      {sms && captcha.widget}
       <div className="flex flex-col gap-4">
         <Button type="submit" size="lg" disabled={sending}>
           {sending && <Loader2 className="size-4 animate-spin" aria-hidden />}

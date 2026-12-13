@@ -28,4 +28,8 @@ return [
 
     // Yeni teklif / talep / ilgi bildiriminde yöneticilere e-posta. Adres bu alan adında olmalı (ör. bildirim@kurozen.tr).
     // 'mail' => ['from' => 'bildirim@kurozen.tr'],
+
+    // Cloudflare Turnstile: teklif, ilgi bildirimi, parça talebi ve SMS kodu formlarında bot koruması.
+    // Cloudflare panelinde Turnstile → Add widget (alan adı: kurozen.tr) ile anahtarları alın.
+    // 'turnstile' => ['site_key' => 'SITE-ANAHTARI', 'secret' => 'GIZLI-ANAHTAR'],
 ];

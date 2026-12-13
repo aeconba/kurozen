@@ -24,6 +24,7 @@ import { Button, ButtonLink } from "../ui/button";
 import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
+import { useTurnstile } from "../ui/turnstile";
 import { useSmsEnabled } from "@/lib/server-config";
 
 type Values = {
@@ -79,6 +80,7 @@ export const PartRequestForm = () => {
   const shown = (key: keyof PartRequestErrors) => (touched[key] ? errors[key] : undefined);
 
   const [sending, setSending] = useState(false);
+  const captcha = useTurnstile();
 
   const current = values;
   const submit = async (event: FormEvent) => {
@@ -92,7 +94,9 @@ export const PartRequestForm = () => {
     if (serverMode) {
       setSending(true);
       try {
+        const turnstile = await captcha.token();
         const { request, key } = await apiPost<{ request: PartRequest; key: string }>("requests/create", {
+          turnstile,
           part: values.part,
           category: values.category,
           maxBudget: values.maxBudget.trim() ? parsePrice(values.maxBudget) : null,
@@ -107,6 +111,7 @@ export const PartRequestForm = () => {
       } catch (error) {
         setErrors({ form: errorText(error) });
       } finally {
+        captcha.reset();
         setSending(false);
       }
       return;
@@ -283,6 +288,7 @@ export const PartRequestForm = () => {
         </Link>{" "}
         okudum.
       </Checkbox>
+      {captcha.widget}
       <div className="flex flex-col gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-subtle">Talep bırakmak bir satın alma taahhüdü değildir.</p>
         <Button type="submit" size="lg" disabled={sending}>

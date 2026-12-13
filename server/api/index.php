@@ -14,6 +14,7 @@ require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/share.php';
 require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/customer.php';
+require __DIR__ . '/lib/security.php';
 
 $routes = [
     'GET' => [
@@ -28,6 +29,7 @@ $routes = [
         'photos/get' => 'photos_get',
         'share/image' => 'share_image',
         'auth/config' => 'site_config',
+        'admin/audit' => 'admin_audit',
     ],
     'POST' => [
         'auth/login' => 'auth_login',
@@ -56,6 +58,12 @@ $routes = [
         'customer/records' => 'customer_records',
         'auth/profile' => 'auth_profile',
         'admin/request-notify' => 'admin_request_notify',
+        'admin/backup' => 'admin_backup',
+        'auth/2fa/setup' => 'auth_2fa_setup',
+        'auth/2fa/enable' => 'auth_2fa_enable',
+        'auth/2fa/disable' => 'auth_2fa_disable',
+        'auth/2fa/verify' => 'auth_2fa_verify',
+        'users/reset-2fa' => 'users_reset_2fa',
     ],
 ];
 
@@ -142,8 +150,12 @@ function auth_login(): array
     if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
         $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([hash_password($password), $user['id']]);
     }
+    if (!empty($user['totp_secret'])) {
+        return begin_mfa($user);
+    }
     $pdo->prepare('UPDATE users SET last_login_at = ? WHERE id = ?')->execute([now_utc(), $user['id']]);
     begin_session($user);
+    audit('giris', 'user:' . $user['id'], '', $user);
     return ['user' => public_user($user)];
 }
 
@@ -202,6 +214,7 @@ function users_create(): array
     }
     db()->prepare('INSERT INTO users (username, display_name, password_hash, must_change, created_by, created_at) VALUES (?, ?, ?, 1, ?, ?)')
         ->execute([$username, $name !== '' ? $name : $username, hash_password($password), $me['id'], now_utc()]);
+    audit('kullanici-ekle', '', $username);
     return users_list();
 }
 
@@ -241,6 +254,7 @@ function users_update(): array
         }
         db()->prepare('UPDATE users SET active = ?, session_version = session_version + 1 WHERE id = ?')
             ->execute([$active ? 1 : 0, $target['id']]);
+        audit($active ? 'kullanici-aktif' : 'kullanici-pasif', 'user:' . $target['id'], (string) $target['username']);
     }
     return users_list();
 }
@@ -256,6 +270,7 @@ function users_reset(): array
     validate_password($password);
     db()->prepare('UPDATE users SET password_hash = ?, must_change = 1, session_version = session_version + 1 WHERE id = ?')
         ->execute([hash_password($password), $target['id']]);
+    audit('sifre-sifirla', 'user:' . $target['id'], (string) $target['username']);
     return users_list();
 }
 

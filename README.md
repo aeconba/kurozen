@@ -140,6 +140,30 @@ teklifler ve talepler asla. Banner'lar web kökü dışındaki `kurozen-cache` k
 Yazı tipleri (Montserrat, Inter) SIL Open Font License ile `api/lib/assets` içindedir. WhatsApp önizlemeleri kendi
 önbelleğinde tutar; daha önce paylaşılmış bir bağlantının görseli bir süre eski kalabilir.
 
+### Güvenlik sayfası (iki adımlı giriş, yedek, işlem geçmişi)
+
+Yönetimde **Ekip → Güvenlik** sayfası (kısayol `G V`):
+
+- **İki adımlı giriş.** Her yönetici kendi hesabı için açar: Google Authenticator, Microsoft Authenticator gibi bir
+  uygulamayla QR kod okutulur, uygulamanın 6 haneli koduyla onaylanır. Açılınca 8 **yedek kod** bir kez gösterilir
+  (kopyala / indir); her biri bir kez çalışır. Sonraki girişlerde şifreden sonra kod istenir. Kod 30 saniyede bir değişir,
+  aynı kod iki kez kabul edilmez. Yanlış kodlar hatalı giriş sayılır: 15 dakikada 5 hatada hesap kilitlenir (şifreyi
+  yeniden girmek hakları sıfırlamaz). Telefonunu kaybeden yöneticinin iki adımlı girişini başka bir yönetici
+  **Kullanıcılar** sayfasından sıfırlar (kendi hesabınızı oradan sıfırlayamazsınız). Kapatmak için şifre istenir.
+  Panelde müşteri bilgileri olduğu için iki yöneticinin de açması önerilir.
+- **Veri yedeği.** İlanlar, teklifler, parça talepleri ve ilgi bildirimleri tek JSON dosyası olarak iner; şifre yeniden
+  sorulur, saatte en fazla 10 kez. Fotoğraflar dahil değildir, tam yedek için cPanel yedeklemesi açık kalmalı. Dosyada
+  müşteri telefonları vardır: güvenli yerde saklayın, paylaşmayın.
+- **İşlem geçmişi.** Yönetici girişleri, ilan / teklif / talep ekleme-değiştirme-silme (durum ve fiyat değişiklikleri
+  özetiyle), kullanıcı işlemleri, şifre ve iki adımlı giriş sıfırlamaları, SMS anahtarı, "parça bulundu" SMS'leri ve
+  yedek indirmeleri kim, ne zaman yaptı diye listelenir. IP adresi açık yazılmaz (özetlenir); kayıtlar 365 gün tutulur.
+
+**Bot koruması (Cloudflare Turnstile, isteğe bağlı):** Cloudflare panelinde **Turnstile → Add widget** ile `kurozen.tr`
+için site anahtarı ve gizli anahtar alın, `config.php`'ye `'turnstile' => ['site_key' => '…', 'secret' => '…']` yazın.
+Teklif, ilgi bildirimi, parça talebi ve SMS kodu formları doğrulama ister; Cloudflare çoğu ziyaretçiye hiçbir şey
+göstermez, şüphelendiğinde tek tıklık kutu çıkar. Anahtar yokken formlar yalnızca IP sınırlarıyla korunur. Cloudflare'in
+doğrulama sunucusuyla canlı olarak denenmedi: anahtarları girdikten sonra bir parça talebi gönderip deneyin.
+
 **Güncelleme:** yeni paketi yüklerken `api/config.php` dosyasının üzerine yazmayın (pakette zaten yok). Tablolar ilk
 istekte kendiliğinden güncellenir.
 
@@ -247,10 +271,12 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 2. **E-posta.** Gönderici adresi ve SPF / DKIM kayıtları; her yönetici kendi bildirim adresini girmeli.
 3. **Cloudflare.** Hostinge Cloudflare Origin sertifikası kurulup SSL/TLS modu **Full (strict)** yapılmalı,
    **Always Use HTTPS** açılmalı.
-4. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı.
-5. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
+4. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı; panelden ara ara **Güvenlik → Yedeği indir**.
+5. **İki adımlı giriş.** Her yönetici **Güvenlik** sayfasından açmalı, yedek kodları saklamalı.
+6. **Turnstile.** Anahtarlar `config.php`'ye girilip bir form denenmeli (isteğe bağlı ama önerilir).
+7. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
    bilgilendirme SMS'leri kampanya içermez.
-6. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
+8. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
 
 ## Hukukçu ve mali müşavir kontrolü gerekenler
 

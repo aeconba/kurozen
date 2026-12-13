@@ -1,6 +1,6 @@
 {
   "name": "kurozen-gear",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "description": "Kurozen Gear demo web sitesi: ilanlar, sistemini sat akışı ve demo yönetim paneli.",
   "scripts": {
@@ -21,6 +21,7 @@
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.90.0",
     "next": "^16.5.1",
+    "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^3.7.3"
@@ -28,6 +29,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "jsdom": "^31.2.0",

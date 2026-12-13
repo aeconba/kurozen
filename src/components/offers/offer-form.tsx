@@ -26,6 +26,7 @@ import { Dialog } from "../ui/dialog";
 import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
+import { useTurnstile } from "../ui/turnstile";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
 
@@ -79,6 +80,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const sms = useSmsEnabled();
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+  const captcha = useTurnstile();
   const [confirmClear, setConfirmClear] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -149,8 +151,10 @@ export const OfferForm = ({ session }: { session: Session }) => {
     setSubmitting(true);
     setSubmitError(undefined);
     try {
+      const turnstile = await captcha.token();
       const uploaded = await uploadOfferPhotos(photos);
       const { offer, key } = await apiPost<{ offer: Offer; key: string }>("offers/create", {
+        turnstile,
         phone: session.phone,
         fields: { ...fields, expectedPrice: formatThousands(fields.expectedPrice) },
         photos: uploaded,
@@ -167,6 +171,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
     } catch (error) {
       setSubmitError(errorText(error));
     } finally {
+      captcha.reset();
       setSubmitting(false);
     }
   };
@@ -276,6 +281,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
           </Link>{" "}
           uygun işlenir.
         </p>
+        {captcha.widget}
         {submitError && (
           <Notice tone="danger" live>
             {submitError}

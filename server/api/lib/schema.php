@@ -10,6 +10,18 @@ function schema_statements(): array
             value TEXT NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
+        "CREATE TABLE IF NOT EXISTS audit_log (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id INT UNSIGNED NULL,
+            user_name VARCHAR(80) NULL,
+            action VARCHAR(40) NOT NULL,
+            target VARCHAR(120) NOT NULL DEFAULT '',
+            detail VARCHAR(255) NOT NULL DEFAULT '',
+            ip_hash CHAR(64) NOT NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_time (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
         "CREATE TABLE IF NOT EXISTS users (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             username VARCHAR(32) NOT NULL UNIQUE,
@@ -163,6 +175,10 @@ function create_schema(PDO $pdo): void
     add_column_if_missing($pdo, 'records', 'owner', 'VARCHAR(20) NULL, ADD KEY by_owner (kind, owner)');
     add_column_if_missing($pdo, 'users', 'email', 'VARCHAR(190) NULL');
     add_column_if_missing($pdo, 'users', 'notify', 'TINYINT(1) NOT NULL DEFAULT 1');
+    add_column_if_missing($pdo, 'users', 'totp_secret', 'VARCHAR(64) NULL');
+    add_column_if_missing($pdo, 'users', 'totp_pending', 'VARCHAR(64) NULL');
+    add_column_if_missing($pdo, 'users', 'totp_last_step', 'BIGINT NULL');
+    add_column_if_missing($pdo, 'users', 'backup_codes', 'TEXT NULL');
     backfill_record_owners($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
@@ -190,7 +206,7 @@ function backfill_record_owners(PDO $pdo): void
     }
 }
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

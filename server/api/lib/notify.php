@@ -69,6 +69,7 @@ function admin_sms_switch(): array
     $save->execute(['sms_on', $on ? '1' : '0']);
     $save->execute(['sms_on_by', (string) $user['display_name']]);
     $save->execute(['sms_on_at', gmdate('Y-m-d\TH:i:s\Z')]);
+    audit($on ? 'sms-ac' : 'sms-kapat');
     return ['sms' => sms_status()];
 }
 

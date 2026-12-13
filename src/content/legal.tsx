@@ -99,6 +99,11 @@ const kvkk = (
       <Placeholder value={null} label="sağlayıcı adları ve ülkeleri" />) ve talep hâlinde yetkili kamu kurum ve kuruluşlarına
       aktarılabilir. Sağlayıcılardan biri yurt dışında ise aktarım KVKK madde 9 kapsamında ayrıca değerlendirilmelidir.
     </p>
+    <p>
+      Canlı sitede formları otomatik gönderimlere karşı korumak için Cloudflare Turnstile kullanılabilir. Bu durumda form
+      gönderirken tarayıcı ve cihaz bilgilerin (IP adresi dahil) robot olup olmadığını anlamak için Cloudflare&apos;e iletilir;
+      formdaki ad, telefon ve mesaj bilgilerin iletilmez. Cloudflare yurt dışında veri işleyebilir.
+    </p>
 
     <h2>6. Toplama yöntemi</h2>
     <p>
@@ -203,6 +208,12 @@ const storageRows: Array<[string, string, string, string]> = [
     "Çerez (zorunlu)",
     "Canlı sitede SMS koduyla telefon numaranı doğruladığında oturumunu tutar; tekliflerini ve taleplerini başka cihazdan da görebilmen bunu sağlar. Yalnızca giriş yaptığında konur.",
     "Çıkış yapana ya da en geç 30 gün",
+  ],
+  [
+    "Cloudflare Turnstile",
+    "Cloudflare çerezleri / depolaması (zorunlu, üçüncü taraf)",
+    "Canlı sitede bot koruması açıksa formları otomatik gönderimlere karşı korur. Yalnızca form içeren sayfalarda yüklenir.",
+    "Cloudflare'in politikasına göre",
   ],
   [
     "kz_admin",

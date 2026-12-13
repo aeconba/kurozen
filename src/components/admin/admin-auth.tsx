@@ -1,8 +1,8 @@
 "use client";
 
-import { KeyRound, LockKeyhole } from "lucide-react";
+import { KeyRound, LockKeyhole, Smartphone } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { adminChangePassword, adminLogin, adminLogout } from "@/lib/admin-session";
+import { adminChangePassword, adminLogin, adminLogout, adminVerifyCode } from "@/lib/admin-session";
 import { errorText, type AdminUser } from "@/lib/api";
 import { Logo, Mark } from "../brand";
 import { Button, ButtonLink } from "../ui/button";
@@ -39,7 +39,89 @@ const FormError = ({ message }: { message: string }) =>
     </p>
   ) : null;
 
+/** Second step for accounts with two-step sign-in. */
+const CodeStep = ({ onBack }: { onBack: () => void }) => {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [backup, setBackup] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!code.trim()) {
+      setError(backup ? "Yedek kodu yaz." : "Uygulamadaki 6 haneli kodu yaz.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await adminVerifyCode(code.trim());
+    } catch (caught) {
+      setError(errorText(caught));
+      setCode("");
+      if (/yeniden giriş/i.test(errorText(caught))) window.setTimeout(onBack, 1800);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthLayout>
+      <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">İki adımlı doğrulama</h1>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        {backup
+          ? "Kurulumda kaydettiğin yedek kodlardan birini yaz. Her kod bir kez çalışır."
+          : "Doğrulama uygulamasında (Google Authenticator, Microsoft Authenticator vb.) Kurozen Gear için görünen 6 haneli kodu yaz."}
+      </p>
+      <form onSubmit={submit} className="mt-8 flex flex-col gap-5" noValidate>
+        <FormError message={error} />
+        <Field label={backup ? "Yedek kod" : "Doğrulama kodu"}>
+          {(props) => (
+            <input
+              {...props}
+              name="code"
+              autoComplete="one-time-code"
+              inputMode={backup ? "text" : "numeric"}
+              autoCapitalize="characters"
+              spellCheck={false}
+              autoFocus
+              maxLength={backup ? 11 : 6}
+              value={code}
+              onChange={(event) => setCode(backup ? event.target.value.toUpperCase() : event.target.value.replace(/\D/g, ""))}
+              className={inputClass(false, "font-mono text-lg tracking-[0.3em]")}
+            />
+          )}
+        </Field>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button type="submit" size="lg" disabled={busy}>
+            <Smartphone className="size-4" aria-hidden />
+            {busy ? "Doğrulanıyor…" : "Doğrula ve gir"}
+          </Button>
+          <Button type="button" size="lg" variant="ghost" onClick={onBack}>
+            Geri
+          </Button>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setBackup((current) => !current);
+            setCode("");
+            setError("");
+          }}
+          className="self-start text-sm font-semibold text-muted underline-offset-2 hover:text-fg hover:underline"
+        >
+          {backup ? "Uygulamadaki kodu kullan" : "Telefonum yanımda değil: yedek kod kullan"}
+        </button>
+        <p className="text-xs leading-relaxed text-subtle">
+          Telefonunu ve yedek kodlarını kaybettiysen diğer yönetici Kullanıcılar sayfasından iki adımlı girişini sıfırlayabilir.
+        </p>
+      </form>
+    </AuthLayout>
+  );
+};
+
 export const AdminLogin = () => {
+  const [step, setStep] = useState<"password" | "code">("password");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -54,7 +136,10 @@ export const AdminLogin = () => {
     setBusy(true);
     setError("");
     try {
-      await adminLogin(username.trim(), password);
+      if ((await adminLogin(username.trim(), password)) === "code") {
+        setPassword("");
+        setStep("code");
+      }
     } catch (caught) {
       setError(errorText(caught));
       setPassword("");
@@ -62,6 +147,8 @@ export const AdminLogin = () => {
       setBusy(false);
     }
   };
+
+  if (step === "code") return <CodeStep onBack={() => setStep("password")} />;
 
   return (
     <AuthLayout>

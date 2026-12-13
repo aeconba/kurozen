@@ -19,6 +19,7 @@ import {
   Plus,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Users,
   X,
 } from "lucide-react";
@@ -175,6 +176,12 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         icon: Users,
         key: "u",
       },
+      {
+        href: "/yonetim/guvenlik/",
+        label: "Güvenlik",
+        icon: ShieldCheck,
+        key: "v",
+      },
     ],
   },
 ];
@@ -211,6 +218,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
     ? [
         { keys: ["G", "M"], label: "Mesajlar" },
         { keys: ["G", "U"], label: "Kullanıcılar" },
+        { keys: ["G", "V"], label: "Güvenlik" },
       ]
     : []),
   { keys: ["N"], label: "Yeni ilan" },

@@ -268,7 +268,7 @@ function current_user(): ?array
         end_session();
         return null;
     }
-    $stmt = db()->prepare('SELECT id, username, display_name, email, notify, must_change, active, created_at, last_login_at, session_version FROM users WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, username, display_name, email, notify, must_change, active, created_at, last_login_at, session_version, totp_secret IS NOT NULL AS two_factor FROM users WHERE id = ?');
     $stmt->execute([$id]);
     $user = $stmt->fetch();
     if (!$user || !(int) $user['active'] || (int) $user['session_version'] !== (int) ($_SESSION['sv'] ?? -1)) {
@@ -323,6 +323,7 @@ function public_user(array $user): array
         'lastLoginAt' => iso($user['last_login_at']),
         'email' => $user['email'] ?? null,
         'notify' => (bool) (int) ($user['notify'] ?? 1),
+        'twoFactor' => !empty($user['totp_secret']) || !empty($user['two_factor']),
     ];
 }
 

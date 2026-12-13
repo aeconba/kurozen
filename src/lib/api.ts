@@ -76,6 +76,8 @@ export type AdminUser = {
   /** Where new offers, requests and interests are announced; null when not set. */
   email?: string | null;
   notify?: boolean;
+  /** Two-step sign-in with an authenticator app is on. */
+  twoFactor?: boolean;
 };
 
 export type Message = { id: number; from: number; to: number; body: string; createdAt: string; readAt: string | null };

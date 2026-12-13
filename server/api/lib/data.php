@@ -412,6 +412,7 @@ function admin_sync(): array
             $op = $change['op'] ?? null;
             if ($op === 'delete') {
                 if ($current !== null) {
+                    audit_record_change($kind, $id, decode_record($current), null);
                     $pdo->prepare('DELETE FROM records WHERE kind = ? AND id = ?')->execute([$kind, $id]);
                     $pdo->prepare('DELETE FROM record_keys WHERE kind = ? AND id = ?')->execute([$kind, $id]);
                     release_photos($kind . ':' . $id);
@@ -426,6 +427,7 @@ function admin_sync(): array
             if ($kind === 'offer' && $current !== null) {
                 offer_status_sms(decode_record($current), $data);
             }
+            audit_record_change($kind, $id, $current === null ? null : decode_record($current), $data);
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);
             if ($kind === 'listing') {
                 sync_listing_photos($id, $data);
@@ -760,5 +762,6 @@ function admin_request_notify(): array
     if (!$ok) {
         throw new HttpError(502, 'SMS gönderilemedi. Ayrıntı için bildirim kayıtlarına bak.');
     }
+    audit('sms-parca-bulundu', $ref, 'ilan ' . $listing['id']);
     return ['ok' => true, 'notifications' => recent_notifications()];
 }

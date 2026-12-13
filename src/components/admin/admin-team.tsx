@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, BellRing, KeyRound, MessagesSquare, RefreshCw, Send, ServerOff, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BellRing, KeyRound, MessagesSquare, RefreshCw, Send, ServerOff, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { currentAdmin, setAdminUser, useAdminSession } from "@/lib/admin-session";
 import { refreshUnread } from "@/lib/admin-unread";
@@ -618,6 +618,7 @@ export const AdminUsers = () => {
   const [adding, setAdding] = useState(false);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
   const [deactivating, setDeactivating] = useState<AdminUser | null>(null);
+  const [clearing2fa, setClearing2fa] = useState<AdminUser | null>(null);
   const me = session.status === "signed-in" ? session.user : null;
   const [mail, setMail] = useState<boolean | undefined>(undefined);
 
@@ -642,6 +643,15 @@ export const AdminUsers = () => {
     try {
       setUsers((await apiPost<{ users: AdminUser[] }>("users/update", { id: user.id, active })).users);
       toast(active ? `@${user.username} yeniden aktif.` : `@${user.username} pasifleştirildi; oturumu kapandı.`);
+    } catch (caught) {
+      toast(errorText(caught), "danger");
+    }
+  };
+
+  const reset2fa = async (user: AdminUser) => {
+    try {
+      setUsers((await apiPost<{ users: AdminUser[] }>("users/reset-2fa", { id: user.id })).users);
+      toast(`@${user.username} için iki adımlı giriş kapatıldı; oturumu kapandı.`);
     } catch (caught) {
       toast(errorText(caught), "danger");
     }
@@ -688,6 +698,11 @@ export const AdminUsers = () => {
                         <span className="truncate">{user.displayName}</span>
                         {self && <span className="text-xs font-normal text-subtle">(sen)</span>}
                         <UserState user={user} />
+                        {user.twoFactor && (
+                          <Badge tone="outline">
+                            <ShieldCheck className="size-3" aria-hidden />2 adımlı
+                          </Badge>
+                        )}
                       </p>
                       <p className="mt-0.5 truncate text-xs text-subtle">
                         @{user.username} · Son giriş:{" "}
@@ -701,6 +716,11 @@ export const AdminUsers = () => {
                         <Button size="sm" variant="secondary" onClick={() => setResetting(user)}>
                           <KeyRound className="size-4" aria-hidden />
                           Şifre sıfırla
+                        </Button>
+                      )}
+                      {user.twoFactor && (
+                        <Button size="sm" variant="ghost" onClick={() => setClearing2fa(user)}>
+                          2 adımlıyı sıfırla
                         </Button>
                       )}
                       {user.active ? (
@@ -748,6 +768,28 @@ export const AdminUsers = () => {
             }}
           >
             @{deactivating?.username} hesabını pasifleştir
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog
+        open={Boolean(clearing2fa)}
+        onClose={() => setClearing2fa(null)}
+        title={clearing2fa ? `${clearing2fa.displayName} için iki adımlı giriş sıfırlansın mı?` : "İki adımlı girişi sıfırla"}
+        description="Telefonunu kaybeden bir yönetici için. Kişi yalnızca şifresiyle girebilir, açık oturumu kapanır; sonra Güvenlik sayfasından yeniden kurmalı. İşlem geçmişine yazılır."
+        size="sm"
+      >
+        <DialogActions>
+          <Button variant="ghost" onClick={() => setClearing2fa(null)}>
+            Vazgeç
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => {
+              if (clearing2fa) void reset2fa(clearing2fa);
+              setClearing2fa(null);
+            }}
+          >
+            İki adımlı girişi sıfırla
           </Button>
         </DialogActions>
       </Dialog>

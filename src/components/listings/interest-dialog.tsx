@@ -13,6 +13,7 @@ import { Dialog } from "../ui/dialog";
 import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
+import { useTurnstile } from "../ui/turnstile";
 
 type Errors = Partial<Record<"name" | "phone" | "consent" | "form", string>>;
 
@@ -48,6 +49,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
   };
 
   const [sending, setSending] = useState(false);
+  const captcha = useTurnstile();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -58,7 +60,9 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
     if (serverMode) {
       setSending(true);
       try {
+        const turnstile = await captcha.token();
         await apiPost("interests/create", {
+          turnstile,
           listingId: listing.id,
           name: values.name,
           phone: normalizeTrPhone(values.phone) ?? values.phone,
@@ -68,6 +72,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
       } catch (error) {
         setErrors({ form: errorText(error) });
       } finally {
+        captcha.reset();
         setSending(false);
       }
       return;
@@ -167,6 +172,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
             </Link>{" "}
             okudum.
           </Checkbox>
+          {captcha.widget}
           <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
             <Button variant="ghost" onClick={close}>
               Vazgeç
