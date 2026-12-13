@@ -34,6 +34,9 @@ import { Button, ButtonAnchor, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyState, Notice, Skeleton } from "../ui/states";
 import { FavoriteButton } from "./favorite-button";
+import { CompareButton } from "./compare-toggle";
+import { RecentlyViewed } from "./recently-viewed";
+import { rememberViewed } from "@/lib/browser-lists";
 import { InterestDialog } from "./interest-dialog";
 import { ListingCard } from "./listing-card";
 import { ListingGallery } from "./listing-gallery";
@@ -92,7 +95,10 @@ export const ListingDetail = () => {
   }, [listing]);
 
   useEffect(() => {
-    if (listingId && publicListing) recordView(listingId);
+    if (listingId && publicListing) {
+      recordView(listingId);
+      rememberViewed(listingId);
+    }
   }, [listingId, publicListing]);
 
   if (!db) return <DetailSkeleton />;
@@ -282,8 +288,9 @@ export const ListingDetail = () => {
                 </div>
               )}
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <FavoriteButton listing={listing} className="w-full justify-center border border-line" />
+                <CompareButton listing={listing} className="order-last col-span-2 w-full justify-center border border-line sm:order-none sm:col-span-1" />
                 <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} className="w-full justify-center border border-line">
                   <Share2 className="size-4" aria-hidden />
                   Paylaş
@@ -409,6 +416,8 @@ export const ListingDetail = () => {
           </div>
         </section>
       )}
+
+      <RecentlyViewed excludeId={listing.id} className="mt-16" />
 
       {!sold && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">

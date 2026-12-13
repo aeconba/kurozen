@@ -9,6 +9,7 @@ import { PhotoView } from "../photo";
 import { Badge, SampleBadge } from "../ui/badge";
 import { cn } from "../ui/cn";
 import { CategoryPlaceholder } from "./category-tiles";
+import { CompareIconButton } from "./compare-toggle";
 import { FavoriteIconButton } from "./favorite-button";
 import { PreviousPrice, PriceDropBadge } from "./price-drop";
 
@@ -93,12 +94,15 @@ export const ListingCard = ({
               {compact ? conditionLabel[listing.condition] : [`Kondisyon: ${conditionLabel[listing.condition]}`, ...listingExtraLabels(listing)].join(" · ")}
             </p>
           </div>
-          <span
-            aria-hidden
-            className={cn("inline-flex size-9 items-center justify-center rounded-full border border-line text-muted transition-colors group-hover:border-fg group-hover:bg-inverse group-hover:text-inverse-fg", compact && "hidden")}
-          >
-            <ArrowRight className="size-4" />
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {!sold && <CompareIconButton listing={listing} className={compact ? "size-8" : undefined} />}
+            <span
+              aria-hidden
+              className={cn("inline-flex size-9 items-center justify-center rounded-full border border-line text-muted transition-colors group-hover:border-fg group-hover:bg-inverse group-hover:text-inverse-fg", compact && "hidden")}
+            >
+              <ArrowRight className="size-4" />
+            </span>
+          </div>
         </div>
       </div>
       <span

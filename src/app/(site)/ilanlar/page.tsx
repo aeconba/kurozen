@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListingsExplorer } from "@/components/listings/listings-explorer";
+import { RecentlyViewed } from "@/components/listings/recently-viewed";
 import { Container, PageHeader } from "@/components/section";
 import { LoadingBlock } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
@@ -23,6 +24,7 @@ export default function ListingsPage() {
         <Suspense fallback={<LoadingBlock label="İlanlar yükleniyor" />}>
           <ListingsExplorer />
         </Suspense>
+        <RecentlyViewed className="mt-16" />
       </div>
     </Container>
   );

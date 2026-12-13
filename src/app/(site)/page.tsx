@@ -16,6 +16,7 @@ import Link from "next/link";
 import { Mark } from "@/components/brand";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
+import { RecentlyViewed } from "@/components/listings/recently-viewed";
 import { Container, SectionHeader } from "@/components/section";
 import { OfferStatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -238,6 +239,7 @@ export default function HomePage() {
           <div className="mt-12">
             <FeaturedListings />
           </div>
+          <RecentlyViewed className="mt-16" />
         </Container>
       </section>
 

@@ -404,23 +404,62 @@ await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfası
   await page.getByRole("button", { name: /favorilerden çıkar$/ }).first().click();
   await expectVisible(page.getByText("Henüz favorin yok"));
   await go("/ilan/?id=ornek-rtx-3070");
-  await page.getByRole("button", { name: "Favorilere ekle" }).click();
+  await page.getByRole("button", { name: "Favorilere ekle", exact: true }).click();
   await expectVisible(page.getByRole("button", { name: "Favorilerde" }));
 });
 
 await step("Fiyatı düşen ilan kartta rozetle görünür; favoride düşüş yazar", async () => {
   await go("/ilanlar/?kategori=telefon");
-  await page.getByRole("button", { name: "iPhone 13 128 GB: favorilere ekle" }).click();
+  // The "Son baktıkların" strip can show the same card again; the results come first.
+  await page.getByRole("button", { name: "iPhone 13 128 GB: favorilere ekle" }).first().click();
   await go("/yonetim/ilan/?id=ornek-telefon");
   await page.getByLabel("Fiyat (₺)").fill("20.000");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await expectVisible(page.getByText("İlan güncellendi"));
   await go("/ilanlar/?kategori=telefon");
-  const card = page.locator("article", { hasText: "iPhone 13 128 GB" });
+  const card = page.locator("article", { hasText: "iPhone 13 128 GB" }).first();
   await expectVisible(card.getByText("Fiyatı düştü"));
   await expectVisible(card.locator("s", { hasText: "Önceki fiyat" }));
   await go("/favoriler/");
   await expectVisible(page.getByText("Eklediğinden beri ₺1.000 düştü"));
+});
+
+await step("Karşılaştırma: iki ilan, tablo, farklar vurgulu", async () => {
+  await go("/karsilastir/");
+  await expectVisible(page.getByText("Karşılaştırmak için ilanlarda Karşılaştır'a bas"));
+  await go("/ilanlar/");
+  const buttons = page.getByRole("button", { name: /^Karşılaştır: / });
+  await buttons.nth(0).click();
+  await buttons.nth(1).click();
+  if ((await buttons.nth(0).getAttribute("aria-pressed")) !== "true") throw new Error("karşılaştır düğmesi basılı görünmüyor");
+  const bar = page.getByRole("region", { name: "Karşılaştırma listesi" });
+  await expectVisible(bar.getByRole("link", { name: "Karşılaştır (2)" }));
+  await buttons.nth(2).click();
+  await buttons.nth(3).click();
+  await expectVisible(page.getByText("En fazla 3 ilan karşılaştırabilirsin"));
+  await buttons.nth(2).click();
+  await bar.getByRole("link", { name: "Karşılaştır (2)" }).click();
+  await page.waitForURL(/\/karsilastir\//);
+  const table = page.getByRole("table");
+  await expectVisible(table);
+  if ((await table.locator("thead th").count()) !== 2) throw new Error("tabloda iki ilan sütunu yok");
+  const priceRow = table.locator("tbody tr", { has: page.getByRole("rowheader", { name: "Fiyat" }) });
+  if ((await priceRow.getAttribute("data-differs")) !== "true") throw new Error("farklı fiyat vurgulanmadı");
+  await expectVisible(page.getByText("Farklı olan satırlar vurgulu."));
+  await page.getByRole("button", { name: "Listeyi temizle" }).click();
+  await expectVisible(page.getByText("Karşılaştırmak için ilanlarda Karşılaştır'a bas"));
+});
+
+await step("Son baktıkların ilanlar sayfasında görünür", async () => {
+  await go("/ilan/?id=ornek-i5-12400f");
+  await go("/ilan/?id=ornek-rtx-3070");
+  const own = page.getByRole("region", { name: "Son baktıkların" });
+  await expectVisible(own.getByRole("link", { name: /i5-12400F/ }));
+  if ((await own.getByRole("link", { name: /RTX 3070/ }).count()) !== 0) throw new Error("açık ilan kendi şeridinde");
+  await go("/ilanlar/");
+  const strip = page.getByRole("region", { name: "Son baktıkların" });
+  await expectVisible(strip.getByRole("link", { name: /RTX 3070/ }));
+  await expectVisible(strip.getByRole("link", { name: /i5-12400F/ }));
 });
 
 await step("Paylaş: WhatsApp bağlantısı ve Instagram görseli indirilir", async () => {
@@ -487,7 +526,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);
