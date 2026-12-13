@@ -4,6 +4,8 @@
  *   npm run build:cpanel
  *   cp server/api/config.php out/api/config.php      (test veritabanına bakan yerel config)
  *   php -S 127.0.0.1:8090 -t out
+ *   (config.php'de 'mail' => ['transport' => 'smtp', 'host' => '127.0.0.1', 'port' => 2525, 'secure' => 'none',
+ *    'user' => 'test', 'password' => 'test', 'from' => 'bildirim@kurozen.tr']: e-postalar sahte SMTP'ye gider)
  *   DB_PASS=... E2E_BASE_URL=http://127.0.0.1:8090 node scripts/server-e2e.mjs
  *
  * Kurulum yapar ve hesap açar: yalnızca boş bir test veritabanında çalıştır, canlı siteye karşı asla.
@@ -12,6 +14,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync } from "node:fs";
+import { decodeParts, startFakeSmtp } from "./fake-smtp.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -46,6 +49,7 @@ const step = async (name, fn) => {
 };
 const visible = (locator, timeout = 8000) => locator.first().waitFor({ state: "visible", timeout });
 
+const smtp = await startFakeSmtp(2525);
 const browser = await chromium.launch();
 const open = async (viewport = { width: 1280, height: 900 }) => {
   const context = await browser.newContext({ viewport, colorScheme: "light" });
@@ -58,8 +62,9 @@ const open = async (viewport = { width: 1280, height: 900 }) => {
   const page = await context.newPage();
   page.on("pageerror", (error) => consoleErrors.push(`${page.url()} → ${error.message}`));
   page.on("console", (message) => {
-    // 401/404 answers are expected in some steps (signed-out checks, removed records).
-    if (message.type() === "error" && !/status of 40[134]/.test(message.text())) consoleErrors.push(`${page.url()} → ${message.text()}`);
+    // 401/404 answers are expected in some steps (signed-out checks, removed records), 410 for a used e-mail link.
+    const expected = /status of 40[134]/.test(message.text()) || (/status of 410/.test(message.text()) && page.url().includes("/e-posta/"));
+    if (message.type() === "error" && !expected) consoleErrors.push(`${page.url()} → ${message.text()}`);
   });
   const go = (pathname) => page.goto(`${BASE}${pathname}`, { waitUntil: "networkidle" });
   return { context, page, go };
@@ -335,6 +340,88 @@ await step("Ziyaretçi WhatsApp'ı iletişimde, Google'ı footer'da görür", as
   if (!(await review.getAttribute("rel"))?.includes("noopener")) throw new Error("dış bağlantı rel eksik");
 });
 
+/** With E2E_SHOTS: a phone shot, then the same page at desktop width. */
+const shotBoth = async (page, name, locator) => {
+  if (!SHOTS) return;
+  await page.waitForSelector("#kz-splash[data-state=hidden]", { state: "attached", timeout: 5000 }).catch(() => undefined);
+  await page.waitForTimeout(400);
+  const size = page.viewportSize();
+  const target = locator ?? page;
+  await target.screenshot({ path: `${SHOTS}/${name}-telefon.png`, ...(locator ? {} : { fullPage: true }) });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.waitForTimeout(300);
+  await target.screenshot({ path: `${SHOTS}/${name}-masaustu.png`, ...(locator ? {} : { fullPage: true }) });
+  await page.setViewportSize(size);
+};
+
+await step("Müşteri e-postası: doğrulama ve kanıtla ikinci talep", async () => {
+  const EMAIL = "musteri@ornek.com";
+  await admin.go("/yonetim/ayarlar/");
+  await admin.page.getByRole("switch", { name: "Müşterilere e-posta gönder" }).click();
+  await admin.page.getByRole("dialog").getByRole("button", { name: "Aç" }).click();
+  await visible(admin.page.getByText(/Açık\. Formlarda isteğe bağlı e-posta alanı var/));
+
+  const { page, go } = seller;
+  const request = async (part) => {
+    await go("/parca-talebi/");
+    await page.getByLabel("Ne arıyorsun?").fill(part);
+    await page.getByLabel("Adın").fill("Satıcı Kişi");
+    await page.getByLabel("Cep telefonu").fill("0532 111 22 33");
+    const box = page.getByRole("checkbox", { name: "Gelişmeleri e-postayla da bildir" });
+    if (await box.isChecked()) throw new Error("e-posta kutusu işaretli geliyor");
+    await box.check();
+  };
+  await request("RTX 4070 Super");
+  await page.getByLabel("E-posta adresin").fill(EMAIL);
+  await page.getByRole("checkbox", { name: /KVKK aydınlatma metnini/ }).check();
+  await shotBoth(page, "talep-eposta", page.locator("form"));
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(page.getByText(/doğrulama bağlantısı gönderdik/));
+
+  let link = null;
+  for (let i = 0; i < 40 && !link; i++) {
+    const mail = smtp.messages.find((m) => m.to.includes(EMAIL));
+    link = mail ? decodeParts(mail.data).text.match(/https:\/\/\S+\/e-posta\/\?t=[a-f0-9]{64}/)?.[0] : null;
+    if (!link) await page.waitForTimeout(250);
+  }
+  if (!link) throw new Error("doğrulama e-postası gelmedi");
+  const target = new URL(link);
+  await go(`${target.pathname}${target.search}`);
+  if (page.url().includes("t=")) throw new Error("bağlantıdaki anahtar adres çubuğunda kaldı");
+  if ((await page.locator('meta[name="robots"]').getAttribute("content"))?.includes("noindex") !== true) throw new Error("sayfa noindex değil");
+  await shotBoth(page, "eposta-dogrula");
+  await page.getByRole("button", { name: "Adresimi doğrula" }).click();
+  await visible(page.getByText("E-posta adresin doğrulandı"));
+  await shotBoth(page, "eposta-dogrulandi");
+  await go(`${target.pathname}${target.search}`);
+  await page.getByRole("button", { name: "Adresimi doğrula" }).click();
+  await visible(page.getByText(/kullanılmış ya da süresi dolmuş/));
+
+  await request("RTX 4080 Super");
+  if ((await page.getByLabel("E-posta adresin").inputValue()) !== EMAIL) throw new Error("doğrulanan adres dolu gelmedi");
+  await page.getByRole("checkbox", { name: /KVKK aydınlatma metnini/ }).check();
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(page.getByText(`Bildirimler ${EMAIL} adresine de gelecek.`));
+  await shotBoth(page, "talep-alindi-eposta");
+});
+
+await step("Hesabım: doğrulanan adres kayıtlara bağlanır ve bildirimler durdurulur", async () => {
+  const { page, go } = seller;
+  await go("/giris/");
+  await page.getByLabel("Cep telefonu numaran").fill("0532 111 22 33");
+  await page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await page.waitForURL(/\/hesabim\//);
+  const panel = page.getByRole("region", { name: "E-posta bildirimleri" });
+  await visible(panel.getByText("musteri@ornek.com"));
+  await shotBoth(page, "hesabim-eposta", panel);
+  await panel.getByRole("button", { name: "Kayıtlarıma bağla" }).click();
+  await visible(page.getByText(/kayda bağlandı/));
+  await panel.getByRole("button", { name: "Bildirimleri durdur" }).click();
+  await visible(panel.getByRole("button", { name: "Doğrulama bağlantısı gönder" }));
+  if (await page.evaluate(() => localStorage.getItem("kurozen:email"))) throw new Error("kanıt silinmedi");
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");
@@ -349,6 +436,7 @@ await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
 });
 
 await browser.close();
+await smtp.close();
 const failed = results.filter((result) => !result.ok);
 if (consoleErrors.length) console.log(`\nKonsol hataları:\n${consoleErrors.join("\n")}`);
 console.log(`\n${results.length - failed.length}/${results.length} adım geçti.`);

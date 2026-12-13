@@ -3,6 +3,7 @@
 import { apiPost, serverMode } from "./api";
 import { OFFER_DRAFT_KEY, signOut } from "./client-store";
 import { clearPendingCode } from "./otp";
+import { clearEmailProof } from "./email-proof";
 import { clearMyRecords } from "./my-records";
 import { removePhotos } from "./photos";
 import { updateServerDb } from "./server-db";
@@ -23,6 +24,8 @@ export const clearDemoSession = () => {
   // Server build: the keys to this visitor's offers and requests go too, so the next person on this device
   // cannot open them. The saved tracking links keep working.
   clearMyRecords();
+  // The confirmed e-mail goes as well, so the next person cannot add that address to their own records.
+  clearEmailProof();
   updateServerDb((db) => ({ ...db, offers: [], requests: [] }));
   // Ends the SMS sign-in on the server too (the cookie is HttpOnly, so only the server can remove it).
   if (serverMode) void apiPost("customer/logout").catch(() => undefined);

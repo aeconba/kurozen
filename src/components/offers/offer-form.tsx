@@ -28,6 +28,8 @@ import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
 import { GoogleReviewLink } from "../google-review-link";
+import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
+import { EmailOptIn, noEmail } from "../email-opt-in";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
 
@@ -78,6 +80,9 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [created, setCreated] = useState<Offer | null>(null);
   const [createdKey, setCreatedKey] = useState<string | null>(null);
+  const [email, setEmail] = useState(noEmail);
+  const [emailNote, setEmailNote] = useState<string | null>(null);
+  const [emailAttempted, setEmailAttempted] = useState(false);
   const sms = useSmsEnabled();
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -149,17 +154,22 @@ export const OfferForm = ({ session }: { session: Session }) => {
   };
 
   const sendToServer = async () => {
+    setEmailAttempted(true);
+    if (emailChoiceError(email)) return;
     setSubmitting(true);
     setSubmitError(undefined);
     try {
       const turnstile = await captcha.token();
       const uploaded = await uploadOfferPhotos(photos);
-      const { offer, key } = await apiPost<{ offer: Offer; key: string }>("offers/create", {
+      const extra = emailPayload(email);
+      const { offer, key, email: emailResult } = await apiPost<{ offer: Offer; key: string; email?: { status: EmailStatus } }>("offers/create", {
         turnstile,
         phone: session.phone,
         fields: { ...fields, expectedPrice: formatThousands(fields.expectedPrice) },
         photos: uploaded,
+        ...extra,
       });
+      setEmailNote(emailStatusText(emailResult?.status ?? "none", extra.email ?? ""));
       rememberOffer(offer.id, key);
       const shown = keyedOffer(offer, key);
       updateServerDb((db) => ({ ...db, offers: [shown, ...db.offers.filter((item) => item.id !== offer.id)] }));
@@ -226,6 +236,8 @@ export const OfferForm = ({ session }: { session: Session }) => {
     setAttempted(false);
     setRestored(false);
     setCreated(null);
+    setEmailNote(null);
+    setEmailAttempted(false);
     setStep("form");
   };
 
@@ -239,6 +251,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
             Teklif numaran <span className="font-display font-bold text-fg tabular-nums">{created.number}</span>. Bilgilerini
             inceleyeceğiz; durumu Hesabım sayfasında güncellenecek.
           </p>
+          {emailNote && <p className="mt-2 text-sm leading-relaxed text-fg">{emailNote}</p>}
         </div>
         {serverMode && sms ? (
           <Notice tone="ok" title="Durum değişince SMS ile haber vereceğiz">
@@ -283,6 +296,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
           </Link>{" "}
           uygun işlenir.
         </p>
+        <EmailOptIn value={email} onChange={setEmail} attempted={emailAttempted} />
         {captcha.widget}
         {submitError && (
           <Notice tone="danger" live>

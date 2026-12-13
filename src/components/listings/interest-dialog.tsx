@@ -15,6 +15,8 @@ import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
+import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
+import { EmailOptIn, noEmail } from "../email-opt-in";
 
 type Errors = Partial<Record<"name" | "phone" | "consent" | "form", string>>;
 
@@ -34,6 +36,9 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [sent, setSent] = useState(false);
+  const [email, setEmail] = useState(noEmail);
+  const [emailNote, setEmailNote] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
 
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
     const next = { ...values, [key]: value };
@@ -57,18 +62,22 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
     const found = validate(values);
     setErrors(found);
     setTouched({ name: true, phone: true, consent: true });
-    if (Object.keys(found).length > 0 || sending) return;
+    setAttempted(true);
+    if (Object.keys(found).length > 0 || emailChoiceError(email) || sending) return;
     if (serverMode) {
       setSending(true);
       try {
         const turnstile = await captcha.token();
-        await apiPost("interests/create", {
+        const extra = emailPayload(email);
+        const result = await apiPost<{ email?: { status: EmailStatus } }>("interests/create", {
           turnstile,
           listingId: listing.id,
           name: values.name,
           phone: normalizeTrPhone(values.phone) ?? values.phone,
           message: values.message,
+          ...extra,
         });
+        setEmailNote(emailStatusText(result.email?.status ?? "none", extra.email ?? ""));
         setSent(true);
       } catch (error) {
         setErrors({ form: errorText(error) });
@@ -99,6 +108,8 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
     onClose();
     if (sent) {
       setSent(false);
+      setAttempted(false);
+      setEmailNote(null);
       setValues((current) => ({ ...current, message: "", consent: false }));
     }
   };
@@ -113,6 +124,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
             <p className="mt-1 text-sm leading-relaxed text-muted">
               Kurozen Gear seninle {values.phone} numarasından iletişime geçecek.
             </p>
+            {emailNote && <p className="mt-2 text-sm leading-relaxed text-fg">{emailNote}</p>}
           </div>
           {!serverMode && (
             <Notice tone="warn" title="Demo sürüm">
@@ -167,6 +179,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
               />
             )}
           </Field>
+          <EmailOptIn value={email} onChange={setEmail} attempted={attempted} />
           <Checkbox checked={values.consent} onChange={(checked) => set("consent", checked)} error={touched.consent ? errors.consent : undefined}>
             Bilgilerimin bu talep için kullanılacağına dair{" "}
             <Link href="/yasal/kvkk-aydinlatma/" target="_blank" className="font-semibold text-fg underline underline-offset-2">

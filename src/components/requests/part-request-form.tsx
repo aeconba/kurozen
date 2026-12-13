@@ -27,6 +27,8 @@ import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
 import { useSmsEnabled } from "@/lib/server-config";
+import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
+import { EmailOptIn, noEmail } from "../email-opt-in";
 
 type Values = {
   part: string;
@@ -60,7 +62,9 @@ export const PartRequestForm = () => {
   const [values, setValues] = useState<Values>(() => initialValues(new URLSearchParams(params.toString())));
   const [errors, setErrors] = useState<PartRequestErrors & { form?: string }>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
-  const [sent, setSent] = useState<{ phone: string } | null>(null);
+  const [sent, setSent] = useState<{ phone: string; email: string | null } | null>(null);
+  const [email, setEmail] = useState(noEmail);
+  const [attempted, setAttempted] = useState(false);
   // With SMS sign-in the request is tied to the verified number of the session.
   const sms = useSmsEnabled();
   const verifiedPhone = sms && typeof window !== "undefined" ? getSession()?.phone : undefined;
@@ -90,13 +94,15 @@ export const PartRequestForm = () => {
     const found = validatePartRequest(values);
     setErrors(found);
     setTouched({ part: true, maxBudget: true, name: true, phone: true, consent: true });
-    if (Object.keys(found).length > 0 || sending) return;
+    setAttempted(true);
+    if (Object.keys(found).length > 0 || emailChoiceError(email) || sending) return;
     const phone = normalizeTrPhone(values.phone) ?? values.phone;
     if (serverMode) {
       setSending(true);
       try {
         const turnstile = await captcha.token();
-        const { request, key } = await apiPost<{ request: PartRequest; key: string }>("requests/create", {
+        const extra = emailPayload(email);
+        const { request, key, email: emailResult } = await apiPost<{ request: PartRequest; key: string; email?: { status: EmailStatus } }>("requests/create", {
           turnstile,
           part: values.part,
           category: values.category,
@@ -104,10 +110,11 @@ export const PartRequestForm = () => {
           note: values.note,
           name: values.name,
           phone,
+          ...extra,
         });
         rememberRequest(request, key);
         updateServerDb((db) => ({ ...db, requests: [request, ...db.requests] }));
-        setSent({ phone: formatTrPhone(phone) });
+        setSent({ phone: formatTrPhone(phone), email: emailStatusText(emailResult?.status ?? "none", extra.email ?? "") });
         window.scrollTo({ top: 0 });
       } catch (error) {
         setErrors({ form: errorText(error) });
@@ -130,7 +137,7 @@ export const PartRequestForm = () => {
           now: new Date().toISOString(),
         }),
       );
-      setSent({ phone: formatTrPhone(phone) });
+      setSent({ phone: formatTrPhone(phone), email: null });
       window.scrollTo({ top: 0 });
     } catch (error) {
       setErrors({ form: error instanceof Error ? error.message : "Gönderilemedi, tekrar dene." });
@@ -165,6 +172,7 @@ export const PartRequestForm = () => {
               ? "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."
               : "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."}
           </p>
+          {sent.email && <p className="mt-2 text-sm leading-relaxed text-fg">{sent.email}</p>}
         </div>
         {!serverMode && (
           <Notice tone="warn" title="Demo sürüm">
@@ -179,6 +187,7 @@ export const PartRequestForm = () => {
               setSent(null);
               setValues((current) => ({ ...current, part: "", maxBudget: "", note: "", consent: false }));
               setTouched({});
+              setAttempted(false);
             }}
           >
             Yeni talep
@@ -287,6 +296,7 @@ export const PartRequestForm = () => {
           )}
         </Field>
       </div>
+      <EmailOptIn value={email} onChange={setEmail} attempted={attempted} />
       <Checkbox checked={values.consent} onChange={(checked) => set("consent", checked)} error={shown("consent")}>
         Bilgilerimin bu talep için kullanılacağına dair{" "}
         <Link href="/yasal/kvkk-aydinlatma/" target="_blank" className="font-semibold text-fg underline underline-offset-2">

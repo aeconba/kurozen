@@ -391,6 +391,7 @@ await step("Parça talebi: boş aramadan forma, doğrulama, gönderim", async ()
   await expectVisible(page.getByText("Adını yaz."));
   await page.getByLabel("Adın").fill("Talep Sahibi");
   await page.getByLabel(/^En fazla bütçen/).fill("25000");
+  if (await page.getByRole("checkbox", { name: /e-postayla/ }).count()) throw new Error("demo sürümde e-posta kutusu görünüyor");
   await page.getByRole("checkbox", { name: /KVKK aydınlatma metnini/ }).check();
   await page.getByRole("button", { name: "Talebi gönder" }).click();
   await expectVisible(page.getByRole("heading", { name: "Talebin alındı" }));

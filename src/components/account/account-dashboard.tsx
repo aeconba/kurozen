@@ -23,6 +23,7 @@ import { Checkbox } from "../ui/field";
 import { LoadingBlock, Notice } from "../ui/states";
 import { useToast } from "../ui/toast";
 import { useSmsEnabled } from "@/lib/server-config";
+import { EmailPanel } from "./email-panel";
 
 const sections = [
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
@@ -201,6 +202,8 @@ const ProfilePanel = ({ session }: { session: Session }) => {
           Çıkış yap
         </Button>
       </section>
+
+      <EmailPanel />
 
       {/* The consent is only kept in this browser, so the server build does not offer it until it is stored server-side. */}
       {!serverMode && (
