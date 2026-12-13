@@ -17,6 +17,7 @@ const NOTIFY_EVENTS = [
     'interest-received' => ['İlgi bildirimi alındı', 'customer', false, true],
     'request-received' => ['Parça talebi alındı', 'customer', false, true],
     'part-found' => ['Aranan parça bulundu', 'customer', true, true],
+    'price-drop' => ['Fiyat alarmı: fiyat düştü', 'customer', true, true],
     'admin-new-offer' => ['Yeni teklif', 'admin', false, true],
     'admin-offer-reply' => ['Satıcı bilgi isteğini yanıtladı', 'admin', false, true],
     'admin-offer-decision' => ['Satıcı fiyat teklifine karar verdi', 'admin', false, true],

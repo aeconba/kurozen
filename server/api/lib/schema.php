@@ -193,6 +193,20 @@ function schema_statements(): array
             KEY by_contact (contact_id, created_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
+        // Price alerts: a phone (verified by SMS sign-in) or a confirmed e-mail (record_contacts kind 'alert') hears
+        // when a listing gets cheaper than the price it had when the alert was set or last sent.
+        "CREATE TABLE IF NOT EXISTS price_alerts (
+            id VARCHAR(40) NOT NULL PRIMARY KEY,
+            listing_id VARCHAR(64) NOT NULL,
+            phone VARCHAR(20) NULL,
+            key_hash CHAR(64) NOT NULL,
+            baseline INT NOT NULL,
+            created_at DATETIME NOT NULL,
+            notified_at DATETIME NULL,
+            KEY by_listing (listing_id),
+            KEY by_phone (phone)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
         "CREATE TABLE IF NOT EXISTS contact_devices (
             token_hash CHAR(64) NOT NULL PRIMARY KEY,
             contact_id INT UNSIGNED NOT NULL,
@@ -246,7 +260,7 @@ function backfill_record_owners(PDO $pdo): void
     }
 }
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

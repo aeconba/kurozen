@@ -314,6 +314,45 @@ const moveOffer = async (id, status) => {
   check("test e-postası işlem geçmişine yazılır", audit.includes("eposta-test"));
 }
 
+// ---- v0.10.0: price alert by e-mail
+{
+  const alertListing = {
+    id: "ilan_alarm", title: "RTX 4060 8 GB", category: "ekran-karti", condition: "iyi", price: 20000, summary: "", description: "",
+    specs: [], photos: [], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
+  };
+  const sync = async (data) => {
+    const versions = (await ali.call("admin/snapshot")).data.versions;
+    const result = await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: data.id, op: "put", base: versions[`listing:${data.id}`] ?? null, data }] } });
+    await wait(300);
+    return result;
+  };
+  const dropMails = () => mailsTo("alarm@ornek.com").filter((m) => decodeSubject(m.data) === "Fiyatı düştü: RTX 4060 8 GB");
+  await sync(alertListing);
+  const visitor = browser();
+  const made = await visitor.call("alerts/create", { body: { listingId: alertListing.id, email: "alarm@ornek.com" } });
+  await wait(300);
+  check(
+    "girişsiz ziyaretçi e-postayla alarm kurar, doğrulama gider",
+    made.status === 200 && made.data?.channel === "mail" && made.data.email?.status === "pending" && verifyMailsTo("alarm@ornek.com").length === 1,
+    JSON.stringify(made.data),
+  );
+  check("e-postasız girişsiz alarm 422", (await visitor.call("alerts/create", { body: { listingId: alertListing.id } })).status === 422);
+  await sync({ ...alertListing, price: 19000 });
+  check("doğrulanmadan önceki düşüş e-posta göndermez", dropMails().length === 0);
+  const confirmed = await visitor.call("contacts/confirm", { body: { t: tokenIn(verifyMailsTo("alarm@ornek.com").at(-1)) } });
+  await sync({ ...alertListing, price: 18000 });
+  const drop = dropMails().at(-1);
+  const dropText = drop ? decodeParts(drop.data).text : "";
+  check(
+    "doğrulamadan sonraki düşüşte 'Fiyatı düştü' e-postası gider, iptal bağlantılı",
+    confirmed.status === 200 && dropMails().length === 1 && dropText.includes("/ilan/?id=ilan_alarm") && dropText.includes("₺18.000") && dropText.includes("/e-posta/?iptal="),
+    dropText,
+  );
+  await ali.call("admin/mail-switch", { body: { on: false } });
+  check("müşteri e-postası kapalıyken e-postalı alarm 422", (await browser().call("alerts/create", { body: { listingId: alertListing.id, email: "kapali@ornek.com" } })).status === 422);
+  await ali.call("admin/mail-switch", { body: { on: true } });
+}
+
 await smtp.close();
 if (failures > 0) {
   console.log(`\n${failures} kontrol başarısız.`);

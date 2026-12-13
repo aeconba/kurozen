@@ -108,3 +108,159 @@ function apply_price_change(?array $before, array $after, string $now): array
     }
     return $after;
 }
+
+/* -------------------------------- Price alerts ------------------------------- */
+
+const ALERT_STATUSES = ['yayinda', 'rezerve'];
+
+function format_try(float $price): string
+{
+    return '₺' . number_format($price, 0, ',', '.');
+}
+
+/** The alert row the visitor may manage: its key matches, or it belongs to the signed-in customer's phone. */
+function alert_access(mixed $id, mixed $key): ?array
+{
+    if (!is_string($id) || preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id) !== 1) {
+        return null;
+    }
+    $stmt = db()->prepare('SELECT * FROM price_alerts WHERE id = ?');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch() ?: null;
+    if ($row === null) {
+        return null;
+    }
+    $byKey = is_string($key) && $key !== '' && strlen($key) <= 100 && hash_equals((string) $row['key_hash'], hash('sha256', $key));
+    $phone = current_customer();
+    $byOwner = $phone !== null && $row['phone'] === $phone;
+    return $byKey || $byOwner ? $row : null;
+}
+
+function alert_view(array $row): array
+{
+    $record = fetch_record('listing', (string) $row['listing_id']);
+    $listing = $record === null ? null : decode_record($record);
+    $live = $listing !== null && in_array($listing['status'] ?? '', ALERT_STATUSES, true);
+    $price = $live ? listing_price($listing) : null;
+    return [
+        'id' => (string) $row['id'],
+        'listingId' => (string) $row['listing_id'],
+        'listingTitle' => $listing === null ? 'Kaldırılan ilan' : (string) ($listing['title'] ?? ''),
+        'price' => $price === null ? null : (int) round($price),
+        'baseline' => (int) $row['baseline'],
+        'channel' => $row['phone'] === null ? 'mail' : 'sms',
+    ];
+}
+
+/**
+ * POST alerts/create {listingId, email?, emailProof?, turnstile?}: follows a listing's price. A customer signed in
+ * by SMS is texted (the address is then ignored); anyone else needs a confirmed e-mail address.
+ */
+function alerts_create(): array
+{
+    rate_limit('alert', 20, 3600);
+    $in = input();
+    turnstile_check();
+    $listingId = record_id($in['listingId'] ?? null);
+    $record = fetch_record('listing', $listingId);
+    $listing = $record === null ? null : decode_record($record);
+    $price = $listing === null ? null : listing_price($listing);
+    if ($listing === null || $price === null || !in_array($listing['status'] ?? '', ALERT_STATUSES, true)) {
+        throw new HttpError(404, 'İlan bulunamadı.');
+    }
+    $phone = sms_enabled() ? current_customer() : null;
+    $email = $phone === null ? normalize_email($in['email'] ?? null) : null;
+    if ($phone === null && ($email === null || !customer_mail_enabled())) {
+        throw new HttpError(422, 'Fiyat alarmı için telefonunla giriş yap ya da e-posta adresini yaz.');
+    }
+    $key = random_key();
+    $baseline = (int) round($price);
+    $existing = null;
+    if ($phone !== null) {
+        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE listing_id = ? AND phone = ?');
+        $stmt->execute([$listingId, $phone]);
+        $existing = $stmt->fetch() ?: null;
+    }
+    if ($existing !== null) {
+        // The same phone following the same listing again: one alert, with a fresh key for this device.
+        db()->prepare('UPDATE price_alerts SET key_hash = ? WHERE id = ?')->execute([hash('sha256', $key), $existing['id']]);
+        $id = (string) $existing['id'];
+        $baseline = (int) $existing['baseline'];
+    } else {
+        $id = random_id('alarm');
+        db()->prepare('INSERT INTO price_alerts (id, listing_id, phone, key_hash, baseline, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$id, $listingId, $phone, hash('sha256', $key), $baseline, now_utc()]);
+    }
+    $result = [
+        'alert' => ['id' => $id, 'listingId' => $listingId, 'baseline' => $baseline],
+        'key' => $key,
+        'channel' => $phone === null ? 'mail' : 'sms',
+    ];
+    if ($phone === null) {
+        $result['email'] = attach_email('alert', $id, $email, $in['emailProof'] ?? null);
+    }
+    return $result;
+}
+
+/** POST alerts/mine {items: [{id, key}]}: the alerts this browser holds keys for, plus the signed-in phone's. */
+function alerts_mine(): array
+{
+    $items = input()['items'] ?? [];
+    if (!is_array($items) || count($items) > 50) {
+        throw new HttpError(400, 'Geçersiz istek.');
+    }
+    $rows = [];
+    foreach ($items as $item) {
+        $row = is_array($item) ? alert_access($item['id'] ?? null, $item['key'] ?? null) : null;
+        if ($row !== null) {
+            $rows[(string) $row['id']] = $row;
+        }
+    }
+    $phone = current_customer();
+    if ($phone !== null) {
+        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE phone = ? ORDER BY created_at DESC LIMIT 100');
+        $stmt->execute([$phone]);
+        foreach ($stmt->fetchAll() as $row) {
+            $rows[(string) $row['id']] = $row;
+        }
+    }
+    return ['alerts' => array_values(array_map('alert_view', $rows))];
+}
+
+/** POST alerts/remove {id, key}: needs the alert's key, or the signed-in phone it belongs to. */
+function alerts_remove(): array
+{
+    $in = input();
+    $row = alert_access($in['id'] ?? null, $in['key'] ?? null) ?? throw new HttpError(404, 'Alarm bulunamadı.');
+    db()->prepare('DELETE FROM price_alerts WHERE id = ?')->execute([$row['id']]);
+    db()->prepare("DELETE FROM record_contacts WHERE kind = 'alert' AND record_id = ?")->execute([$row['id']]);
+    return ['ok' => true];
+}
+
+/**
+ * Runs when an admin lowers a listing's price. Every alert set above the new price hears about it (by SMS to its
+ * verified phone, by e-mail to its confirmed address), and its baseline moves down, so the same drop is sent once.
+ * A sold, hidden or draft listing sends nothing.
+ */
+function price_alert_event(array $listing): void
+{
+    $price = listing_price($listing);
+    if ($price === null || !in_array($listing['status'] ?? '', ALERT_STATUSES, true)) {
+        return;
+    }
+    $listingId = (string) $listing['id'];
+    $stmt = db()->prepare('SELECT id, phone FROM price_alerts WHERE listing_id = ? AND baseline > ?');
+    $stmt->execute([$listingId, $price]);
+    $vars = [
+        'listingTitle' => (string) ($listing['title'] ?? ''),
+        'price' => format_try($price),
+        'link' => panel_url('/ilan/?id=' . rawurlencode($listingId)),
+    ];
+    $update = db()->prepare('UPDATE price_alerts SET baseline = ?, notified_at = ? WHERE id = ?');
+    foreach ($stmt->fetchAll() as $row) {
+        $id = (string) $row['id'];
+        $phone = $row['phone'] === null ? null : (string) $row['phone'];
+        notify_event('price-drop', "alert:$id", ['phone' => $phone, 'phoneVerified' => $phone !== null, 'kind' => 'alert', 'id' => $id], $vars);
+        $update->execute([(int) round($price), now_utc(), $id]);
+    }
+}

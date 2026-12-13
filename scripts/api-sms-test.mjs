@@ -196,6 +196,53 @@ check("aynı eşleşme iki kez gönderilmez", (await ali.call("admin/request-not
 check("müşteri talebini görür ve geri çeker", (await seller.call("customer/records", { body: {} })).data.requests.length === 1
   && (await seller.call("requests/withdraw", { body: { id: request.data.request.id } })).status === 200);
 
+// Price alert: a signed-in customer follows a listing by SMS.
+{
+  const sync = async (data) => {
+    const versions = (await ali.call("admin/snapshot")).data.versions;
+    return ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: data.id, op: "put", base: versions[`listing:${data.id}`] ?? null, data }] } });
+  };
+  const alertSms = () => smsLines().filter((sms) => sms.purpose === "price-drop");
+  const made = await seller.call("alerts/create", { body: { listingId: listing.id } });
+  check(
+    "girişli müşteri fiyat alarmı kurar (SMS)",
+    made.status === 200 && made.data?.channel === "sms" && made.data.alert?.baseline === 15000 && typeof made.data.key === "string",
+    JSON.stringify(made),
+  );
+  const again = await seller.call("alerts/create", { body: { listingId: listing.id } });
+  check("aynı ilana ikinci alarm yeni kayıt açmaz", again.status === 200 && again.data?.alert?.id === made.data?.alert?.id);
+  check("girişsiz ve e-postasız alarm 422", (await stranger.call("alerts/create", { body: { listingId: listing.id } })).status === 422);
+  check("olmayan ilana alarm 404", (await seller.call("alerts/create", { body: { listingId: "yok_boyle" } })).status === 404);
+  await sync({ ...listing, price: 14000 });
+  const first = alertSms().at(-1);
+  check(
+    "fiyat düşünce alarm SMS'i gider",
+    alertSms().length === 1 && first?.to === "5321112233" && first.text.includes("RTX 3080 10 GB: ₺14.000") && first.text.includes("/ilan/?id=ilan_sms"),
+    JSON.stringify(first),
+  );
+  await sync({ ...listing, price: 14500 });
+  await sync({ ...listing, price: 14200 });
+  check("son bildirilen fiyatın altına inmeyen düşüş SMS göndermez", alertSms().length === 1);
+  await sync({ ...listing, price: 13000 });
+  check("artıştan sonra daha düşük fiyatta yeniden SMS gider", alertSms().length === 2);
+  await sync({ ...listing, price: 12000, status: "satildi" });
+  check("satılan ilanda fiyat düşüşü SMS göndermez", alertSms().length === 2);
+  const mine = await seller.call("alerts/mine", { body: { items: [] } });
+  check(
+    "müşteri alarmını oturumla görür; satılan ilanın fiyatı yok",
+    mine.status === 200 && mine.data?.alerts?.length === 1 && mine.data.alerts[0].price === null && mine.data.alerts[0].channel === "sms",
+    JSON.stringify(mine.data),
+  );
+  check("başkası alarmı göremez", (await stranger.call("alerts/mine", { body: { items: [] } })).data?.alerts?.length === 0);
+  const id = made.data?.alert?.id;
+  check("anahtarsız alarm silinemez", (await stranger.call("alerts/remove", { body: { id } })).status === 404);
+  check("yanlış anahtarla alarm silinemez", (await stranger.call("alerts/remove", { body: { id, key: "yanlis-anahtar" } })).status === 404);
+  // Setting the same alert again gave this device a fresh key; the first one no longer works.
+  check("eski anahtar geçersiz olur", (await stranger.call("alerts/remove", { body: { id, key: made.data?.key } })).status === 404);
+  check("anahtarla alarm silinir", (await stranger.call("alerts/remove", { body: { id, key: again.data?.key } })).status === 200);
+  check("silinen alarm listelenmez", (await seller.call("alerts/mine", { body: { items: [] } })).data?.alerts?.length === 0);
+}
+
 // Lockout: five wrong codes cancel the code.
 const other = browser();
 await other.call("customer/otp/send", { body: { phone: "5324445566" } });

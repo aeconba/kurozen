@@ -449,6 +449,9 @@ function admin_sync(): array
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);
             if ($kind === 'listing') {
                 sync_listing_photos($id, $data);
+                if (price_dropped($current === null ? null : decode_record($current), $data)) {
+                    price_alert_event($data);
+                }
             }
         }
         $pdo->commit();

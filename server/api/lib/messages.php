@@ -59,6 +59,7 @@ function event_message(string $event, array $vars): array
     $listing = (string) ($vars['listingTitle'] ?? '');
     $part = mb_strimwidth((string) ($vars['part'] ?? ''), 0, 40, '…');
     $decision = (string) ($vars['decision'] ?? '');
+    $price = (string) ($vars['price'] ?? '');
     $link = (string) ($vars['link'] ?? panel_url('/'));
     [$sms, $subject, $text] = match ($event) {
         'offer-received' => [
@@ -100,6 +101,11 @@ function event_message(string $event, array $vars): array
             "Kurozen Gear: Aradığın \"$part\" için uygun bir ilan yayında: $link",
             "Aradığın parça için ilan yayında: $part",
             "Merhaba,\n\nAradığın \"$part\" için uygun bir ilan yayında. İlanı buradan görebilirsin:",
+        ],
+        'price-drop' => [
+            "Kurozen Gear: takip ettiğin ilanın fiyatı düştü. $listing: $price. $link",
+            "Fiyatı düştü: $listing",
+            "Merhaba,\n\nTakip ettiğin \"$listing\" ilanının fiyatı $price oldu. İlan:",
         ],
         'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
         'admin-offer-reply' => [
