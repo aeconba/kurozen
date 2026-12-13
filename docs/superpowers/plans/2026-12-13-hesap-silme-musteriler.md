@@ -87,13 +87,13 @@
 
 ### Task 3: Hesabım — silme penceresi (sunucu + demo)
 
-**Files:** Modify `src/components/account/account-profile.tsx` (Çıkış yap'ın altına `DeleteAccount`), `src/lib/demo-accounts.ts` (`removeDemoAccount(email: string): void`); Create `src/components/account/delete-account.tsx`; Test: `src/lib/demo-accounts.test.ts`, `scripts/e2e.mjs` adımı.
+**Files:** Modify `src/components/account/account-profile.tsx` (Çıkış yap'ın altına `DeleteAccount`, yalnızca `serverMode`); Create `src/components/account/delete-account.tsx`; Test: `scripts/server-e2e.mjs` adımı, `scripts/e2e.mjs`'de silme butonunun görünmediği kontrolü.
 
-**Interfaces:** Consumes Task 1 uçları; demo kodu mevcut `src/lib/otp.ts` ile (e-posta anahtarlı, ekranda "Demo modu: e-posta gönderilmedi").
+**Interfaces:** Consumes Task 1 uçları. Sunucusuz (GitHub önizleme) derlemede bileşen hiç render edilmez.
 
 - Akış: kırmızı-kenarlı ikincil buton "Hesabımı kalıcı olarak sil" → Dialog: neyin silineceği (ad, e-posta, telefon, oturumlar, alarmlar silinir; teklif ve talepler adın olmadan kayıtlarda kalır) → "Silme kodunu gönder" 10 saniye `disabled`, etiket `Silme kodunu gönder (10)` geri sayar → kod alanı → "Hesabımı sil" → başarı: `signOut()`, `/`'a git, toast `Hesabın silindi`.
-- [ ] **Step 1: Failing tests** — vitest `removeDemoAccount` deneme hesabını siler, `DEMO_ACCOUNT`'u silmez; e2e adımı "Hesap silme: 10 sn sayaç, kod, hesap silinir, aynı e-postayla giriş olmaz" (sayaç sırasında buton disabled, `waitForTimeout(10500)` sonra etkin).
-- [ ] **Step 2:** FAIL doğrula. **Step 3:** Uygula. **Step 4:** vitest + tsc + `run-demo-e2e.sh` PASS.
+- [ ] **Step 1: Failing tests** — server-e2e adımı "Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı e-postayla giriş kodu yerine 'hesap bulunamadı' gelir" (sayaç sırasında buton disabled, `waitForTimeout(10500)` sonra etkin); demo e2e'de Hesabım'da silme butonu yok.
+- [ ] **Step 2:** FAIL doğrula. **Step 3:** Uygula. **Step 4:** tsc + `run-e2e.sh` + `run-demo-e2e.sh` PASS.
 - [ ] **Step 5: Commit** `Hesabım: kalıcı hesap silme`.
 
 ### Task 4: Panel — Müşteriler sekmesi
@@ -104,7 +104,7 @@
 
 - Liste: dört sayaç kartı (Toplam, Online, Silinmiş, Yasaklı), arama (ad/e-posta/telefon), durum sekmeleri (Tümü/Online/Yasaklı/Silinmiş), tablo (mobilde kart). Satır → `/yonetim/musteriler/?id=N`.
 - Detay: bilgiler, kayıt / son giriş / son görülme, kayıt zaman çizelgesi (her biri ilgili yönetim sayfasına bağlantı), işlemler: "Yasakla" / "Yasağı kaldır" (onay penceresi), "IP'yi engelle" (1/7/30 gün/süresiz radyo + "Aynı IP'yi başka müşteriler de paylaşıyor olabilir" uyarısı) / "IP engelini kaldır".
-- Demo'da: "Müşteriler yalnızca sunucu sürümünde" açıklaması.
+- Sunucusuz derlemede menüde görünmez (`serverOnly`).
 - [ ] **Step 1: Failing e2e** (server-e2e sonuna): yönetici Müşteriler'de satıcıyı görür, detayda teklifini görür; yeni bir müşteri kayıt olur, teklif bırakır, hesabını siler; panelde "Silinmiş" sayısı 1, o teklif yönetim teklif sayfasında açılır ve "Silinmiş müşteri"/boş telefonla çökmez (Review 1); yasakla → o müşterinin sayfası girişe düşer; yasağı kaldır.
 - [ ] **Step 2:** FAIL. **Step 3:** Uygula. **Step 4:** `run-e2e.sh` PASS, konsol hatası yok.
 - [ ] **Step 5: Commit** `Panel: Müşteriler sekmesi`.
