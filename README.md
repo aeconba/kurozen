@@ -86,14 +86,33 @@ kendisi değil özeti tutulur. Oturum `kz_customer` çereziyle 30 gün sürer (H
 ### Bildirimler (SMS ve e-posta)
 
 Bildirimler isteğe bağlıdır; `config.php` içine ilgili bölüm eklenene kadar hiçbir mesaj gönderilmez.
-Örnek bölümler `config.sample.php` dosyasında yorum satırı olarak durur.
+Örnek bölümler `config.sample.php` dosyasında yorum satırı olarak durur. Gizli bilgiler (NetGSM şifresi, SMTP şifresi)
+yalnızca `config.php`'ye yazılır; panelde görünmez, kimseyle paylaşılmamalıdır.
 
-| Bildirim | Kime | Ne zaman |
-| --- | --- | --- |
-| Giriş kodu (SMS) | Müşteri | Telefonla girişte |
-| Teklif durumu (SMS) | Satıcı | Yönetici durumu "Bilgi bekleniyor", "Kabul edildi" ya da "Reddedildi" yapınca |
-| Parça bulundu (SMS) | Talep sahibi | Yönetici **Parça talepleri** sayfasında eşleşen ilanın yanındaki "SMS ile haber ver"e basınca (aynı talep–ilan için bir kez) |
-| Yeni kayıt (e-posta) | Yöneticiler | Yeni teklif, parça talebi, ilgi bildirimi ya da satıcı yanıtı gelince |
+**Ayarlar sayfası (`/yonetim/ayarlar/`, kısayol G A):** gizli olmayan her şey buradan yönetilir:
+- **İletişim:** WhatsApp numarası (905xxxxxxxxx) ve Google değerlendirme bağlantısı (yalnızca `g.page`,
+  `search.google.com`, `maps.app.goo.gl` gibi Google adresleri kabul edilir). Boş bırakılan bilgi sitede hiç görünmez:
+  WhatsApp düğmeleri ilan sayfasında ve İletişim'de, "Google'da değerlendir" footer'da ve form başarı ekranlarında çıkar.
+- **SMS:** durum, aç/kapat anahtarı, günlük üst sınır.
+- **E-posta:** durum (ayarlı mı, hangi yolla), gönderen adres, "Müşterilere e-posta gönder" anahtarı (varsayılan kapalı),
+  saatlik üst sınır ve **Test e-postası gönder** düğmesi (kendi bildirim adresinize gider).
+- **Bildirimler:** aşağıdaki her olay için SMS ve e-posta ayrı ayrı açılıp kapatılır.
+- **Son gönderimler:** son 50 gönderim (olay, kanal, sonuç; ileti metni ve alıcı adresi tutulmaz).
+
+| Olay | Kime | SMS | E-posta |
+| --- | --- | --- | --- |
+| Teklif alındı | Satıcı | kapalı | açık |
+| Teklif: bilgi istendi / fiyat teklifi hazır / kabul edildi / olumlu sonuçlanmadı | Satıcı | açık | açık |
+| İlgi bildirimi alındı | Ziyaretçi | kapalı | açık |
+| Parça talebi alındı | Talep sahibi | kapalı | açık |
+| Aranan parça bulundu | Talep sahibi | açık | açık |
+| Yeni teklif / yeni ilgi / yeni parça talebi | Yöneticiler | kapalı | açık |
+| Satıcı bilgi isteğini yanıtladı / fiyat teklifine karar verdi | Yöneticiler | kapalı | açık |
+
+Giriş kodu SMS'i bu tablonun dışındadır; SMS açıksa her zaman gider. "Aranan parça bulundu" kendiliğinden gitmez:
+yönetici **Parça talepleri** sayfasında eşleşen ilanın yanındaki **Haber ver**'e basar (aynı talep–ilan için bir kez;
+SMS ve e-postadan hangisi ulaşabiliyorsa). Yönetici SMS'leri, **Kullanıcılar** sayfasında cep telefonunu yazan ve
+"Yeni kayıtlar için bana bildirim gönder" kutusunu işaretleyen yöneticilere gider.
 
 **NetGSM:** NetGSM'de bir hesap açıp gönderici adı (başlık) onaylatın, API kullanıcısı / şifresi oluşturun. Sonra
 `config.php` içine şunu ekleyin (değerleri kendiniz yazın, kimseyle paylaşmayın):
@@ -115,11 +134,42 @@ Bu mesajlar bilgilendirme amaçlıdır, kampanya içermez. NetGSM API'si canlı 
 sonra kendi numaranızla giriş yapıp kodun geldiğini mutlaka deneyin; gelmezse panelde "SMS gönderilemedi" ve hata
 kodu görünür.
 
-**E-posta:** `'mail' => ['from' => 'bildirim@kurozen.tr']` ekleyin (adres sitenin alan adında olmalı). cPanel →
-**Email Deliverability** sayfasında SPF ve DKIM kayıtlarının "Valid" olduğundan emin olun (Cloudflare kullanıyorsanız
-önerilen kayıtları Cloudflare DNS'e ekleyin), yoksa e-postalar spam'e düşer. Her yönetici bildirim adresini
-**Kullanıcılar** sayfasındaki "Bildirim e-postan" kutusundan kendisi girer. E-postada müşteri bilgisi yoktur, yalnızca
-panele bağlantı vardır. Saatte en fazla 60 e-posta gönderilir.
+**E-posta:** iki yol var; gönderen adres sitenin alan adında olmalı.
+
+```php
+// 1) Barındırmanın kendi postası (en kolay):
+'mail' => ['transport' => 'mail', 'from' => 'bildirim@kurozen.tr'],
+
+// 2) SMTP (cPanel → E-posta Hesapları'nda bir kutu açın; teslim oranı daha iyi):
+'mail' => [
+    'transport' => 'smtp',
+    'host' => 'mail.kurozen.tr',   // cPanel → Connect Devices sayfasındaki giden sunucu
+    'port' => 465,                 // 465 = ssl, 587 = tls
+    'secure' => 'ssl',             // 'ssl' ya da 'tls'
+    'user' => 'bildirim@kurozen.tr',
+    'password' => '…',             // posta kutusunun şifresi: yalnızca buraya yazın
+    'from' => 'bildirim@kurozen.tr',
+],
+```
+
+cPanel → **Email Deliverability** sayfasında SPF ve DKIM kayıtlarının "Valid" olduğundan emin olun (Cloudflare
+kullanıyorsanız önerilen kayıtları Cloudflare DNS'e ekleyin), yoksa e-postalar spam'e düşer. Ayarı yaptıktan sonra
+**Ayarlar → Test e-postası gönder** ile deneyin; hata olursa **Son gönderimler**'de görünür. SMTP sunucusuna
+ulaşılamasa bile kayıtlar kaydedilir, yalnızca gönderim "başarısız" diye yazılır. Her yönetici bildirim adresini
+**Kullanıcılar** sayfasındaki "Bildirim e-postan" kutusundan kendisi girer. E-postalarda kişisel bilgi yoktur: kayıt
+numarası ya da ilan başlığı ve bağlantı. Saatlik üst sınır varsayılan 60'tır (Ayarlar'dan düşürülebilir).
+
+**Müşteri e-postası:** **Ayarlar → Müşterilere e-posta gönder** açılınca teklif (gözden geçirme adımı), parça talebi ve
+ilgi formlarında işaretsiz gelen "Gelişmeleri e-postayla da bildir" kutusu çıkar. Adres yazılınca:
+1. Adrese tek kullanımlık bir doğrulama bağlantısı gider (24 saat geçerli; bir adrese saatte en fazla 3).
+2. Bağlantı `/e-posta/` sayfasını açar; müşteri **Adresimi doğrula**'ya basınca adres o kayda bağlanır. (Basmadan
+   doğrulanmaz, çünkü e-posta tarayıcıları bağlantıları kendiliğinden açabilir.)
+3. Aynı tarayıcıdan bırakılan sonraki formlarda adres hazır gelir ve yeniden doğrulama gerekmez.
+4. Bildirimler yalnızca doğrulanmış ve o kayıt için onaylanmış adreslere gider. Her müşteri e-postasında bildirimleri
+   durdurma bağlantısı vardır; **Hesabım → E-posta bildirimleri**'nden de durdurulabilir ya da adres bütün kayıtlara
+   bağlanabilir.
+
+Başkasının adresini yazan biri o adrese bildirim gönderemez: adres sahibi bağlantıya basmadıkça hiçbir şey gitmez.
 
 **Fiyat teklifi ve rezerve:** teklif incelemesinde **Fiyat teklifi ver** seçilip tutar yazılınca satıcı teklif
 sayfasında tutarı görür ve **Teklifi kabul et** ya da **Reddet** der (reddederken not bırakabilir); karar yöneticilere
@@ -197,8 +247,8 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   `src/lib/splash.ts`.
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
-  notu), izinler ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.8.1". Tek kaynak `package.json` içindeki `version` alanıdır
+  notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
+- **Sürüm:** footer'da "Sürüm v0.9.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -302,16 +352,19 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 
 ## Canlıya geçmeden önce
 
-1. **SMS.** NetGSM bilgileri `config.php`'ye girilip kendi numaranızla giriş denenmeli (bkz. Bildirimler).
-2. **E-posta.** Gönderici adresi ve SPF / DKIM kayıtları; her yönetici kendi bildirim adresini girmeli.
-3. **Cloudflare.** Hostinge Cloudflare Origin sertifikası kurulup SSL/TLS modu **Full (strict)** yapılmalı,
+1. **İletişim.** **Ayarlar**'dan WhatsApp numarası ve (Google işletme profili açılınca) Google değerlendirme bağlantısı
+   kaydedilmeli.
+2. **E-posta.** Gönderici adresi ve SPF / DKIM kayıtları; e-posta bilgileri `config.php`'ye girilmeli; **Ayarlar → Test
+   e-postası gönder** denenmeli; sonra **Müşterilere e-posta gönder** açılmalı. Her yönetici kendi bildirim adresini girmeli.
+3. **SMS.** NetGSM bilgileri `config.php`'ye girilip kendi numaranızla giriş denenmeli (bkz. Bildirimler).
+4. **Cloudflare.** Hostinge Cloudflare Origin sertifikası kurulup SSL/TLS modu **Full (strict)** yapılmalı,
    **Always Use HTTPS** açılmalı.
-4. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı; panelden ara ara **Güvenlik → Yedeği indir**.
-5. **İki adımlı giriş.** Her yönetici **Güvenlik** sayfasından açmalı, yedek kodları saklamalı.
-6. **Turnstile.** Anahtarlar `config.php`'ye girilip bir form denenmeli (isteğe bağlı ama önerilir).
-7. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
+5. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı; panelden ara ara **Güvenlik → Yedeği indir**.
+6. **İki adımlı giriş.** Her yönetici **Güvenlik** sayfasından açmalı, yedek kodları saklamalı.
+7. **Turnstile.** Anahtarlar `config.php`'ye girilip bir form denenmeli (isteğe bağlı ama önerilir).
+8. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
    bilgilendirme SMS'leri kampanya içermez.
-8. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
+9. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
 
 ## Hukukçu ve mali müşavir kontrolü gerekenler
 
