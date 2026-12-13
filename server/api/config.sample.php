@@ -26,8 +26,23 @@ return [
     //     'otp_package' => false,                      // OTP paketi alındıysa true: giriş kodları OTP hattından gider
     // ],
 
-    // Yeni teklif / talep / ilgi bildiriminde yöneticilere e-posta. Adres bu alan adında olmalı (ör. bildirim@kurozen.tr).
-    // 'mail' => ['from' => 'bildirim@kurozen.tr'],
+    // E-posta: yöneticilere yeni teklif / talep / ilgi bildirimi; panelden açılırsa müşterilere de bildirim.
+    // Gönderen adres bu alan adında olmalı (ör. bildirim@kurozen.tr). İki yoldan birini seçin:
+    //
+    // 1) Barındırmanın kendi postası (en kolay):
+    // 'mail' => ['transport' => 'mail', 'from' => 'bildirim@kurozen.tr'],
+    //
+    // 2) SMTP (cPanel → E-posta Hesapları'nda açtığınız kutu; teslim oranı daha iyi):
+    // 'mail' => [
+    //     'transport' => 'smtp',
+    //     'host' => 'mail.kurozen.tr',       // cPanel'de "Connect Devices" sayfasındaki giden sunucu
+    //     'port' => 465,                     // 465 = ssl, 587 = tls
+    //     'secure' => 'ssl',                 // 'ssl' ya da 'tls'
+    //     'user' => 'bildirim@kurozen.tr',
+    //     'password' => 'SMTP-SIFRESI',      // posta kutusunun şifresi
+    //     'from' => 'bildirim@kurozen.tr',
+    //     'hourly_limit' => 60,              // saatte en fazla e-posta (kötüye kullanıma karşı)
+    // ],
 
     // Cloudflare Turnstile: teklif, ilgi bildirimi, parça talebi ve SMS kodu formlarında bot koruması.
     // Cloudflare panelinde Turnstile → Add widget (alan adı: kurozen.tr) ile anahtarları alın.

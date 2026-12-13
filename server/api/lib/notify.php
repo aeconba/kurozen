@@ -13,7 +13,6 @@ declare(strict_types=1);
  */
 
 const SMS_DAILY_LIMIT_DEFAULT = 300;
-const MAIL_HOURLY_LIMIT = 60;
 
 function sms_config(): array
 {
@@ -77,12 +76,6 @@ function admin_sms_switch(): array
 function sms_reachable(?string $phone): bool
 {
     return is_string($phone) && preg_match('/^5\d{9}$/', $phone) === 1;
-}
-
-function mail_from(): ?string
-{
-    $from = config()['mail']['from'] ?? null;
-    return is_string($from) && filter_var($from, FILTER_VALIDATE_EMAIL) ? $from : null;
 }
 
 function log_notification(string $channel, string $purpose, ?string $recordRef, string $target, string $status, string $detail = ''): void
@@ -209,44 +202,21 @@ function http_post(string $url, string $json, array $headers): array
  */
 function notify_admins(string $purpose, string $subject, string $body, ?string $recordRef = null): void
 {
-    $from = mail_from();
-    if ($from === null) {
+    if (!mail_configured()) {
         return;
     }
+    $link = preg_match('~https://\S+~', $body, $match) ? $match[0] : null;
+    $footer = 'Bu e-posta Kurozen Gear yönetim panelinden otomatik gönderildi. Bildirimleri panelde Kullanıcılar sayfasından kapatabilirsin.';
     try {
         $recipients = db()->query("SELECT email FROM users WHERE active = 1 AND notify = 1 AND email IS NOT NULL AND email <> ''")->fetchAll(PDO::FETCH_COLUMN);
         foreach ($recipients as $email) {
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                continue;
+            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                send_email($purpose, $recordRef, (string) $email, $subject, $body . "\n\n—\n" . $footer . "\n", mail_html($body, $link, null, $footer));
             }
-            if (notifications_since('mail', 3600, null) >= MAIL_HOURLY_LIMIT) {
-                log_notification('mail', $purpose, $recordRef, $email, 'skipped', 'Saatlik e-posta sınırı doldu');
-                continue;
-            }
-            $ok = send_mail($from, $email, $subject, $body);
-            log_notification('mail', $purpose, $recordRef, $email, $ok ? 'sent' : 'failed');
         }
     } catch (Throwable $error) {
         error_log('[kurozen] e-posta bildirimi gönderilemedi: ' . $error->getMessage());
     }
-}
-
-function send_mail(string $from, string $to, string $subject, string $body): bool
-{
-    // Header values come from config and the database (validated addresses), never from visitors; line breaks
-    // are stripped anyway so nothing can add headers.
-    $clean = static fn (string $value): string => str_replace(["\r", "\n"], '', $value);
-    $headers = implode("\r\n", [
-        'From: Kurozen Gear <' . $clean($from) . '>',
-        'Reply-To: ' . $clean($from),
-        'MIME-Version: 1.0',
-        'Content-Type: text/plain; charset=UTF-8',
-        'Content-Transfer-Encoding: 8bit',
-        'X-Auto-Response-Suppress: All',
-    ]);
-    $text = $body . "\n\n—\nBu e-posta Kurozen Gear yönetim panelinden otomatik gönderildi. Bildirimleri panelde"
-        . " Kullanıcılar sayfasından kapatabilirsin.\n";
-    return @mail($clean($to), mb_encode_mimeheader($clean($subject), 'UTF-8', 'B'), $text, $headers, '-f' . $clean($from));
 }
 
 function panel_url(string $path): string

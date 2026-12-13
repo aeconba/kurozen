@@ -13,6 +13,8 @@ require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/share.php';
 require __DIR__ . '/lib/notify.php';
+require __DIR__ . '/lib/mailer.php';
+require __DIR__ . '/lib/messages.php';
 require __DIR__ . '/lib/customer.php';
 require __DIR__ . '/lib/security.php';
 
@@ -197,7 +199,7 @@ function users_list(): array
 {
     require_user();
     $rows = db()->query('SELECT * FROM users ORDER BY active DESC, created_at ASC')->fetchAll();
-    return ['users' => array_map('public_user', $rows), 'mail' => mail_from() !== null];
+    return ['users' => array_map('public_user', $rows), 'mail' => mail_configured()];
 }
 
 function users_create(): array

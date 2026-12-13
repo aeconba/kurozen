@@ -380,7 +380,7 @@ function admin_snapshot(): array
         $result['versions'][$row['kind'] . ':' . $row['id']] = (int) $row['version'];
     }
     $result['offerSeq'] = (int) (setting('offer_seq') ?? 0);
-    $result['meta'] = ['sms' => sms_enabled(), 'smsStatus' => sms_status(), 'mail' => mail_from() !== null, 'notifications' => recent_notifications()];
+    $result['meta'] = ['sms' => sms_enabled(), 'smsStatus' => sms_status(), 'mail' => mail_configured(), 'notifications' => recent_notifications()];
     $result['versions'] = (object) $result['versions'];
     return $result;
 }
