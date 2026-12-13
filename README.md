@@ -176,7 +176,17 @@ kullanıyorsanız önerilen kayıtları Cloudflare DNS'e ekleyin), yoksa e-posta
 **Ayarlar → Test e-postası gönder** ile deneyin; hata olursa **Son gönderimler**'de görünür. SMTP sunucusuna
 ulaşılamasa bile kayıtlar kaydedilir, yalnızca gönderim "başarısız" diye yazılır. Her yönetici bildirim adresini
 **Kullanıcılar** sayfasındaki "Bildirim e-postan" kutusundan kendisi girer. E-postalarda kişisel bilgi yoktur: kayıt
-numarası ya da ilan başlığı ve bağlantı. Saatlik üst sınır varsayılan 60'tır (Ayarlar'dan düşürülebilir).
+numarası ya da ilan başlığı, ilanın herkese açık fotoğrafı, fiyatı ve bağlantı. Saatlik üst sınır varsayılan 60'tır
+(Ayarlar'dan düşürülebilir).
+
+**E-posta tasarımı:** Bütün e-postalar aynı şablonu kullanır (`server/api/lib/messages.php`): siyah başlıkta logo ve
+KUROZEN GEAR yazısı, beyaz gövdede küçük üst başlık, başlık, metin, bilgi satırları ve tek bir siyah düğme (altında
+"Düğme açılmazsa" bağlantısı), gri altbilgi. İlanla ilgili e-postalarda (ilgi, görme zamanı, fiyat düştü, satıldı,
+yeniden satışta, parça bulundu) ilanın kartı görünür: ilk herkese açık fotoğrafı, başlığı, fiyatı (düştüyse eski fiyat
+çizili) ve Satıldı / Rezerve rozeti. Sistem önerisi e-postasında önerilen ilanlar küçük fotoğraflı satırlar olarak
+listelenir. Fotoğraflar `/api/?r=photos/card&id=…` adresinden 640x480 JPEG olarak kırpılıp önbelleğe alınır
+(GD yoksa özgün fotoğraf gönderilir); bu adres yalnızca herkese açık ilan fotoğraflarını verir, satıcı fotoğrafları
+404 döner. Her e-postanın düz metin sürümü de gönderilir.
 
 **Müşteri e-postası:** **Ayarlar → Müşterilere e-posta gönder** açılınca teklif (gözden geçirme adımı), parça talebi ve
 ilgi formlarında işaretsiz gelen "Gelişmeleri e-postayla da bildir" kutusu çıkar. Adres yazılınca:
@@ -267,7 +277,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.11.2". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.12.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):

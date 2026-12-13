@@ -175,6 +175,7 @@ function interest_visit_event(array $before, array $after): void
         'id' => $id,
     ], [
         'listingTitle' => (string) ($after['listingTitle'] ?? ''),
+        'listing' => mail_listing_card_by_id((string) ($after['listingId'] ?? '')),
         'visitTime' => format_visit($time),
         'place' => (string) (meeting_settings()['place'] ?? ''),
         'link' => panel_url('/hesabim/#ilgilerim'),

@@ -398,8 +398,8 @@ function admin_mail_test(): array
         throw new HttpError(422, 'Önce Kullanıcılar sayfasından profiline e-posta ekle.');
     }
     rate_limit('mail-test', 10, 3600);
-    $text = "Merhaba,\n\nBu, Kurozen Gear yönetim panelinden gönderilen bir test e-postası. Bunu görüyorsan e-posta ayarların çalışıyor.\n\nİsteyen: " . $user['display_name'];
-    $sent = send_email('mail-test', null, $email, 'Test e-postası: Kurozen Gear', $text, mail_html($text, null, null, ADMIN_MAIL_FOOTER));
+    $message = test_message((string) $user['display_name']);
+    $sent = send_email('mail-test', null, $email, $message['subject'], $message['text'], mail_html($message['mail'], ADMIN_MAIL_FOOTER));
     audit('eposta-test', '', $sent ? 'gönderildi' : 'gönderilemedi');
     return ['sent' => $sent];
 }

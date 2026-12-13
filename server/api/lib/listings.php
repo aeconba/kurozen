@@ -109,6 +109,41 @@ function apply_price_change(?array $before, array $after, string $now): array
     return $after;
 }
 
+/* ------------------------------- Mail cards ------------------------------- */
+
+/**
+ * A listing as an e-mail shows it: title, price (with the one before a recent drop), its first public photo cropped
+ * for mail, a status label and the public link. Nothing here is personal data.
+ */
+function mail_listing_card(array $listing): array
+{
+    $id = (string) ($listing['id'] ?? '');
+    $price = listing_price($listing);
+    $previous = $listing['previousPrice'] ?? null;
+    $image = null;
+    foreach (is_array($listing['photos'] ?? null) ? $listing['photos'] : [] as $photo) {
+        if (is_array($photo) && ($photo['kind'] ?? '') === 'server' && is_string($photo['id'] ?? null)) {
+            $image = panel_url('/api/?r=photos/card&id=' . rawurlencode($photo['id']));
+            break;
+        }
+    }
+    return [
+        'title' => (string) ($listing['title'] ?? ''),
+        'price' => $price === null ? '' : format_try($price),
+        'oldPrice' => (is_int($previous) || is_float($previous)) && $price !== null && $previous > $price ? format_try((float) $previous) : '',
+        'image' => $image,
+        'badge' => ['satildi' => 'Satıldı', 'rezerve' => 'Rezerve', 'kaldirildi' => 'Yayında değil', 'taslak' => 'Yayında değil'][$listing['status'] ?? ''] ?? '',
+        'url' => panel_url('/ilan/?id=' . rawurlencode($id)),
+    ];
+}
+
+/** The card of a stored listing, or null when it no longer exists. */
+function mail_listing_card_by_id(string $listingId): ?array
+{
+    $row = fetch_record('listing', $listingId);
+    return $row === null ? null : mail_listing_card(decode_record($row));
+}
+
 /* -------------------------------- Price alerts ------------------------------- */
 
 const ALERT_STATUSES = ['yayinda', 'rezerve'];
@@ -254,6 +289,7 @@ function price_alert_event(array $listing): void
     $vars = [
         'listingTitle' => (string) ($listing['title'] ?? ''),
         'price' => format_try($price),
+        'listing' => mail_listing_card($listing),
         'link' => panel_url('/ilan/?id=' . rawurlencode($listingId)),
     ];
     $update = db()->prepare('UPDATE price_alerts SET baseline = ?, notified_at = ? WHERE id = ?');
@@ -285,7 +321,7 @@ function listing_status_events(?array $before, ?array $after, string $listingId)
     $stmt->execute([$listingId]);
     $alerts = $stmt->fetchAll();
     if ($now === 'satildi') {
-        $vars = ['listingTitle' => (string) ($after['title'] ?? ''), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
+        $vars = ['listingTitle' => (string) ($after['title'] ?? ''), 'listing' => mail_listing_card($after), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
         foreach ($alerts as $row) {
             $id = (string) $row['id'];
             $phone = $row['phone'] === null ? null : (string) $row['phone'];
@@ -311,7 +347,7 @@ function listing_available_event(array $listing, string $listingId): void
 {
     $stmt = db()->prepare("SELECT * FROM records WHERE kind = 'interest' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.listingId')) = ? FOR UPDATE");
     $stmt->execute([$listingId]);
-    $vars = ['listingTitle' => (string) ($listing['title'] ?? ''), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
+    $vars = ['listingTitle' => (string) ($listing['title'] ?? ''), 'listing' => mail_listing_card($listing), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
     foreach ($stmt->fetchAll() as $row) {
         $interest = decode_record($row);
         if (($interest['queued'] ?? false) !== true) {

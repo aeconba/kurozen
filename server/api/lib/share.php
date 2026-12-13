@@ -512,3 +512,58 @@ function share_image(): never
     echo $jpeg;
     exit;
 }
+
+const MAIL_CARD_WIDTH = 640;
+const MAIL_CARD_HEIGHT = 480;
+
+/**
+ * A public listing photo cropped to 4:3 for e-mails (?r=photos/card&id=), so a tall phone photo never stretches a
+ * message. Mail apps load it from anywhere, hence the cross-origin resource policy. Without GD the photo is sent as is.
+ */
+function photos_card(): never
+{
+    $id = record_id($_GET['id'] ?? null);
+    $stmt = db()->prepare('SELECT mime, bytes FROM photos WHERE id = ? AND is_public = 1');
+    $stmt->execute([$id]);
+    $photo = $stmt->fetch();
+    if (!$photo) {
+        throw new HttpError(404, 'Bulunamadı.');
+    }
+    $mime = (string) $photo['mime'];
+    $bytes = (string) $photo['bytes'];
+    if (function_exists('imagecreatefromstring')) {
+        $cacheDir = dirname(__DIR__, 3) . '/kurozen-cache';
+        if (!is_dir($cacheDir) && is_writable(dirname($cacheDir))) {
+            @mkdir($cacheDir, 0700);
+        }
+        $file = $cacheDir . '/card-' . hash('sha256', $id) . '.jpg';
+        $jpeg = is_file($file) ? (string) file_get_contents($file) : '';
+        if ($jpeg === '') {
+            $source = @imagecreatefromstring($bytes);
+            if ($source !== false) {
+                $canvas = imagecreatetruecolor(MAIL_CARD_WIDTH, MAIL_CARD_HEIGHT);
+                imagefill($canvas, 0, 0, imagecolorallocate($canvas, 244, 244, 245));
+                share_cover($canvas, $source, 0, 0, MAIL_CARD_WIDTH, MAIL_CARD_HEIGHT);
+                ob_start();
+                imagejpeg($canvas, null, 84);
+                $jpeg = (string) ob_get_clean();
+                imagedestroy($canvas);
+                imagedestroy($source);
+                if ($jpeg !== '' && is_dir($cacheDir) && is_writable($cacheDir)) {
+                    @file_put_contents($file, $jpeg, LOCK_EX);
+                }
+            }
+        }
+        if ($jpeg !== '') {
+            [$mime, $bytes] = ['image/jpeg', $jpeg];
+        }
+    }
+    header('Content-Type: ' . $mime);
+    header('Content-Length: ' . strlen($bytes));
+    header('X-Content-Type-Options: nosniff');
+    header("Content-Security-Policy: default-src 'none'; sandbox");
+    header('Cross-Origin-Resource-Policy: cross-origin');
+    header('Cache-Control: public, max-age=31536000, immutable');
+    echo $bytes;
+    exit;
+}

@@ -780,7 +780,7 @@ function interests_create(): array
         throw $error;
     }
     $ref = 'interest:' . $interest['id'];
-    $vars = ['listingTitle' => $interest['listingTitle']];
+    $vars = ['listingTitle' => $interest['listingTitle'], 'listing' => mail_listing_card($listingData)];
     notify_event('admin-new-interest', $ref, [], $vars + ['link' => panel_url('/yonetim/ilgi/')]);
     notify_event('interest-received', $ref, ['phone' => $phone, 'phoneVerified' => $interest['phoneVerified'], 'kind' => 'interest', 'id' => $interest['id']],
         $vars + ['link' => panel_url('/ilan/?id=' . rawurlencode($listingId))]);
@@ -873,6 +873,7 @@ function admin_request_notify(): array
     $sent = deliver_event('part-found', $ref, $target, [
         'part' => (string) ($data['part'] ?? 'aradığın parça'),
         'listingTitle' => (string) (decode_record($listing)['title'] ?? ''),
+        'listing' => mail_listing_card(decode_record($listing)),
         'link' => panel_url('/ilan/?id=' . rawurlencode((string) $listing['id'])),
     ]);
     if (!$sent['sms'] && $sent['mail'] === 0) {

@@ -124,7 +124,7 @@ function issue_verification(int $contactId, string $email, ?string $kind, ?strin
     $url = panel_url('/e-posta/?t=' . $token);
     $message = verification_message($url);
     $recordRef = $kind === null ? null : "$kind:$id";
-    queue_notification(static fn () => send_email('email-verify', $recordRef, $email, $message['subject'], $message['text'], mail_html($message['text'], $url, null, '', 'Adresimi doğrula')));
+    queue_notification(static fn () => send_email('email-verify', $recordRef, $email, $message['subject'], $message['text'], mail_html($message['mail'])));
 }
 
 /** POST contacts/confirm {t}: the link from the verification mail. Gives this browser a proof for the address. */

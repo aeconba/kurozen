@@ -275,6 +275,11 @@ const publicData = (await outsider.call("data/public")).data;
 check("ziyaretçi yalnızca yayındaki ilanı görür", publicData.listings.length === 1 && publicData.listings[0].id === listing.id);
 check("marka ve kutu bilgisi ilanla saklanır", publicData.listings[0].brand === "NVIDIA" && publicData.listings[0].hasBox === true);
 check("ilan fotoğrafı herkese açık", (await outsider.raw(`photos/get&id=${listingPhoto.id}`)).cache?.startsWith("public"));
+{
+  const card = await outsider.raw(`photos/card&id=${listingPhoto.id}`);
+  check("e-posta için ilan fotoğrafının kırpılmış sürümü verilir", card.status === 200 && card.type === "image/jpeg" && card.cache?.startsWith("public"), JSON.stringify(card));
+  check("özel fotoğrafın e-posta sürümü verilmez", (await ali.raw(`photos/card&id=${sellerPhoto.id}`)).status === 404);
+}
 check(
   "var olan kaydı yeni diye yazmak reddedilir",
   (await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } })).status === 409,

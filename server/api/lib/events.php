@@ -71,7 +71,7 @@ function deliver_event(string $event, string $recordRef, array $target, array $v
             }
             $email = (string) ($user['email'] ?? '');
             if ($mailOn && filter_var($email, FILTER_VALIDATE_EMAIL)
-                && send_email($event, $recordRef, $email, $message['subject'], $message['text'] . "\n\n—\n" . ADMIN_MAIL_FOOTER . "\n", mail_html($message['text'], $message['link'], null, ADMIN_MAIL_FOOTER))) {
+                && send_email($event, $recordRef, $email, $message['subject'], $message['text'] . "\n\n—\n" . ADMIN_MAIL_FOOTER . "\n", mail_html($message['mail'], ADMIN_MAIL_FOOTER))) {
                 $sent['mail']++;
             }
         }
@@ -87,7 +87,7 @@ function deliver_event(string $event, string $recordRef, array $target, array $v
         foreach ($contacts as $contact) {
             $unsubscribe = unsubscribe_url($contact['id']);
             $text = $message['text'] . "\n\n—\n" . CUSTOMER_MAIL_FOOTER . "\nBu bildirimleri almak istemiyorsan: $unsubscribe\n";
-            $html = mail_html($message['text'], $message['link'], $unsubscribe, CUSTOMER_MAIL_FOOTER);
+            $html = mail_html($message['mail'], CUSTOMER_MAIL_FOOTER, $unsubscribe);
             if (send_email($event, $recordRef, $contact['email'], $message['subject'], $text, $html, ['List-Unsubscribe' => "<$unsubscribe>"])) {
                 $sent['mail']++;
             }

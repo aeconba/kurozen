@@ -61,7 +61,7 @@ function builds_create(): array
     }
     $ref = 'build-request:' . $build['id'];
     notify_event('admin-new-build', $ref, [], ['budget' => format_try((float) $budget), 'link' => panel_url('/yonetim/sistem/')]);
-    notify_event('build-received', $ref, build_target($build), ['link' => panel_url('/hesabim/sistem/?id=' . rawurlencode($build['id']))]);
+    notify_event('build-received', $ref, build_target($build), ['budget' => format_try((float) $budget), 'link' => panel_url('/hesabim/sistem/?id=' . rawurlencode($build['id']))]);
     return ['build' => customer_build_view($build), 'key' => $key, 'email' => attach_email('build-request', $build['id'], $email, $in['emailProof'] ?? null)];
 }
 
@@ -130,5 +130,14 @@ function build_proposal_event(?array $before, array $after): void
         return;
     }
     $id = (string) $after['id'];
-    notify_event('build-ready', "build-request:$id", build_target($before ?? $after), ['link' => panel_url('/hesabim/sistem/?id=' . rawurlencode($id))]);
+    // The proposal's listings as cards: sold ones with their label, removed ones left out (as on the customer's page).
+    $cards = [];
+    foreach ($after['proposal']['listingIds'] ?? [] as $listingId) {
+        $row = is_string($listingId) ? fetch_record('listing', $listingId) : null;
+        $listing = $row === null ? null : decode_record($row);
+        if ($listing !== null && in_array($listing['status'] ?? '', BUILD_VISIBLE_STATUSES, true)) {
+            $cards[] = mail_listing_card($listing);
+        }
+    }
+    notify_event('build-ready', "build-request:$id", build_target($before ?? $after), ['listings' => $cards, 'link' => panel_url('/hesabim/sistem/?id=' . rawurlencode($id))]);
 }

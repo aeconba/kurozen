@@ -1,56 +1,208 @@
 <?php
 declare(strict_types=1);
 
-/* Texts of every SMS and e-mail the site sends, and the HTML frame for e-mails. */
-
-/**
- * HTML version of a plain-text e-mail: paragraphs, the link as a button, the logo (the supplied mark, scaled
- * proportionally) and a footer. Every value is escaped.
+/*
+ * Texts of every SMS and e-mail the site sends, and the frame every e-mail is drawn in.
+ *
+ * An e-mail is described as a small structure and drawn twice, as HTML and as plain text:
+ *   preheader  the line inbox lists show under the subject
+ *   eyebrow    small label above the title ("Teklif · KZ-2026-0042")
+ *   title      the heading
+ *   paragraphs plain-text paragraphs (links in them become clickable)
+ *   rows       [label, value] pairs, e.g. the visit time or the record number
+ *   cards      listings: title, price, oldPrice, image, badge, url (see mail_listing_card)
+ *   button     [label, url], drawn as a button with the address under it for mail apps that hide buttons
+ * Every value is escaped; nothing here is personal data.
  */
-function mail_html(string $text, ?string $link, ?string $unsubscribeUrl, string $footer = '', string $button = 'Ayrıntıları gör'): string
+
+const MAIL_FONT = "'Inter','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif";
+const MAIL_DISPLAY_FONT = "'Montserrat','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,Helvetica,Arial,sans-serif";
+
+function mail_escape(string $value): string
 {
-    $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $paragraphs = '';
-    foreach (preg_split('/\n{2,}/', trim($text)) ?: [] as $block) {
-        $block = trim($block);
-        if ($block === '' || ($link !== null && $block === $link)) {
-            continue;
-        }
-        $html = nl2br($e($block), false);
-        $html = preg_replace('~(https://[^\s<]+)~', '<a href="$1" style="color:#18181b">$1</a>', $html) ?? $html;
-        $paragraphs .= '<p style="margin:0 0 14px">' . $html . '</p>';
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/** A status label next to a price: dark for sold, amber for reserved, grey otherwise. */
+function mail_badge(string $badge): string
+{
+    if ($badge === '') {
+        return '';
     }
-    $button = $link === null ? '' : '<p style="margin:22px 0 4px"><a href="' . $e($link) . '" style="display:inline-block;background:#0a0a0b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' . $e($button) . '</a></p>';
+    [$bg, $fg] = match ($badge) {
+        'Satıldı' => ['#18181b', '#ffffff'],
+        'Rezerve' => ['#fef3c7', '#92400e'],
+        default => ['#f4f4f5', '#52525b'],
+    };
+    return '<span style="display:inline-block;background:' . $bg . ';color:' . $fg . ';font-size:12px;font-weight:700;line-height:1;padding:6px 10px;border-radius:999px;font-family:' . MAIL_FONT . '">' . mail_escape($badge) . '</span>';
+}
+
+/** Price line: the price in the display face, the previous one struck through. */
+function mail_price(array $card, int $size): string
+{
+    if (($card['price'] ?? '') === '') {
+        return '';
+    }
+    $muted = ($card['badge'] ?? '') === 'Satıldı';
+    $html = '<span style="font-family:' . MAIL_DISPLAY_FONT . ';font-size:' . $size . 'px;font-weight:800;color:' . ($muted ? '#a1a1aa' : '#0a0a0b') . ';letter-spacing:-0.3px">' . mail_escape($card['price']) . '</span>';
+    if (($card['oldPrice'] ?? '') !== '') {
+        $html .= ' <span style="font-size:14px;color:#a1a1aa;text-decoration:line-through">' . mail_escape($card['oldPrice']) . '</span>';
+    }
+    return $html;
+}
+
+/** One listing, large: the photo across the card, then title, price and label. */
+function mail_card_large(array $card): string
+{
+    $e = 'mail_escape';
+    $url = $e((string) $card['url']);
+    $image = $card['image'] === null ? '' :
+        '<tr><td style="padding:0"><a href="' . $url . '" style="text-decoration:none"><img src="' . $e($card['image']) . '" width="502" alt="' . $e($card['title']) . '" style="display:block;width:100%;max-width:502px;height:auto;border:0;border-radius:13px 13px 0 0;background:#f4f4f5"></a></td></tr>';
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px;border:1px solid #e4e4e7;border-radius:14px;border-collapse:separate">'
+        . $image
+        . '<tr><td style="padding:16px 18px 18px">'
+        . '<a href="' . $url . '" style="display:block;color:#0a0a0b;text-decoration:none;font-family:' . MAIL_DISPLAY_FONT . ';font-size:16px;font-weight:700;line-height:1.35">' . $e($card['title']) . '</a>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>'
+        . '<td style="vertical-align:middle">' . mail_price($card, 20) . '</td>'
+        . '<td align="right" style="vertical-align:middle">' . mail_badge((string) ($card['badge'] ?? '')) . '</td>'
+        . '</tr></table></td></tr></table>';
+}
+
+/** Several listings (a build proposal): a 4:3 thumbnail beside each title and price. */
+function mail_card_rows(array $cards): string
+{
+    $e = 'mail_escape';
+    $rows = '';
+    foreach ($cards as $i => $card) {
+        $url = $e((string) $card['url']);
+        $thumb = $card['image'] === null
+            ? '<div style="width:96px;height:72px;border-radius:10px;background:#f4f4f5"></div>'
+            : '<a href="' . $url . '"><img src="' . $e($card['image']) . '" width="96" height="72" alt="' . $e($card['title']) . '" style="display:block;width:96px;height:72px;border:0;border-radius:10px;background:#f4f4f5"></a>';
+        $rows .= '<tr><td style="padding:14px 0;' . ($i > 0 ? 'border-top:1px solid #e4e4e7;' : '') . 'width:96px;vertical-align:top">' . $thumb . '</td>'
+            . '<td style="padding:14px 0 14px 16px;' . ($i > 0 ? 'border-top:1px solid #e4e4e7;' : '') . 'vertical-align:top">'
+            . '<a href="' . $url . '" style="display:block;color:#0a0a0b;text-decoration:none;font-family:' . MAIL_DISPLAY_FONT . ';font-size:15px;font-weight:700;line-height:1.35">' . $e($card['title']) . '</a>'
+            . '<div style="margin-top:6px">' . mail_price($card, 16) . (($card['badge'] ?? '') !== '' ? ' &nbsp;' . mail_badge((string) $card['badge']) : '') . '</div>'
+            . '</td></tr>';
+    }
+    return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px">' . $rows . '</table>';
+}
+
+/** The HTML e-mail. $footer says why the mail came; $unsubscribe adds the stop link (customer mails). */
+function mail_html(array $mail, string $footer = '', ?string $unsubscribe = null): string
+{
+    $e = 'mail_escape';
+    $body = '';
+    if (($mail['eyebrow'] ?? '') !== '') {
+        $body .= '<p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#71717a">' . $e($mail['eyebrow']) . '</p>';
+    }
+    $body .= '<h1 style="margin:0 0 18px;font-family:' . MAIL_DISPLAY_FONT . ';font-size:24px;line-height:1.25;font-weight:800;color:#0a0a0b;letter-spacing:-0.4px">' . $e((string) $mail['title']) . '</h1>';
+    foreach ($mail['paragraphs'] ?? [] as $paragraph) {
+        $html = nl2br($e((string) $paragraph), false);
+        $html = preg_replace('~(https://[^\s<]+)~', '<a href="$1" style="color:#0a0a0b;text-decoration:underline">$1</a>', $html) ?? $html;
+        $body .= '<p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3f3f46">' . $html . '</p>';
+    }
+    $cards = $mail['cards'] ?? [];
+    if (count($cards) === 1) {
+        $body .= mail_card_large($cards[0]);
+    } elseif (count($cards) > 1) {
+        $body .= mail_card_rows($cards);
+    }
+    if (($mail['rows'] ?? []) !== []) {
+        $rows = '';
+        foreach ($mail['rows'] as $i => [$label, $value]) {
+            $border = $i > 0 ? 'border-top:1px solid #e4e4e7;' : '';
+            $rows .= '<tr><td style="' . $border . 'padding:12px 0;font-size:13px;color:#71717a;width:42%;vertical-align:top">' . $e((string) $label) . '</td>'
+                . '<td style="' . $border . 'padding:12px 0;font-size:14px;font-weight:600;color:#0a0a0b;vertical-align:top">' . $e((string) $value) . '</td></tr>';
+        }
+        $body .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:2px 0 22px;border-top:1px solid #e4e4e7;border-bottom:1px solid #e4e4e7">' . $rows . '</table>';
+    }
+    if (isset($mail['button'])) {
+        [$label, $url] = $mail['button'];
+        $body .= '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0"><tr><td style="background:#0a0a0b;border-radius:10px">'
+            . '<a href="' . $e($url) . '" style="display:inline-block;padding:14px 26px;font-family:' . MAIL_DISPLAY_FONT . ';font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:10px">' . $e($label) . '</a>'
+            . '</td></tr></table>'
+            . '<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa">Düğme açılmazsa: <a href="' . $e($url) . '" style="color:#71717a;word-break:break-all">' . $e($url) . '</a></p>';
+    }
     $foot = $e($footer);
-    if ($unsubscribeUrl !== null) {
-        $foot .= ($foot === '' ? '' : '<br>') . 'Bu bildirimleri almak istemiyorsan: <a href="' . $e($unsubscribeUrl) . '" style="color:#71717a">bildirimleri durdur</a>.';
+    if ($unsubscribe !== null) {
+        $foot .= ($foot === '' ? '' : '<br>') . 'Bu bildirimleri almak istemiyorsan <a href="' . $e($unsubscribe) . '" style="color:#71717a;text-decoration:underline">bildirimleri durdur</a>.';
     }
     $logo = $e(panel_url('/brand/mail-mark.png'));
-    return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>'
-        . '<body style="margin:0;padding:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:24px 12px"><tr><td align="center">'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e4e7;border-radius:12px">'
-        . '<tr><td style="background:#0a0a0b;padding:18px 24px;border-radius:12px 12px 0 0">'
-        . '<img src="' . $logo . '" alt="" width="30" height="24" style="vertical-align:middle;border:0">'
-        . '<span style="vertical-align:middle;margin-left:10px;color:#f5f5f5;font-size:14px;letter-spacing:3px"><b>KUROZEN</b> GEAR</span></td></tr>'
-        . '<tr><td style="padding:24px;font-size:15px;line-height:1.6">' . $paragraphs . $button . '</td></tr>'
-        . ($foot === '' ? '' : '<tr><td style="padding:14px 24px 20px;border-top:1px solid #e4e4e7;font-size:12px;line-height:1.5;color:#71717a">' . $foot . '</td></tr>')
-        . '</table></td></tr></table></body></html>';
+    $site = $e(panel_url('/'));
+    $preheader = $e((string) ($mail['preheader'] ?? ''));
+    return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . $e((string) $mail['title']) . '</title></head>'
+        . '<body style="margin:0;padding:0;background:#f4f4f5;font-family:' . MAIL_FONT . ';color:#18181b;-webkit-text-size-adjust:100%">'
+        . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' . $preheader . '</div>'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:32px 12px">'
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
+        . '<tr><td style="background:#0a0a0b;padding:20px 28px;border-radius:16px 16px 0 0">'
+        . '<a href="' . $site . '" style="text-decoration:none"><img src="' . $logo . '" alt="" width="30" height="24" style="vertical-align:middle;border:0">'
+        . '<span style="vertical-align:middle;margin-left:12px;color:#fafafa;font-family:' . MAIL_DISPLAY_FONT . ';font-size:14px;letter-spacing:4px"><b>KUROZEN</b> GEAR</span></a></td></tr>'
+        . '<tr><td style="background:#ffffff;padding:32px 28px 30px;border-left:1px solid #e4e4e7;border-right:1px solid #e4e4e7">' . $body . '</td></tr>'
+        . '<tr><td style="background:#fafafa;padding:18px 28px 20px;border:1px solid #e4e4e7;border-radius:0 0 16px 16px;font-size:12px;line-height:1.6;color:#71717a">'
+        . ($foot === '' ? '' : $foot . '<br>') . '<span style="color:#a1a1aa">Kurozen Gear · Antalya · <a href="' . $site . '" style="color:#a1a1aa;text-decoration:none">kurozen.tr</a></span>'
+        . '</td></tr></table></td></tr></table></body></html>';
+}
+
+/** The same mail as plain text, for mail apps that show no HTML. */
+function mail_text(array $mail): string
+{
+    $parts = [(string) $mail['title']];
+    foreach ($mail['paragraphs'] ?? [] as $paragraph) {
+        $parts[] = (string) $paragraph;
+    }
+    foreach ($mail['cards'] ?? [] as $card) {
+        $line = $card['title'];
+        if (($card['price'] ?? '') !== '') {
+            $line .= ' · ' . $card['price'] . (($card['oldPrice'] ?? '') !== '' ? ' (önce ' . $card['oldPrice'] . ')' : '');
+        }
+        if (($card['badge'] ?? '') !== '') {
+            $line .= ' · ' . $card['badge'];
+        }
+        $parts[] = $line . "\n" . $card['url'];
+    }
+    if (($mail['rows'] ?? []) !== []) {
+        $parts[] = implode("\n", array_map(static fn (array $row): string => $row[0] . ': ' . $row[1], $mail['rows']));
+    }
+    if (isset($mail['button'])) {
+        $parts[] = $mail['button'][0] . ":\n" . $mail['button'][1];
+    }
+    return implode("\n\n", $parts);
 }
 
 /** The mail that confirms a customer address. It names no record, so a stranger's address learns nothing. */
 function verification_message(string $url): array
 {
-    return [
-        'subject' => 'E-posta adresini doğrula',
-        'text' => "Merhaba,\n\nKurozen Gear'dan bu adrese bildirim gönderilmesi istendi. Adresini doğrulamak için bağlantıyı aç:\n\n"
-            . $url . "\n\nBağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir.\n\nİstemediysen bu e-postayı yok say.",
+    $mail = [
+        'preheader' => 'Adresini doğrulamak için bağlantıyı aç. Bağlantı 24 saat geçerli.',
+        'eyebrow' => 'E-posta doğrulama',
+        'title' => 'E-posta adresini doğrula',
+        'paragraphs' => [
+            "Kurozen Gear'dan bu adrese bildirim gönderilmesi istendi. Adresini doğrulamak için aşağıdaki düğmeye bas.",
+            'Bağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir. İstemediysen bu e-postayı yok say.',
+        ],
+        'button' => ['Adresimi doğrula', $url],
     ];
+    return ['subject' => 'E-posta adresini doğrula', 'text' => mail_text($mail), 'mail' => $mail];
+}
+
+/** The admin's test mail. */
+function test_message(string $name): array
+{
+    $mail = [
+        'preheader' => 'Bunu görüyorsan e-posta ayarların çalışıyor.',
+        'eyebrow' => 'Yönetim',
+        'title' => 'Test e-postası',
+        'paragraphs' => ['Bu, Kurozen Gear yönetim panelinden gönderilen bir test e-postası. Bunu görüyorsan e-posta ayarların çalışıyor.'],
+        'rows' => [['İsteyen', $name]],
+    ];
+    return ['subject' => 'Test e-postası: Kurozen Gear', 'text' => mail_text($mail), 'mail' => $mail];
 }
 
 /**
- * SMS, subject and text of one event. $vars: number, title, listingTitle, part, decision, link (an absolute URL
- * without an access key). The text ends with the link on its own line; mail_html turns it into a button.
+ * SMS, subject and mail of one event. $vars: number, title, listingTitle, part, decision, price, visitTime, place,
+ * budget, link (an absolute URL without an access key), listing (one card) and listings (cards of a proposal).
  */
 function event_message(string $event, array $vars): array
 {
@@ -64,97 +216,137 @@ function event_message(string $event, array $vars): array
     $visitTime = (string) ($vars['visitTime'] ?? '');
     $budget = (string) ($vars['budget'] ?? '');
     $place = trim((string) ($vars['place'] ?? ''));
-    $placeLine = $place === '' ? '' : "\nBuluşma yeri: $place";
-    [$sms, $subject, $text] = match ($event) {
+    $card = is_array($vars['listing'] ?? null) ? [$vars['listing']] : [];
+    $cards = is_array($vars['listings'] ?? null) ? array_values($vars['listings']) : $card;
+    $offerRows = array_values(array_filter([['Kayıt numarası', $number], $title === '' ? null : ['Teklif', $title]]));
+    $visitRows = array_values(array_filter([['Zaman', $visitTime], $place === '' ? null : ['Buluşma yeri', $place]]));
+    $offerEyebrow = 'Teklif · ' . $number;
+
+    // [sms, subject, eyebrow, title, paragraphs, rows, button label]
+    [$sms, $subject, $eyebrow, $heading, $paragraphs, $rows, $button] = match ($event) {
         'offer-received' => [
             "Kurozen Gear: $number numaralı teklifini aldık. İnceleyip dönüş yapacağız. Ayrıntılar: $link",
-            "$number: teklifini aldık",
-            "Merhaba,\n\n\"$title\" teklifini aldık. Kayıt numarası: $number.\n\nİnceleyip en kısa sürede dönüş yapacağız. Durumunu buradan takip edebilirsin:",
+            "$number: teklifini aldık", $offerEyebrow, 'Teklifini aldık',
+            ['Sistemini bize sunduğun için teşekkürler. Bilgileri ve fotoğrafları inceleyip en kısa sürede dönüş yapacağız.', 'Teklifinin durumunu her zaman buradan takip edebilirsin.'],
+            $offerRows, 'Teklifimi gör',
         ],
         'offer-info' => [
             "Kurozen Gear: $number numaralı teklifin için senden ek bilgi bekliyoruz. Ayrıntılar: $link",
-            "$number: senden ek bilgi bekliyoruz",
-            "Merhaba,\n\n$number numaralı \"$title\" teklifin için senden ek bilgi bekliyoruz. Ne istediğimizi ve yanıt formunu teklif sayfasında bulabilirsin:",
+            "$number: senden ek bilgi bekliyoruz", $offerEyebrow, 'Senden ek bilgi bekliyoruz',
+            ['Teklifini değerlendirmek için birkaç bilgiye daha ihtiyacımız var. Ne istediğimizi ve yanıt formunu teklif sayfasında bulabilirsin.'],
+            $offerRows, 'Yanıtla',
         ],
         'offer-price' => [
             "Kurozen Gear: $number numaralı teklifin için fiyat teklifimiz hazır. Ayrıntılar: $link",
-            "$number: fiyat teklifimiz hazır",
-            "Merhaba,\n\n$number numaralı \"$title\" teklifin için fiyat teklifimiz hazır. Teklifimizi görüp kabul edebilir ya da reddedebilirsin:",
+            "$number: fiyat teklifimiz hazır", $offerEyebrow, 'Fiyat teklifimiz hazır',
+            ['Teklifini inceledik ve fiyat teklifimizi hazırladık. Teklif sayfasından görüp kabul edebilir ya da reddedebilirsin.'],
+            $offerRows, 'Fiyat teklifimizi gör',
         ],
         'offer-accepted' => [
             "Kurozen Gear: $number numaralı teklifin kabul edildi. Ayrıntılar: $link",
-            "$number: teklifin kabul edildi",
-            "Merhaba,\n\n$number numaralı \"$title\" teklifin kabul edildi. Sonraki adımlar için seninle iletişime geçeceğiz. Ayrıntılar:",
+            "$number: teklifin kabul edildi", $offerEyebrow, 'Teklifin kabul edildi',
+            ['Sonraki adımlar için seninle iletişime geçeceğiz.'],
+            $offerRows, 'Teklifimi gör',
         ],
         'offer-rejected' => [
             "Kurozen Gear: $number numaralı teklifin olumlu sonuçlanmadı. Ayrıntılar: $link",
-            "$number: teklifin olumlu sonuçlanmadı",
-            "Merhaba,\n\n$number numaralı \"$title\" teklifin bu sefer olumlu sonuçlanmadı. İlgin için teşekkür ederiz. Ayrıntılar:",
+            "$number: teklifin olumlu sonuçlanmadı", $offerEyebrow, 'Teklifin olumlu sonuçlanmadı',
+            ['Teklifin bu sefer olumlu sonuçlanmadı. İlgin için teşekkür ederiz; başka bir sistemin olursa yine bekleriz.'],
+            $offerRows, 'Teklifimi gör',
         ],
         'interest-received' => [
             "Kurozen Gear: \"$listing\" ilanıyla ilgilendiğini aldık. Seninle iletişime geçeceğiz.",
-            "İlgini aldık: $listing",
-            "Merhaba,\n\n\"$listing\" ilanıyla ilgilendiğini aldık. Seninle en kısa sürede iletişime geçeceğiz. İlan:",
+            "İlgini aldık: $listing", 'İlan', 'İlgini aldık',
+            ["\"$listing\" ilanıyla ilgilendiğini aldık. Seninle en kısa sürede iletişime geçeceğiz."],
+            [], 'İlanı gör',
         ],
         'request-received' => [
             "Kurozen Gear: \"$part\" talebini aldık. Uygun bir ilan çıkınca haber vereceğiz.",
-            "Parça talebini aldık: $part",
-            "Merhaba,\n\n\"$part\" için bıraktığın talebi aldık. Uygun bir ilan yayına girince haber vereceğiz. Taleplerin:",
+            "Parça talebini aldık: $part", 'Parça talebi', 'Parça talebini aldık',
+            ['Uygun bir ilan yayına girdiğinde sana haber vereceğiz.'],
+            [['Aranan parça', $part]], 'Taleplerimi gör',
         ],
         'part-found' => [
             "Kurozen Gear: Aradığın \"$part\" için uygun bir ilan yayında: $link",
-            "Aradığın parça için ilan yayında: $part",
-            "Merhaba,\n\nAradığın \"$part\" için uygun bir ilan yayında. İlanı buradan görebilirsin:",
+            "Aradığın parça için ilan yayında: $part", 'Parça talebi', 'Aradığın parça için ilan yayında',
+            ["\"$part\" için bıraktığın talebe uygun bir ilan yayına girdi."],
+            [], 'İlanı gör',
         ],
         'price-drop' => [
             "Kurozen Gear: takip ettiğin ilanın fiyatı düştü. $listing: $price. $link",
-            "Fiyatı düştü: $listing",
-            "Merhaba,\n\nTakip ettiğin \"$listing\" ilanının fiyatı $price oldu. İlan:",
+            "Fiyatı düştü: $listing", 'Fiyat alarmı', 'Takip ettiğin ilanın fiyatı düştü',
+            ["\"$listing\" ilanının fiyatı $price oldu."],
+            [], 'İlanı gör',
         ],
         'visit-proposed' => [
             "Kurozen Gear: \"$listing\" için görme zamanı önerdik: $visitTime. Uymuyorsa bize yaz. $link",
-            "Görme zamanı önerimiz: $listing",
-            "Merhaba,\n\n\"$listing\" ilanını görmen için şu zamanı önerdik: $visitTime.$placeLine\n\nBu zaman uymuyorsa bize yaz. İlgilendiğin ilanlar:",
+            "Görme zamanı önerimiz: $listing", 'Görme zamanı', 'Görme zamanı önerimiz',
+            ["\"$listing\" ilanını görmen için bir zaman önerdik. Bu zaman uymuyorsa bize yaz."],
+            $visitRows, 'İlgilendiğim ilanlar',
         ],
         'visit-confirmed' => [
             "Kurozen Gear: \"$listing\" için görme zamanın onaylandı: $visitTime. $link",
-            "Görme zamanın onaylandı: $listing",
-            "Merhaba,\n\n\"$listing\" ilanını görme zamanın onaylandı: $visitTime.$placeLine\n\nİlgilendiğin ilanlar:",
+            "Görme zamanın onaylandı: $listing", 'Görme zamanı', 'Görme zamanın onaylandı',
+            ["\"$listing\" ilanını görme zamanın onaylandı. Görüşmek üzere."],
+            $visitRows, 'İlgilendiğim ilanlar',
         ],
         'listing-available' => [
             "Kurozen Gear: sırada beklediğin \"$listing\" yeniden satışta. $link",
-            "Yeniden satışta: $listing",
-            "Merhaba,\n\nRezerveyken ilgilendiğin \"$listing\" ilanı yeniden satışta. İlan:",
+            "Yeniden satışta: $listing", 'İlan', 'Beklediğin ilan yeniden satışta',
+            ["Rezerveyken ilgilendiğin \"$listing\" ilanı yeniden satışa çıktı."],
+            [], 'İlanı gör',
         ],
         'alert-sold' => [
             "Kurozen Gear: takip ettiğin \"$listing\" satıldı; fiyat alarmın kapatıldı.",
-            "Satıldı: $listing",
-            "Merhaba,\n\nFiyatını takip ettiğin \"$listing\" ilanı satıldı, bu yüzden fiyat alarmını kapattık. İlan:",
+            "Satıldı: $listing", 'Fiyat alarmı', 'Takip ettiğin ilan satıldı',
+            ["Fiyatını takip ettiğin \"$listing\" ilanı satıldı, bu yüzden fiyat alarmını kapattık. Benzer ilanlar için sitemize göz atabilirsin."],
+            [], 'İlanı gör',
         ],
         'build-received' => [
             "Kurozen Gear: sistem toplama talebini aldık. Önerimizi hazırlayınca haber vereceğiz.",
-            "Sistem talebini aldık",
-            "Merhaba,\n\nSistem toplama talebini aldık. Önerimizi hazırlayınca haber vereceğiz. Talebin:",
+            'Sistem talebini aldık', 'Bana sistem topla', 'Sistem talebini aldık',
+            ['Bütçene ve ihtiyacına uygun bir sistem önerisi hazırlayacağız. Hazır olunca haber vereceğiz.'],
+            $budget === '' ? [] : [['Bütçe', $budget]], 'Talebimi gör',
         ],
         'build-ready' => [
             "Kurozen Gear: sistem önerimiz hazır. $link",
-            "Sistem önerimiz hazır",
-            "Merhaba,\n\nSistem toplama talebin için önerimiz hazır. Görmek için:",
+            'Sistem önerimiz hazır', 'Bana sistem topla', 'Sistem önerimiz hazır',
+            [$cards === [] ? 'Sistem toplama talebin için önerimizi hazırladık.' : 'Sistem toplama talebin için önerimizi hazırladık. Önerdiğimiz ilanlar:'],
+            [], 'Önerimizi gör',
         ],
-        'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
+        'admin-new-offer' => [
+            "Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", 'Yönetim', 'Yeni teklif geldi',
+            ['Yeni bir sistem teklifi geldi.'], $offerRows, 'Panelde aç',
+        ],
         'admin-offer-reply' => [
-            "Kurozen Gear: $number teklifinde satıcı yanıt verdi. $link",
-            "Satıcı yanıt verdi: $number",
-            "$number numaralı teklifte satıcı istediğin bilgiyi gönderdi.\n\nGörmek için:",
+            "Kurozen Gear: $number teklifinde satıcı yanıt verdi. $link", "Satıcı yanıt verdi: $number", 'Yönetim', 'Satıcı yanıt verdi',
+            ['Satıcı istediğin bilgiyi gönderdi.'], $offerRows, 'Panelde aç',
         ],
         'admin-offer-decision' => [
-            "Kurozen Gear: Satıcı $number fiyat teklifini $decision. $link",
-            "Satıcı fiyat teklifini $decision: $number",
-            "$number numaralı teklifte satıcı fiyat teklifimizi $decision.\n\nGörmek için:",
+            "Kurozen Gear: Satıcı $number fiyat teklifini $decision. $link", "Satıcı fiyat teklifini $decision: $number", 'Yönetim', "Satıcı fiyat teklifini $decision",
+            ["Satıcı fiyat teklifimizi $decision."], $offerRows, 'Panelde aç',
         ],
-        'admin-new-interest' => ["Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", "\"$listing\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde:"],
-        'admin-new-build' => ["Kurozen Gear: Yeni sistem talebi: $budget. $link", "Yeni sistem talebi: $budget", "Yeni bir sistem toplama talebi geldi. Bütçe: $budget\n\nAyrıntılar panelde:"],
-        'admin-new-request' => ["Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", "Yeni bir parça talebi geldi: $part\n\nAyrıntılar panelde:"],
+        'admin-new-interest' => [
+            "Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", 'Yönetim', 'İlana ilgi var',
+            ["\"$listing\" ilanıyla ilgilenen biri var. İletişim bilgileri panelde."], [], 'Panelde aç',
+        ],
+        'admin-new-build' => [
+            "Kurozen Gear: Yeni sistem talebi: $budget. $link", "Yeni sistem talebi: $budget", 'Yönetim', 'Yeni sistem talebi',
+            ['Yeni bir "Bana sistem topla" talebi geldi. Ayrıntılar panelde.'], [['Bütçe', $budget]], 'Panelde aç',
+        ],
+        'admin-new-request' => [
+            "Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", 'Yönetim', 'Yeni parça talebi',
+            ['Yeni bir parça talebi geldi. Ayrıntılar panelde.'], [['Aranan parça', $part]], 'Panelde aç',
+        ],
     };
-    return ['sms' => $sms, 'subject' => $subject, 'text' => $text . "\n\n" . $link, 'link' => $link];
+    $mail = [
+        'preheader' => (string) ($paragraphs[0] ?? ''),
+        'eyebrow' => $eyebrow,
+        'title' => $heading,
+        'paragraphs' => $paragraphs,
+        'rows' => $rows,
+        'cards' => $cards,
+        'button' => [$button, $link],
+    ];
+    return ['sms' => $sms, 'subject' => $subject, 'text' => mail_text($mail), 'mail' => $mail, 'link' => $link];
 }

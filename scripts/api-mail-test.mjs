@@ -53,8 +53,8 @@ const browser = () => {
     store(response);
     return { status: response.status, data: await response.json().catch(() => null) };
   };
-  const upload = async (bytes) => {
-    const response = await fetch(`${BASE}/?r=photos/upload`, {
+  const upload = async (bytes, query = "") => {
+    const response = await fetch(`${BASE}/?r=photos/upload${query}`, {
       method: "POST",
       headers: { cookie: cookie(), "content-type": "image/png", "x-kurozen": "1" },
       body: bytes,
@@ -244,6 +244,12 @@ const moveOffer = async (id, status) => {
       && /List-Unsubscribe: <https:\/\//.test(headersOf(priceMail.data)),
   );
   check("HTML e-postada iptal bağlantısı var", Boolean(priceMail) && decodeParts(priceMail.data).html.includes("bildirimleri durdur"));
+  const priceHtml = priceMail ? decodeParts(priceMail.data).html : "";
+  check(
+    "teklif e-postası başlıklı yeni şablonda: ön yazı, başlık, kayıt numarası satırı",
+    /<h1[^>]*>Fiyat teklifimiz hazır<\/h1>/.test(priceHtml) && priceHtml.includes("Kayıt numarası") && priceHtml.includes(offer.number) && /display:none[^"]*"[^>]*>[^<]*fiyat teklifimizi hazırladık/i.test(priceHtml),
+    priceHtml.slice(0, 400),
+  );
 
   const unconfirmed = await newOffer(customer, { email: "onaysiz@ornek.com" });
   await moveOffer(unconfirmed.data.offer.id, "teklif-verildi");
@@ -361,9 +367,10 @@ const moveOffer = async (id, status) => {
 
 // ---- v0.10.0: price alert by e-mail
 {
+  const alertPhoto = (await ali.upload(PNG, "&scope=listing")).data;
   const alertListing = {
     id: "ilan_alarm", title: "RTX 4060 8 GB", category: "ekran-karti", condition: "iyi", price: 20000, summary: "", description: "",
-    specs: [], photos: [], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
+    specs: [], photos: [{ kind: "server", id: alertPhoto?.id, alt: "kart" }], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
   };
   const sync = async (data) => {
     const versions = (await ali.call("admin/snapshot")).data.versions;
@@ -393,6 +400,13 @@ const moveOffer = async (id, status) => {
     confirmed.status === 200 && dropMails().length === 1 && dropText.includes("/ilan/?id=ilan_alarm") && dropText.includes("₺18.000") && dropText.includes("/e-posta/?iptal="),
     dropText,
   );
+  const dropHtml = drop ? decodeParts(drop.data).html : "";
+  const photoUrl = `r=photos/card&amp;id=${alertPhoto?.id}`;
+  check(
+    "fiyat düşüşü e-postasında ilan kartı: fotoğraf, ad, yeni ve eski fiyat",
+    dropHtml.includes(photoUrl) && dropHtml.includes('alt="RTX 4060 8 GB"') && dropHtml.includes("₺18.000") && dropHtml.includes("₺19.000") && dropHtml.includes("line-through"),
+    dropHtml.slice(0, 300),
+  );
   await ali.call("admin/mail-switch", { body: { on: false } });
   check("müşteri e-postası kapalıyken e-postalı alarm 422", (await browser().call("alerts/create", { body: { listingId: alertListing.id, email: "kapali@ornek.com" } })).status === 422);
   await ali.call("admin/mail-switch", { body: { on: true } });
@@ -403,6 +417,8 @@ const moveOffer = async (id, status) => {
   const soldMail = soldMails("RTX 4060 8 GB").at(-1);
   const soldText = soldMail ? decodeParts(soldMail.data).text : "";
   check("alarmdaki ilan satılınca 'Satıldı' e-postası gider, iptal bağlantılı", soldMails("RTX 4060 8 GB").length === 1 && soldText.includes("/e-posta/?iptal="), soldText);
+  const soldHtml = soldMail ? decodeParts(soldMail.data).html : "";
+  check("satıldı e-postasında ilan kartı 'Satıldı' etiketiyle", soldHtml.includes(photoUrl) && />Satıldı</.test(soldHtml));
   check("satılan ilanın alarmı kapanır", (await visitor.call("alerts/mine", { body: { items: [{ id: made.data?.alert?.id, key: made.data?.key }] } })).data?.alerts?.length === 0);
 
   // Removed or deleted listings: the alerts go without a message.

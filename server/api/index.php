@@ -35,6 +35,7 @@ $routes = [
         'admin/snapshot' => 'admin_snapshot',
         'photos/get' => 'photos_get',
         'share/image' => 'share_image',
+        'photos/card' => 'photos_card',
         'auth/config' => 'site_config',
         'admin/audit' => 'admin_audit',
         'admin/settings' => 'admin_settings_get',
