@@ -282,6 +282,26 @@ const moveOffer = async (id, status) => {
   });
   await wait(300);
   check("ilgi bildirimi alındı e-postası gider", interest.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").some((s) => s.includes("RTX 3070 8 GB")));
+
+  // The admin confirms a visit time: the confirmed address hears about it, with the meeting place when one is set.
+  await ali.call("admin/settings", { body: { meeting: { days: [1, 2, 3, 4, 5, 6, 7], slots: ["aksam"], place: "Test buluşma noktası" } } });
+  const snap = (await ali.call("admin/snapshot")).data;
+  const stored = snap.interests.find((item) => item.id === interest.data?.interest?.id);
+  const tomorrow = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date())}T12:00:00Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const time = { date: tomorrow.toISOString().slice(0, 10), slot: "aksam" };
+  await ali.call("admin/sync", {
+    body: { changes: [{ kind: "interest", id: stored.id, op: "put", base: snap.versions[`interest:${stored.id}`], data: { ...stored, visit: { options: [], status: "onaylandi", time, changedAt: new Date().toISOString() } } }] },
+  });
+  await wait(300);
+  const visitMail = mailsTo("mehmet@ornek.com").find((m) => decodeSubject(m.data).startsWith("Görme zamanın onaylandı:"));
+  const visitText = visitMail ? decodeParts(visitMail.data).text : "";
+  check(
+    "görme zamanı onay e-postası yeri ve iptal bağlantısını taşır",
+    Boolean(visitMail) && decodeSubject(visitMail.data) === "Görme zamanın onaylandı: RTX 3070 8 GB" && visitText.includes("Buluşma yeri: Test buluşma noktası")
+      && visitText.includes("/hesabim/#ilgilerim") && visitText.includes("/e-posta/?iptal="),
+    visitText,
+  );
 }
 
 // ---- Task 4: settings (event switches, limits, test mail, log)

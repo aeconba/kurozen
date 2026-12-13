@@ -366,6 +366,30 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
   );
   const plain = await ask(undefined);
   check("seçeneksiz ilgide görme zamanı yok", plain.status === 200 && plain.data.interest?.visit === undefined);
+  const mine = await guest.call("customer/records", {
+    body: { interests: [{ id: chosen.data.interest.id, key: chosen.data.key }, { id: plain.data.interest.id, key: "yanlis-anahtar" }] },
+  });
+  check(
+    "anahtarla ilgi ve görme zamanı Hesabım'a gelir",
+    mine.status === 200 && mine.data.interests?.length === 1 && mine.data.interests[0].id === chosen.data.interest.id
+      && mine.data.interests[0].visit?.status === "bekliyor" && mine.data.interests[0].phone === undefined,
+    JSON.stringify(mine.data),
+  );
+  check("yanlış anahtarlı ilgi missingInterests'e düşer", JSON.stringify(mine.data.missingInterests) === JSON.stringify([plain.data.interest.id]));
+  // No SMS and no e-mail set up here: proposing a time saves the change and sends nothing.
+  const snap = (await ali.call("admin/snapshot")).data;
+  const stored = snap.interests.find((item) => item.id === plain.data.interest.id);
+  const proposal = { ...stored, visit: { options: [], status: "onerildi", time: { date: istanbulDay(3), slot: "sabah" }, changedAt: new Date().toISOString() } };
+  const proposed = await ali.call("admin/sync", {
+    body: { changes: [{ kind: "interest", id: stored.id, op: "put", base: snap.versions[`interest:${stored.id}`], data: proposal }] },
+  });
+  const after = (await ali.call("admin/snapshot")).data;
+  check(
+    "kanal yokken zaman önerisi kaydedilir, gönderim olmaz",
+    proposed.status === 200 && after.interests.find((item) => item.id === stored.id)?.visit?.status === "onerildi"
+      && !(after.meta?.notifications ?? []).some((item) => item.purpose.startsWith("visit-")),
+    JSON.stringify(proposed.data),
+  );
   await ali.call("admin/settings", { body: { meeting: { days: [], slots: ["aksam"], place: "" } } });
   check("boş gün listesi buluşmayı kapatır", (await guest.call("auth/config")).data.meeting === null);
 }
@@ -493,7 +517,7 @@ check("yeniden şifre girmek kod tahminini sıfırlamaz (hesap kilitlenir)", cod
   const initial = await ali.call("admin/settings");
   check(
     "ayarlar olay listesini varsayılanlarla verir",
-    initial.status === 200 && initial.data.events.length === 14 && initial.data.events.some((e) => e.key === "price-drop" && e.sms && e.mail)
+    initial.status === 200 && initial.data.events.length === 16 && initial.data.events.some((e) => e.key === "visit-proposed" && e.sms && e.mail) && initial.data.events.some((e) => e.key === "price-drop" && e.sms && e.mail)
       && initial.data.events.find((e) => e.key === "offer-received")?.sms === false && initial.data.events.find((e) => e.key === "offer-price")?.sms === true
       && initial.data.events.find((e) => e.key === "admin-new-offer")?.audience === "admin",
     JSON.stringify(initial.data?.events?.[0]),

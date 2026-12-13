@@ -358,6 +358,34 @@ await step("Yönetim: ilgi bildirimi listelenir, ilan satıldı yapılır", asyn
   await expectVisible(page.getByText("Satıldı"));
 });
 
+await step("Hesabım'da ilgilendiğim ilan görünür", async () => {
+  await go("/ilanlar/");
+  await page.locator("main a[href*='/ilan/?id=']").first().click();
+  await page.waitForURL(/\/ilan\/\?id=/);
+  const title = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  await page.getByRole("button", { name: "İlgileniyorum" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Adın").fill("Hesap Sahibi");
+  if ((await dialog.getByLabel("Cep telefonu").inputValue()).replace(/\D/g, "").slice(-10) !== SELLER.replace(/\D/g, "").slice(-10)) {
+    throw new Error("ilgi formunda oturumdaki numara dolu gelmedi");
+  }
+  await dialog.getByRole("checkbox", { name: /aydınlatma metnini/i }).check();
+  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+  await go("/hesabim/");
+  const section = page.locator("#ilgilerim");
+  await expectVisible(section.getByRole("heading", { name: "İlgilendiğim ilanlar" }));
+  await expectVisible(section.getByRole("link", { name: title }));
+  await go("/yonetim/ilgi/");
+  const card = page.locator("article", { hasText: "Hesap Sahibi" });
+  await card.getByRole("button", { name: "Zaman öner" }).click();
+  await card.getByRole("button", { name: "Zamanı öner" }).click();
+  await expectVisible(card.getByText(/^Önerildi: /));
+  await go("/hesabim/");
+  await expectVisible(page.locator("#ilgilerim").getByText(/^Önerilen: .+ · Akşam$/));
+  await expectVisible(page.locator("#ilgilerim").getByText("Uymuyorsa bize yaz."));
+});
+
 await step("Yönetim: arama paleti, kısayollar ve ilan kopyalama", async () => {
   await go("/yonetim/");
   await page.keyboard.press("Control+k");

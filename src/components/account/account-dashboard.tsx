@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { setMarketingConsent, useDb, useMarketingConsents, type Session } from "@/lib/client-store";
-import { offersOf } from "@/lib/domain";
+import { interestsOf, offersOf } from "@/lib/domain";
 import { serverMode } from "@/lib/api";
 import { formatDate, formatDateTime, formatPrice, offerStatuses, offerStatusLabel } from "@/lib/labels";
 import { signOutWithTransition } from "@/lib/sign-out";
@@ -25,10 +25,12 @@ import { useToast } from "../ui/toast";
 import { useSmsEnabled } from "@/lib/server-config";
 import { EmailPanel } from "./email-panel";
 import { MyAlerts } from "./my-alerts";
+import { MyInterests } from "./my-interests";
 
 const sections = [
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
   { href: "#parca-taleplerim", label: "Parça talepleri" },
+  { href: "#ilgilerim", label: "İlgilendiğim ilanlar" },
   { href: "#profil", label: "Profil ve izinler" },
 ];
 
@@ -253,6 +255,9 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
     offers?.forEach((offer) => (result[offer.status] += 1));
     return result;
   }, [offers]);
+  // "İlgilendiğim ilanlar" appears only when there is something in it, and so does its menu link.
+  const hasInterests = db ? (serverMode ? db.interests.length > 0 : interestsOf(db, session.phone).length > 0) : false;
+  const menu = sections.filter((section) => section.href !== "#ilgilerim" || hasInterests);
   const waiting = offers?.filter((offer) => offer.status === "bilgi-bekleniyor") ?? [];
   const priced = offers?.filter((offer) => offer.status === "teklif-verildi") ?? [];
   const visible = offers?.filter((offer) => !filter || offer.status === filter) ?? [];
@@ -264,7 +269,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
         className="sticky top-16 z-30 -mx-4 overflow-x-auto border-b border-line bg-canvas px-4 sm:-mx-6 sm:px-6 lg:hidden"
       >
         <ul className="flex gap-1 py-2">
-          {sections.map((section) => (
+          {menu.map((section) => (
             <li key={section.href}>
               <a
                 href={section.href}
@@ -361,6 +366,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
           </section>
 
           <MyPartRequests phone={session.phone} />
+          <MyInterests phone={session.phone} />
           <MyAlerts phone={session.phone} />
         </div>
 

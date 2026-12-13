@@ -16,6 +16,7 @@ import type {
   PartRequest,
   Photo,
 } from "./types";
+import type { VisitTime } from "./visits";
 
 export const emptyDb = (): Db => ({
   version: 1,
@@ -526,6 +527,23 @@ export const setInterestHandled = (db: Db, id: string, handled: boolean): Db => 
   ...db,
   interests: db.interests.map((interest) => (interest.id === id ? { ...interest, handled } : interest)),
 });
+
+const setVisit = (db: Db, id: string, status: "onerildi" | "onaylandi", time: VisitTime, now: string): Db => ({
+  ...db,
+  interests: db.interests.map((interest) =>
+    interest.id === id ? { ...interest, visit: { options: interest.visit?.options ?? [], status, time, changedAt: now } } : interest,
+  ),
+});
+
+/** The admin confirms one of the visitor's times (or any time agreed on the phone). */
+export const confirmVisit = (db: Db, interestId: string, time: VisitTime, now: string): Db => setVisit(db, interestId, "onaylandi", time, now);
+
+/** The admin suggests a time; works for interests that picked none, too. */
+export const proposeVisit = (db: Db, interestId: string, time: VisitTime, now: string): Db => setVisit(db, interestId, "onerildi", time, now);
+
+/** A phone number's own interests, newest first (demo build: the signed-in visitor's). */
+export const interestsOf = (db: Db, phone: string): Interest[] =>
+  db.interests.filter((interest) => interest.phone === phone).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
 /* ------------------------------ Part requests ------------------------------ */
 

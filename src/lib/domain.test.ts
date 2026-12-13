@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   addInterest,
+  confirmVisit,
+  proposeVisit,
+  interestsOf,
   addPartRequest,
   deletePartRequest,
   matchingListings,
@@ -229,6 +232,48 @@ describe("interests", () => {
     const { db } = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
     const next = addInterest(db, { id: "i1", listingId: "l1", name: "Ali", phone: "5321234567", message: "", now: "2026-12-02T10:00:00.000Z" });
     expect(next.interests[0]).toMatchObject({ listingTitle: "RTX 3070", handled: false });
+  });
+
+  const twoInterests = () => {
+    const { db } = saveListing(emptyDb(), { id: "l1", input: listingInput(), now: "2026-12-01T10:00:00.000Z" });
+    const one = addInterest(db, { id: "i1", listingId: "l1", name: "Ali", phone: "5321234567", message: "", now: "2026-12-02T10:00:00.000Z" });
+    const two = addInterest(one, { id: "i2", listingId: "l1", name: "Veli", phone: "5329876543", message: "", now: "2026-12-02T11:00:00.000Z" });
+    return {
+      ...two,
+      interests: two.interests.map((interest) =>
+        interest.id === "i1"
+          ? { ...interest, visit: { options: [{ date: "2026-12-04", slot: "aksam" as const }], status: "bekliyor" as const } }
+          : interest,
+      ),
+    };
+  };
+
+  it("confirms a visit time without touching other interests", () => {
+    const db = twoInterests();
+    const next = confirmVisit(db, "i1", { date: "2026-12-04", slot: "aksam" }, "2026-12-03T09:00:00.000Z");
+    const confirmed = next.interests.find((interest) => interest.id === "i1");
+    expect(confirmed?.visit).toEqual({
+      options: [{ date: "2026-12-04", slot: "aksam" }],
+      status: "onaylandi",
+      time: { date: "2026-12-04", slot: "aksam" },
+      changedAt: "2026-12-03T09:00:00.000Z",
+    });
+    expect(next.interests.find((interest) => interest.id === "i2")).toEqual(db.interests.find((interest) => interest.id === "i2"));
+  });
+
+  it("proposes a time to an interest that picked none", () => {
+    const next = proposeVisit(twoInterests(), "i2", { date: "2026-12-05", slot: "sabah" }, "2026-12-03T09:00:00.000Z");
+    expect(next.interests.find((interest) => interest.id === "i2")?.visit).toEqual({
+      options: [],
+      status: "onerildi",
+      time: { date: "2026-12-05", slot: "sabah" },
+      changedAt: "2026-12-03T09:00:00.000Z",
+    });
+  });
+
+  it("lists a phone's interests, newest first", () => {
+    expect(interestsOf(twoInterests(), "5321234567").map((interest) => interest.id)).toEqual(["i1"]);
+    expect(interestsOf(twoInterests(), "5550000000")).toEqual([]);
   });
 });
 

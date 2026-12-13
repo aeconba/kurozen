@@ -11,6 +11,7 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
 import { ContactActions } from "./admin-ui";
+import { AdminVisit } from "./admin-visit";
 
 export const AdminInterests = () => {
   const db = useDb();
@@ -114,6 +115,7 @@ export const AdminInterests = () => {
                       </Link>
                     }
                     message={interest.message}
+                    extra={<AdminVisit interest={interest} />}
                     contact={<ContactActions phone={interest.phone} name={interest.name} />}
                   />
                 </li>

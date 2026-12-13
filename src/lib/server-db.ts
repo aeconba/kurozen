@@ -4,14 +4,14 @@ import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost, errorText } from "./api";
 import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo } from "./client-store";
 import { emptyDb } from "./domain";
-import { forgetOffers, forgetRequest, readMyRecords } from "./my-records";
+import { forgetInterests, forgetOffers, forgetRequest, readMyRecords } from "./my-records";
 import { loadServerConfig } from "./server-config";
 import type { Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
 
 /**
  * The server build's data. It keeps the same `Db` shape the pages already use, so every screen reads it
  * through `useDb()` unchanged:
- *  - visitors get the published listings, plus the offers and part requests this browser holds keys for;
+ *  - visitors get the published listings, plus the offers, part requests and interests this browser holds keys for;
  *  - a signed-in admin gets everything, and every `mutateDb` is turned into a batch of record changes.
  * Admin writes are applied on screen at once and sent in order; if the server refuses one (for example the
  * record changed meanwhile), the data is reloaded from the server and the error is shown.
@@ -94,35 +94,49 @@ type CustomerRecords = {
   customer: string | null;
   offers: Offer[];
   requests: PartRequest[];
+  /** The customer's view of an interest: no name, number or note. */
+  interests: Array<Pick<Interest, "id" | "listingId" | "listingTitle" | "createdAt" | "visit" | "queued">>;
   missingOffers: string[];
   missingRequests: string[];
+  missingInterests: string[];
 };
+
+type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[] };
+
+/** Fills the fields the customer's view leaves out, so screens can use the usual `Interest` shape. */
+export const customerInterest = (view: CustomerRecords["interests"][number]): Interest => ({ name: "", phone: "", message: "", handled: false, ...view });
 
 /**
  * The visitor's own offers and part requests: those this browser holds keys for and, after an SMS sign-in,
  * every record of their verified number (from any device). Also keeps the local sign-in in step with the
  * server session when SMS sign-in is on.
  */
-const loadCustomerRecords = async (): Promise<{ offers: Offer[]; requests: PartRequest[] }> => {
+const loadCustomerRecords = async (): Promise<CustomerData> => {
   const mine = readMyRecords();
   const offerKeys = mine.offers;
   const config = await loadServerConfig();
   const offers = Object.entries(offerKeys).map(([id, key]) => ({ id, key }));
   const requests = mine.requests.map(({ request, key }) => ({ id: request.id, key }));
-  if (!offers.length && !requests.length && !(config.sms && getSession())) return { offers: [], requests: [] };
+  const interests = Object.entries(mine.interests).map(([id, key]) => ({ id, key }));
+  if (!offers.length && !requests.length && !interests.length && !(config.sms && getSession())) return { offers: [], requests: [], interests: [] };
   try {
-    const result = await apiPost<CustomerRecords>("customer/records", { offers, requests });
+    const result = await apiPost<CustomerRecords>("customer/records", { offers, requests, interests });
     // Records removed on the server, or keys that no longer match, are dropped from this browser.
     if (result.missingOffers.length) forgetOffers(result.missingOffers);
     result.missingRequests.forEach(forgetRequest);
+    if (result.missingInterests?.length) forgetInterests(result.missingInterests);
     if (config.sms) {
       const session = getSession();
       if (result.customer && session?.phone !== result.customer) signIn(result.customer);
       if (!result.customer && session) signOut();
     }
-    return { offers: result.offers.map((offer) => keyedOffer(offer, offerKeys[offer.id] ?? "")), requests: result.requests };
+    return {
+      offers: result.offers.map((offer) => keyedOffer(offer, offerKeys[offer.id] ?? "")),
+      requests: result.requests,
+      interests: (result.interests ?? []).map(customerInterest),
+    };
   } catch {
-    return { offers: [], requests: mine.requests.map((item) => item.request) };
+    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [] };
   }
 };
 
@@ -135,8 +149,8 @@ const loadScope = async (scope: Scope) => {
       meta: meta ?? null,
     };
   }
-  const [{ listings }, { offers, requests }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
-  return { db: { ...emptyDb(), listings, offers, requests }, versions: {}, meta: null };
+  const [{ listings }, { offers, requests, interests }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
+  return { db: { ...emptyDb(), listings, offers, requests, interests }, versions: {}, meta: null };
 };
 
 const load = (scope: Scope): Promise<void> => {

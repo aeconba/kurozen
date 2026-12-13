@@ -61,6 +61,9 @@ function event_message(string $event, array $vars): array
     $decision = (string) ($vars['decision'] ?? '');
     $price = (string) ($vars['price'] ?? '');
     $link = (string) ($vars['link'] ?? panel_url('/'));
+    $visitTime = (string) ($vars['visitTime'] ?? '');
+    $place = trim((string) ($vars['place'] ?? ''));
+    $placeLine = $place === '' ? '' : "\nBuluşma yeri: $place";
     [$sms, $subject, $text] = match ($event) {
         'offer-received' => [
             "Kurozen Gear: $number numaralı teklifini aldık. İnceleyip dönüş yapacağız. Ayrıntılar: $link",
@@ -106,6 +109,16 @@ function event_message(string $event, array $vars): array
             "Kurozen Gear: takip ettiğin ilanın fiyatı düştü. $listing: $price. $link",
             "Fiyatı düştü: $listing",
             "Merhaba,\n\nTakip ettiğin \"$listing\" ilanının fiyatı $price oldu. İlan:",
+        ],
+        'visit-proposed' => [
+            "Kurozen Gear: \"$listing\" için görme zamanı önerdik: $visitTime. Uymuyorsa bize yaz. $link",
+            "Görme zamanı önerimiz: $listing",
+            "Merhaba,\n\n\"$listing\" ilanını görmen için şu zamanı önerdik: $visitTime.$placeLine\n\nBu zaman uymuyorsa bize yaz. İlgilendiğin ilanlar:",
+        ],
+        'visit-confirmed' => [
+            "Kurozen Gear: \"$listing\" için görme zamanın onaylandı: $visitTime. $link",
+            "Görme zamanın onaylandı: $listing",
+            "Merhaba,\n\n\"$listing\" ilanını görme zamanın onaylandı: $visitTime.$placeLine\n\nİlgilendiğin ilanlar:",
         ],
         'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
         'admin-offer-reply' => [

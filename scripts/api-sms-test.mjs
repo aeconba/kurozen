@@ -243,6 +243,81 @@ check("müşteri talebini görür ve geri çeker", (await seller.call("customer/
   check("silinen alarm listelenmez", (await seller.call("alerts/mine", { body: { items: [] } })).data?.alerts?.length === 0);
 }
 
+// Visit times: the admin confirms or proposes a time; only a number confirmed with a code hears about it.
+{
+  const istanbulDay = (offset) => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+    const date = new Date(`${today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  await ali.call("admin/settings", { body: { meeting: { days: [1, 2, 3, 4, 5, 6, 7], slots: ["sabah", "aksam"], place: "Test buluşma noktası" } } });
+  const visitListing = { ...listing, id: "ilan_gorme", title: "RX 6700 XT", price: 11000, status: "yayinda" };
+  await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: visitListing.id, op: "put", base: null, data: visitListing }] } });
+  const visitSms = (purpose) => smsLines().filter((sms) => sms.purpose === purpose);
+  const stored = async (id) => (await ali.call("admin/snapshot")).data.interests.find((item) => item.id === id);
+  const saveInterest = async (data) => {
+    const versions = (await ali.call("admin/snapshot")).data.versions;
+    return ali.call("admin/sync", { body: { changes: [{ kind: "interest", id: data.id, op: "put", base: versions[`interest:${data.id}`], data }] } });
+  };
+  const evening = { date: istanbulDay(1), slot: "aksam" };
+  const morning = { date: istanbulDay(2), slot: "sabah" };
+  const left = await seller.call("interests/create", { body: { listingId: visitListing.id, name: "Ali", phone: "5321112233", visitOptions: [evening, morning] } });
+  check("girişli müşteri seçenekli ilgi bırakır", left.status === 200 && left.data?.interest?.visit?.options?.length === 2, JSON.stringify(left.data));
+  const id = left.data?.interest?.id;
+  const first = await stored(id);
+  const confirmedAt = new Date().toISOString();
+  const saved = await saveInterest({ ...first, visit: { ...first.visit, status: "onaylandi", time: evening, changedAt: confirmedAt } });
+  const confirmedSms = visitSms("visit-confirmed");
+  check(
+    "onaylanan görme zamanı doğrulanmış numaraya SMS ile gider",
+    saved.status === 200 && confirmedSms.length === 1 && confirmedSms[0].to === "5321112233"
+      && confirmedSms[0].text.includes('"RX 6700 XT" için görme zamanın onaylandı:') && confirmedSms[0].text.includes("Akşam")
+      && confirmedSms[0].text.includes("/hesabim/#ilgilerim") && !confirmedSms[0].text.includes("Ali"),
+    JSON.stringify(confirmedSms),
+  );
+  await saveInterest(await stored(id));
+  check("değişmeden yeniden kaydedince yeni SMS gitmez", visitSms("visit-confirmed").length === 1 && visitSms("visit-proposed").length === 0);
+  const second = await stored(id);
+  await saveInterest({ ...second, visit: { ...second.visit, status: "onerildi", time: morning, changedAt: new Date().toISOString() } });
+  const proposedSms = visitSms("visit-proposed");
+  check(
+    "başka zaman önerilince SMS gider",
+    proposedSms.length === 1 && proposedSms[0].text.includes("görme zamanı önerdik:") && proposedSms[0].text.includes("Sabah") && proposedSms[0].text.includes("Uymuyorsa bize yaz."),
+    JSON.stringify(proposedSms),
+  );
+  const own = await seller.call("customer/records", { body: {} });
+  check(
+    "müşteri kendi ilgisini ve önerilen zamanı oturumla görür",
+    own.data?.interests?.some((item) => item.id === id && item.visit?.status === "onerildi" && item.visit.time?.slot === "sabah"),
+    JSON.stringify(own.data?.interests),
+  );
+
+  // A visitor who is not signed in types someone else's number.
+  const typed = await stranger.call("interests/create", { body: { listingId: visitListing.id, name: "Başkası", phone: "5384445566", visitOptions: [evening] } });
+  check("girişsiz yazılan numaralı ilgi kaydedilir", typed.status === 200 && typeof typed.data?.key === "string");
+  const owner = browser();
+  await owner.call("customer/otp/send", { body: { phone: "5384445566" } });
+  await owner.call("customer/otp/verify", { body: { phone: "5384445566", code: lastCode() } });
+  const ownerRecords = await owner.call("customer/records", { body: {} });
+  check(
+    "başkasının yazdığı ilgi numaranın sahibinin Hesabım'ında görünmez",
+    ownerRecords.data?.customer === "5384445566" && Array.isArray(ownerRecords.data.interests) && ownerRecords.data.interests.length === 0,
+    JSON.stringify(ownerRecords.data),
+  );
+  const typedStored = await stored(typed.data?.interest?.id);
+  await saveInterest({ ...typedStored, visit: { ...typedStored.visit, status: "onaylandi", time: evening, changedAt: new Date().toISOString() } });
+  check("doğrulanmamış numaraya görme zamanı SMS'i gitmez", visitSms("visit-confirmed").length === 1);
+  // The panel cannot turn a typed number into a confirmed one: the server keeps what it stored.
+  const forged = await stored(typed.data?.interest?.id);
+  await saveInterest({ ...forged, phoneVerified: true, visit: { ...forged.visit, status: "onerildi", time: morning, changedAt: new Date().toISOString() } });
+  check(
+    "panelden gelen phoneVerified yok sayılır, SMS gitmez",
+    visitSms("visit-proposed").length === 1 && (await stored(forged.id))?.phoneVerified === false
+      && (await owner.call("customer/records", { body: {} })).data?.interests?.length === 0,
+  );
+}
+
 // Lockout: five wrong codes cancel the code.
 const other = browser();
 await other.call("customer/otp/send", { body: { phone: "5324445566" } });

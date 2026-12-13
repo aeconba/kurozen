@@ -7,7 +7,9 @@ import { useState, type FormEvent } from "react";
 import { getSession, mutateDb } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { addInterest, newId } from "@/lib/domain";
-import type { Listing } from "@/lib/types";
+import type { Interest, Listing } from "@/lib/types";
+import { rememberInterest } from "@/lib/my-records";
+import { customerInterest, updateServerDb } from "@/lib/server-db";
 import { formatTrPhone, normalizeTrPhone } from "@/lib/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -77,7 +79,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
       try {
         const turnstile = await captcha.token();
         const extra = emailPayload(email);
-        const result = await apiPost<{ email?: { status: EmailStatus } }>("interests/create", {
+        const result = await apiPost<{ key?: string; interest?: Interest; email?: { status: EmailStatus } }>("interests/create", {
           turnstile,
           listingId: listing.id,
           name: values.name,
@@ -86,6 +88,12 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
           ...(meeting && wantsVisit && visitOptions.length > 0 ? { visitOptions } : {}),
           ...extra,
         });
+        const created = result.interest;
+        if (created && result.key) {
+          // Kept on this device so "İlgilendiğim ilanlar" can show it, with the visit time once it is set.
+          rememberInterest(created.id, result.key);
+          updateServerDb((db) => ({ ...db, interests: [customerInterest(created), ...db.interests.filter((item) => item.id !== created.id)] }));
+        }
         setVisitSent(meeting !== null && wantsVisit && visitOptions.length > 0);
         setEmailNote(emailStatusText(result.email?.status ?? "none", extra.email ?? ""));
         setSent(true);

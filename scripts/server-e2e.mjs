@@ -460,6 +460,60 @@ await step("Fiyat alarmı: e-postayla kurulur, Hesabım'da görünür, kaldırı
   await visible(page.getByRole("button", { name: "Fiyat düşerse haber ver" }));
 });
 
+await step("Görme zamanı: ziyaretçi seçer, yönetici onaylar, Hesabım'da görünür", async () => {
+  const PLACE = "Test buluşma noktası";
+  await admin.go("/yonetim/ayarlar/");
+  const meetingPanel = admin.page.locator("section", { has: admin.page.getByRole("heading", { name: "Buluşma", exact: true }) });
+  for (const day of ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]) {
+    await meetingPanel.getByRole("checkbox", { name: day, exact: true }).check({ force: true });
+  }
+  await meetingPanel.getByRole("checkbox", { name: "Akşam", exact: true }).check({ force: true });
+  await meetingPanel.getByLabel("Buluşma yeri").fill(PLACE);
+  await shotBoth(admin.page, "ayarlar-bulusma", meetingPanel);
+  await meetingPanel.getByRole("button", { name: "Buluşmayı kaydet" }).click();
+  await visible(admin.page.getByText("Buluşma ayarı kaydedildi"));
+
+  const { page, go } = seller;
+  await go(`/ilan/?id=${listingId}`);
+  await visible(page.getByRole("heading", { name: LISTING }));
+  await page.getByRole("button", { name: "İlgileniyorum" }).filter({ visible: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Adın").fill("Satıcı Kişi");
+  const wants = dialog.getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ });
+  if (await wants.isChecked()) throw new Error("görmeye gelme kutusu önceden işaretli");
+  await wants.check();
+  const firstSlot = dialog.getByRole("checkbox", { name: / · Akşam$/ }).first();
+  const slotLabel = await firstSlot.getAttribute("aria-label");
+  await firstSlot.check();
+  await visible(dialog.getByText(`Buluşma yeri: ${PLACE}`));
+  await shotBoth(page, "ilgi-gorme-zamani", dialog);
+  await dialog.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
+  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
+  await visible(dialog.getByText("Görme zamanını onaylayınca haber vereceğiz."));
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+
+  await go("/hesabim/");
+  const section = page.locator("#ilgilerim");
+  await visible(section.getByRole("link", { name: LISTING }));
+  await visible(section.getByText("Zaman bekleniyor"));
+
+  await admin.go("/yonetim/ilgi/");
+  const card = admin.page.locator("article", { hasText: "Satıcı Kişi" });
+  await visible(card.getByText(slotLabel));
+  await shotBoth(admin.page, "yonetim-gorme-zamani", card);
+  await card.getByRole("button", { name: `Onayla: ${slotLabel}` }).click();
+  await saved(admin.page);
+  await visible(card.getByText(`Onaylandı: ${slotLabel}`));
+
+  await go("/hesabim/");
+  await visible(section.getByText(`Onaylandı: ${slotLabel}`));
+  await visible(section.getByText(`Buluşma yeri: ${PLACE}`));
+  if (await page.getByRole("navigation", { name: "Hesap bölümleri" }).getByRole("link", { name: "İlgilendiğim ilanlar" }).count() !== 1) {
+    throw new Error("bölüm menüsünde İlgilendiğim ilanlar yok");
+  }
+  await shotBoth(page, "hesabim-ilgilerim", section);
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");

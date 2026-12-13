@@ -204,15 +204,22 @@ function customer_request_view(array $request): array
 }
 
 /**
- * POST customer/records {offers: [{id, key}], requests: [{id, key}]}: everything this customer may see —
- * records whose keys this browser holds, plus, when signed in, every record of their verified number.
+ * POST customer/records {offers: [{id, key}], requests: [{id, key}], interests: [{id, key}]}: everything this
+ * customer may see — records whose keys this browser holds, plus, when signed in, every record of their verified number.
  */
 function customer_records(): array
 {
     $in = input();
     $phone = current_customer();
-    $result = ['customer' => $phone, 'offers' => [], 'requests' => [], 'missingOffers' => [], 'missingRequests' => []];
-    foreach (['offer' => 'offers', 'request' => 'requests'] as $kind => $plural) {
+    $result = ['customer' => $phone];
+    $kinds = [
+        'offer' => ['offers', 'missingOffers', 'seller_view'],
+        'request' => ['requests', 'missingRequests', 'customer_request_view'],
+        'interest' => ['interests', 'missingInterests', 'customer_interest_view'],
+    ];
+    foreach ($kinds as $kind => [$plural, $missing, $view]) {
+        $result[$plural] = [];
+        $result[$missing] = [];
         $items = $in[$plural] ?? [];
         if (!is_array($items) || count($items) > 50) {
             throw new HttpError(400, 'Geçersiz istek.');
@@ -223,21 +230,18 @@ function customer_records(): array
             try {
                 $row = customer_record($kind, $id, $item['key'] ?? null);
                 $seen[$row['id']] = true;
-                $data = decode_record($row);
-                $result[$plural][] = $kind === 'offer' ? seller_view($data) : customer_request_view($data);
+                $result[$plural][] = $view(decode_record($row));
             } catch (HttpError) {
-                $result[$kind === 'offer' ? 'missingOffers' : 'missingRequests'][] = $id;
+                $result[$missing][] = $id;
             }
         }
         if ($phone !== null) {
             $stmt = db()->prepare('SELECT * FROM records WHERE kind = ? AND owner = ? ORDER BY created_at DESC LIMIT 100');
             $stmt->execute([$kind, $phone]);
             foreach ($stmt as $row) {
-                if (isset($seen[$row['id']])) {
-                    continue;
+                if (!isset($seen[$row['id']])) {
+                    $result[$plural][] = $view(decode_record($row));
                 }
-                $data = decode_record($row);
-                $result[$plural][] = $kind === 'offer' ? seller_view($data) : customer_request_view($data);
             }
         }
     }

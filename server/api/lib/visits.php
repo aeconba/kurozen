@@ -126,3 +126,57 @@ function customer_interest_view(array $interest): array
     $view = array_intersect_key($interest, array_flip(['id', 'listingId', 'listingTitle', 'createdAt', 'visit', 'queued']));
     return $view;
 }
+
+/** A visit time an admin chose: a real date and a known slot. Not limited to the meeting setting. */
+function valid_visit_time(mixed $time): bool
+{
+    if (!is_array($time) || !is_string($time['date'] ?? null) || !is_string($time['slot'] ?? null) || !isset(VISIT_SLOTS[$time['slot']])) {
+        return false;
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $time['date'], istanbul_zone());
+    return $date !== false && $date->format('Y-m-d') === $time['date'];
+}
+
+/**
+ * An interest as the admin panel saves it. The number and whether it was confirmed with a code stay as the server
+ * stored them, and a proposed or confirmed visit must name a real time.
+ */
+function clean_admin_interest(array $before, array $after): array
+{
+    $after['phone'] = $before['phone'] ?? null;
+    $after['phoneVerified'] = ($before['phoneVerified'] ?? false) === true;
+    $visit = $after['visit'] ?? null;
+    if ($visit !== null && (!is_array($visit) || !in_array($visit['status'] ?? null, ['bekliyor', 'onerildi', 'onaylandi'], true)
+        || (($visit['status'] ?? '') !== 'bekliyor' && !valid_visit_time($visit['time'] ?? null)))) {
+        throw new HttpError(422, 'Görme zamanı geçersiz. Sayfayı yenileyip tekrar seç.');
+    }
+    return $after;
+}
+
+/** Tells the visitor when the admin proposes or confirms a time, once per change of status or time. */
+function interest_visit_event(array $before, array $after): void
+{
+    $visit = is_array($after['visit'] ?? null) ? $after['visit'] : [];
+    $event = ['onerildi' => 'visit-proposed', 'onaylandi' => 'visit-confirmed'][$visit['status'] ?? ''] ?? null;
+    $time = $visit['time'] ?? null;
+    if ($event === null || !valid_visit_time($time)) {
+        return;
+    }
+    $old = is_array($before['visit'] ?? null) ? $before['visit'] : [];
+    $oldTime = is_array($old['time'] ?? null) ? $old['time'] : [];
+    if (($old['status'] ?? '') === $visit['status'] && ($oldTime['date'] ?? null) === $time['date'] && ($oldTime['slot'] ?? null) === $time['slot']) {
+        return;
+    }
+    $id = (string) $after['id'];
+    notify_event($event, "interest:$id", [
+        'phone' => $before['phone'] ?? null,
+        'phoneVerified' => ($before['phoneVerified'] ?? false) === true,
+        'kind' => 'interest',
+        'id' => $id,
+    ], [
+        'listingTitle' => (string) ($after['listingTitle'] ?? ''),
+        'visitTime' => format_visit($time),
+        'place' => (string) (meeting_settings()['place'] ?? ''),
+        'link' => panel_url('/hesabim/#ilgilerim'),
+    ]);
+}

@@ -3,8 +3,8 @@
 import type { PartRequest } from "./types";
 
 /**
- * In the server build a customer has no account: the server hands back a secret key for each offer and part
- * request, and this browser keeps them. Whoever holds a key (this browser, or the saved link) can follow that
+ * In the server build a customer has no account: the server hands back a secret key for each offer, part
+ * request and interest, and this browser keeps them. Whoever holds a key (this browser, or the saved link) can follow that
  * record; nobody can list other people's records by phone number.
  */
 const KEY = "kurozen:kayitlarim";
@@ -12,9 +12,11 @@ const KEY = "kurozen:kayitlarim";
 export type MyRecords = {
   offers: Record<string, string>;
   requests: Array<{ request: PartRequest; key: string }>;
+  /** Interest id → key, for "İlgilendiğim ilanlar". */
+  interests: Record<string, string>;
 };
 
-const empty = (): MyRecords => ({ offers: {}, requests: [] });
+const empty = (): MyRecords => ({ offers: {}, requests: [], interests: {} });
 
 export const readMyRecords = (): MyRecords => {
   try {
@@ -22,6 +24,7 @@ export const readMyRecords = (): MyRecords => {
     return {
       offers: parsed?.offers && typeof parsed.offers === "object" ? parsed.offers : {},
       requests: Array.isArray(parsed?.requests) ? parsed.requests : [],
+      interests: parsed?.interests && typeof parsed.interests === "object" && !Array.isArray(parsed.interests) ? parsed.interests : {},
     };
   } catch {
     return empty();
@@ -56,6 +59,18 @@ export const rememberRequest = (request: PartRequest, key: string) => {
 export const forgetRequest = (id: string) => {
   const records = readMyRecords();
   write({ ...records, requests: records.requests.filter((item) => item.request.id !== id) });
+};
+
+export const rememberInterest = (id: string, key: string) => {
+  const records = readMyRecords();
+  write({ ...records, interests: { ...records.interests, [id]: key } });
+};
+
+export const forgetInterests = (ids: string[]) => {
+  const records = readMyRecords();
+  const interests = { ...records.interests };
+  for (const id of ids) delete interests[id];
+  write({ ...records, interests });
 };
 
 export const clearMyRecords = () => {

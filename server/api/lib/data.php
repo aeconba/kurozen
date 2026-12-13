@@ -443,6 +443,10 @@ function admin_sync(): array
             if ($kind === 'offer' && $current !== null) {
                 offer_status_event(decode_record($current), $data);
             }
+            if ($kind === 'interest' && $current !== null) {
+                $data = clean_admin_interest(decode_record($current), $data);
+                interest_visit_event(decode_record($current), $data);
+            }
             if ($kind === 'listing') {
                 $data = clean_listing_attributes($data);
                 $data = apply_price_change($current === null ? null : decode_record($current), $data, gmdate('Y-m-d\TH:i:s.v\Z'));
