@@ -428,6 +428,9 @@ function admin_sync(): array
             $op = $change['op'] ?? null;
             if ($op === 'delete') {
                 if ($current !== null) {
+                    if ($kind === 'listing') {
+                        listing_status_events(decode_record($current), null, $id);
+                    }
                     audit_record_change($kind, $id, decode_record($current), null);
                     $pdo->prepare('DELETE FROM records WHERE kind = ? AND id = ?')->execute([$kind, $id]);
                     $pdo->prepare('DELETE FROM record_keys WHERE kind = ? AND id = ?')->execute([$kind, $id]);
@@ -458,6 +461,7 @@ function admin_sync(): array
                 if (price_dropped($current === null ? null : decode_record($current), $data)) {
                     price_alert_event($data);
                 }
+                listing_status_events($current === null ? null : decode_record($current), $data, $id);
             }
         }
         $pdo->commit();

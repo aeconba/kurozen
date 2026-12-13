@@ -120,6 +120,16 @@ function event_message(string $event, array $vars): array
             "Görme zamanın onaylandı: $listing",
             "Merhaba,\n\n\"$listing\" ilanını görme zamanın onaylandı: $visitTime.$placeLine\n\nİlgilendiğin ilanlar:",
         ],
+        'listing-available' => [
+            "Kurozen Gear: sırada beklediğin \"$listing\" yeniden satışta. $link",
+            "Yeniden satışta: $listing",
+            "Merhaba,\n\nRezerveyken ilgilendiğin \"$listing\" ilanı yeniden satışta. İlan:",
+        ],
+        'alert-sold' => [
+            "Kurozen Gear: takip ettiğin \"$listing\" satıldı; fiyat alarmın kapatıldı.",
+            "Satıldı: $listing",
+            "Merhaba,\n\nFiyatını takip ettiğin \"$listing\" ilanı satıldı, bu yüzden fiyat alarmını kapattık. İlan:",
+        ],
         'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
         'admin-offer-reply' => [
             "Kurozen Gear: $number teklifinde satıcı yanıt verdi. $link",

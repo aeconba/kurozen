@@ -371,6 +371,36 @@ const moveOffer = async (id, status) => {
   await ali.call("admin/mail-switch", { body: { on: false } });
   check("müşteri e-postası kapalıyken e-postalı alarm 422", (await browser().call("alerts/create", { body: { listingId: alertListing.id, email: "kapali@ornek.com" } })).status === 422);
   await ali.call("admin/mail-switch", { body: { on: true } });
+
+  // The listing is sold: the alert says so once and closes.
+  const soldMails = (title) => mailsTo("alarm@ornek.com").filter((m) => decodeSubject(m.data) === `Satıldı: ${title}`);
+  await sync({ ...alertListing, price: 18000, status: "satildi" });
+  const soldMail = soldMails("RTX 4060 8 GB").at(-1);
+  const soldText = soldMail ? decodeParts(soldMail.data).text : "";
+  check("alarmdaki ilan satılınca 'Satıldı' e-postası gider, iptal bağlantılı", soldMails("RTX 4060 8 GB").length === 1 && soldText.includes("/e-posta/?iptal="), soldText);
+  check("satılan ilanın alarmı kapanır", (await visitor.call("alerts/mine", { body: { items: [{ id: made.data?.alert?.id, key: made.data?.key }] } })).data?.alerts?.length === 0);
+
+  // Removed or deleted listings: the alerts go without a message.
+  const proof = confirmed.data?.proof;
+  const hidden = { ...alertListing, id: "ilan_kaldir", title: "RX 7600 8 GB", status: "yayinda" };
+  const gone = { ...alertListing, id: "ilan_sil", title: "Arc A770 16 GB", status: "yayinda" };
+  await sync(hidden);
+  await sync(gone);
+  const hiddenAlert = await visitor.call("alerts/create", { body: { listingId: hidden.id, email: "alarm@ornek.com", emailProof: proof } });
+  const goneAlert = await visitor.call("alerts/create", { body: { listingId: gone.id, email: "alarm@ornek.com", emailProof: proof } });
+  check("kanıtla alarmlar hemen doğrulanır", hiddenAlert.data?.email?.status === "confirmed" && goneAlert.data?.email?.status === "confirmed", JSON.stringify(hiddenAlert.data));
+  await sync({ ...hidden, status: "kaldirildi" });
+  const versions = (await ali.call("admin/snapshot")).data.versions;
+  await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: gone.id, op: "delete", base: versions[`listing:${gone.id}`] }] } });
+  await wait(300);
+  const left = await visitor.call("alerts/mine", {
+    body: { items: [{ id: hiddenAlert.data?.alert?.id, key: hiddenAlert.data?.key }, { id: goneAlert.data?.alert?.id, key: goneAlert.data?.key }] },
+  });
+  check(
+    "kaldırılan ve silinen ilanın alarmı e-postasız silinir",
+    left.data?.alerts?.length === 0 && soldMails("RX 7600 8 GB").length === 0 && soldMails("Arc A770 16 GB").length === 0,
+    JSON.stringify(left.data),
+  );
 }
 
 await smtp.close();

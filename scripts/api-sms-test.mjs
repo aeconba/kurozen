@@ -225,11 +225,11 @@ check("müşteri talebini görür ve geri çeker", (await seller.call("customer/
   check("son bildirilen fiyatın altına inmeyen düşüş SMS göndermez", alertSms().length === 1);
   await sync({ ...listing, price: 13000 });
   check("artıştan sonra daha düşük fiyatta yeniden SMS gider", alertSms().length === 2);
-  await sync({ ...listing, price: 12000, status: "satildi" });
-  check("satılan ilanda fiyat düşüşü SMS göndermez", alertSms().length === 2);
+  await sync({ ...listing, price: 12000, status: "taslak" });
+  check("taslağa alınan ilanda fiyat düşüşü SMS göndermez", alertSms().length === 2);
   const mine = await seller.call("alerts/mine", { body: { items: [] } });
   check(
-    "müşteri alarmını oturumla görür; satılan ilanın fiyatı yok",
+    "müşteri alarmını oturumla görür; yayında olmayan ilanın fiyatı yok",
     mine.status === 200 && mine.data?.alerts?.length === 1 && mine.data.alerts[0].price === null && mine.data.alerts[0].channel === "sms",
     JSON.stringify(mine.data),
   );
@@ -316,6 +316,32 @@ check("müşteri talebini görür ve geri çeker", (await seller.call("customer/
     visitSms("visit-proposed").length === 1 && (await stored(forged.id))?.phoneVerified === false
       && (await owner.call("customer/records", { body: {} })).data?.interests?.length === 0,
   );
+}
+
+// A reserved listing back on sale: only those who asked while it was reserved hear about it, once.
+{
+  const reserved = { ...listing, id: "ilan_rezerve", title: "RTX 3060 Ti", price: 9000, status: "yayinda" };
+  const syncListing = async (data) => {
+    const versions = (await ali.call("admin/snapshot")).data.versions;
+    return ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: data.id, op: "put", base: versions[`listing:${data.id}`] ?? null, data }] } });
+  };
+  const availableSms = () => smsLines().filter((sms) => sms.purpose === "listing-available");
+  await syncListing(reserved);
+  const early = await seller.call("interests/create", { body: { listingId: reserved.id, name: "Ali", phone: "5321112233" } });
+  await syncListing({ ...reserved, status: "rezerve" });
+  const waiting = await seller.call("interests/create", { body: { listingId: reserved.id, name: "Ali", phone: "5321112233" } });
+  check("rezerve ilana bırakılan ilgi sıraya girer", early.data?.interest?.queued === false && waiting.data?.interest?.queued === true, JSON.stringify(waiting.data));
+  await syncListing({ ...reserved, status: "yayinda" });
+  const sent = availableSms();
+  check(
+    "ilan yeniden satışa çıkınca yalnızca sıradaki ilgiye SMS gider",
+    sent.length === 1 && sent[0].to === "5321112233" && sent[0].text === `Kurozen Gear: sırada beklediğin "RTX 3060 Ti" yeniden satışta. ${sent[0].text.split(" ").at(-1)}`
+      && sent[0].text.includes("/ilan/?id=ilan_rezerve"),
+    JSON.stringify(sent),
+  );
+  await syncListing({ ...reserved, status: "rezerve" });
+  await syncListing({ ...reserved, status: "yayinda" });
+  check("aynı sıra ikinci kez haber almaz", availableSms().length === 1);
 }
 
 // Lockout: five wrong codes cancel the code.

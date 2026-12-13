@@ -264,3 +264,67 @@ function price_alert_event(array $listing): void
         $update->execute([(int) round($price), now_utc(), $id]);
     }
 }
+
+/**
+ * Runs after an admin saves or deletes a listing ($after null when deleted):
+ *  - reserved → on sale: everyone who asked while it was reserved hears about it, once;
+ *  - sold: every price alert says so and closes;
+ *  - removed or deleted: the alerts close without a message.
+ */
+function listing_status_events(?array $before, ?array $after, string $listingId): void
+{
+    $was = (string) ($before['status'] ?? '');
+    $now = $after === null ? null : (string) ($after['status'] ?? '');
+    if ($was === 'rezerve' && $now === 'yayinda') {
+        listing_available_event($after, $listingId);
+    }
+    if ($now === $was || !in_array($now, [null, 'satildi', 'kaldirildi'], true)) {
+        return;
+    }
+    $stmt = db()->prepare('SELECT id, phone FROM price_alerts WHERE listing_id = ?');
+    $stmt->execute([$listingId]);
+    $alerts = $stmt->fetchAll();
+    if ($now === 'satildi') {
+        $vars = ['listingTitle' => (string) ($after['title'] ?? ''), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
+        foreach ($alerts as $row) {
+            $id = (string) $row['id'];
+            $phone = $row['phone'] === null ? null : (string) $row['phone'];
+            notify_event('alert-sold', "alert:$id", [
+                'phone' => $phone,
+                'phoneVerified' => $phone !== null,
+                'kind' => 'alert',
+                'id' => $id,
+                'contacts' => record_emails('alert', $id),
+            ], $vars);
+        }
+    }
+    $deleteAlert = db()->prepare('DELETE FROM price_alerts WHERE id = ?');
+    $deleteContacts = db()->prepare("DELETE FROM record_contacts WHERE kind = 'alert' AND record_id = ?");
+    foreach ($alerts as $row) {
+        $deleteAlert->execute([$row['id']]);
+        $deleteContacts->execute([$row['id']]);
+    }
+}
+
+/** The interests left while the listing was reserved hear that it is back on sale; each is told once. */
+function listing_available_event(array $listing, string $listingId): void
+{
+    $stmt = db()->prepare("SELECT * FROM records WHERE kind = 'interest' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.listingId')) = ? FOR UPDATE");
+    $stmt->execute([$listingId]);
+    $vars = ['listingTitle' => (string) ($listing['title'] ?? ''), 'link' => panel_url('/ilan/?id=' . rawurlencode($listingId))];
+    foreach ($stmt->fetchAll() as $row) {
+        $interest = decode_record($row);
+        if (($interest['queued'] ?? false) !== true) {
+            continue;
+        }
+        $id = (string) $interest['id'];
+        notify_event('listing-available', "interest:$id", [
+            'phone' => $interest['phone'] ?? null,
+            'phoneVerified' => ($interest['phoneVerified'] ?? false) === true,
+            'kind' => 'interest',
+            'id' => $id,
+        ], $vars);
+        $interest['queued'] = false;
+        write_record('interest', $id, $interest, $row);
+    }
+}

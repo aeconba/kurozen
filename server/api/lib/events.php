@@ -20,6 +20,8 @@ const NOTIFY_EVENTS = [
     'price-drop' => ['Fiyat alarmı: fiyat düştü', 'customer', true, true],
     'visit-proposed' => ['Görme zamanı önerildi', 'customer', true, true],
     'visit-confirmed' => ['Görme zamanı onaylandı', 'customer', true, true],
+    'listing-available' => ['Rezerve ilan yeniden satışta', 'customer', true, true],
+    'alert-sold' => ['Fiyat alarmı: ilan satıldı', 'customer', false, true],
     'admin-new-offer' => ['Yeni teklif', 'admin', false, true],
     'admin-offer-reply' => ['Satıcı bilgi isteğini yanıtladı', 'admin', false, true],
     'admin-offer-decision' => ['Satıcı fiyat teklifine karar verdi', 'admin', false, true],
@@ -49,7 +51,7 @@ function event_channel_on(string $event, string $channel): bool
 
 /**
  * Sends one event on every channel that is on and can reach its audience. $target describes the customer
- * ['phone', 'phoneVerified', 'kind', 'id']; admin events go to active team members with notifications on.
+ * ['phone', 'phoneVerified', 'kind', 'id', optional 'contacts']; admin events go to active team members with notifications on.
  */
 function deliver_event(string $event, string $recordRef, array $target, array $vars): array
 {
@@ -77,7 +79,9 @@ function deliver_event(string $event, string $recordRef, array $target, array $v
         $sent['sms'] = send_sms((string) $phone, $message['sms'], $event, $recordRef);
     }
     if ($mailOn && customer_mail_enabled()) {
-        foreach (record_emails((string) $target['kind'], (string) $target['id']) as $contact) {
+        // A record about to be deleted passes its addresses along ('contacts'), read before the deletion.
+        $contacts = $target['contacts'] ?? record_emails((string) $target['kind'], (string) $target['id']);
+        foreach ($contacts as $contact) {
             $unsubscribe = unsubscribe_url($contact['id']);
             $text = $message['text'] . "\n\n—\n" . CUSTOMER_MAIL_FOOTER . "\nBu bildirimleri almak istemiyorsan: $unsubscribe\n";
             $html = mail_html($message['text'], $message['link'], $unsubscribe, CUSTOMER_MAIL_FOOTER);
