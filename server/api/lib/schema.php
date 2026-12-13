@@ -160,6 +160,45 @@ function schema_statements(): array
             KEY by_time (channel, created_at),
             KEY by_record (record_ref)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Customer e-mail addresses. Notifications reach an address only after its owner clicked the link in a
+        // verification mail, and only for records it was confirmed for (record_contacts.confirmed_at).
+        "CREATE TABLE IF NOT EXISTS contacts (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            email VARCHAR(190) NOT NULL UNIQUE,
+            verified_at DATETIME NULL,
+            unsubscribed_at DATETIME NULL,
+            created_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS record_contacts (
+            kind VARCHAR(16) NOT NULL,
+            record_id VARCHAR(64) NOT NULL,
+            contact_id INT UNSIGNED NOT NULL,
+            confirmed_at DATETIME NULL,
+            created_at DATETIME NOT NULL,
+            PRIMARY KEY (kind, record_id, contact_id),
+            KEY by_contact (contact_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Verification links (24 hours, single use) and the proofs a verified browser keeps. Only hashes are stored.
+        "CREATE TABLE IF NOT EXISTS contact_tokens (
+            token_hash CHAR(64) NOT NULL PRIMARY KEY,
+            contact_id INT UNSIGNED NOT NULL,
+            kind VARCHAR(16) NULL,
+            record_id VARCHAR(64) NULL,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_contact (contact_id, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        "CREATE TABLE IF NOT EXISTS contact_devices (
+            token_hash CHAR(64) NOT NULL PRIMARY KEY,
+            contact_id INT UNSIGNED NOT NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_contact (contact_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ];
 }
 
@@ -179,6 +218,7 @@ function create_schema(PDO $pdo): void
     add_column_if_missing($pdo, 'users', 'totp_pending', 'VARCHAR(64) NULL');
     add_column_if_missing($pdo, 'users', 'totp_last_step', 'BIGINT NULL');
     add_column_if_missing($pdo, 'users', 'backup_codes', 'TEXT NULL');
+    add_column_if_missing($pdo, 'users', 'phone', 'VARCHAR(20) NULL');
     backfill_record_owners($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
@@ -206,7 +246,7 @@ function backfill_record_owners(PDO $pdo): void
     }
 }
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

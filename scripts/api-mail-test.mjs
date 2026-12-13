@@ -133,6 +133,87 @@ const newOffer = async (who = customer, extra = {}) => {
   smtp = await startFakeSmtp(2525);
 }
 
+// ---- Task 2: customer e-mail (verification, linking to records, unsubscribe)
+const VERIFY_SUBJECT = "E-posta adresini doğrula";
+const verifyMailsTo = (address) => mailsTo(address).filter((m) => decodeSubject(m.data) === VERIFY_SUBJECT);
+const tokenIn = (msg) => decodeParts(msg.data).text.match(/\/e-posta\/\?t=([a-f0-9]{64})/)?.[1];
+const partRequest = (who, extra = {}) =>
+  who.call("requests/create", { body: { part: "RTX 3070", category: "ekran-karti", maxBudget: null, note: "", name: "Ayşe", phone: "5321112233", ...extra } });
+{
+  check("ziyaretçi e-postayı açamaz", (await stranger.call("admin/mail-switch", { body: { on: true } })).status === 401);
+
+  const offOffer = await newOffer(customer, { email: "ayse@ornek.com" });
+  await wait(300);
+  check("müşteri e-postası kapalıyken adres yok sayılır", offOffer.data?.email?.status === "off" && mailsTo("ayse@ornek.com").length === 0, JSON.stringify(offOffer.data?.email));
+  check("e-posta yazılmayan kayıtta durum yok", (await partRequest(customer)).data?.email?.status === "none");
+  check("müşteri e-postası kapalıyken doğrulama başlatılamaz", (await customer.call("contacts/start", { body: { email: "ayse@ornek.com" } })).status === 422);
+
+  const switched = await ali.call("admin/mail-switch", { body: { on: true } });
+  check("yönetici müşteri e-postalarını açar", switched.status === 200 && switched.data?.mail?.customersOn === true, JSON.stringify(switched.data));
+
+  check("geçersiz e-posta teklifi durdurur", (await newOffer(customer, { email: "ayse@" })).status === 422);
+  const pending = await newOffer(customer, { email: "  Ayse@Ornek.COM " });
+  await wait(300);
+  const verifyMail = verifyMailsTo("ayse@ornek.com").at(-1);
+  check("e-posta küçük harfe çevrilir, doğrulama gider", pending.data?.email?.status === "pending" && Boolean(verifyMail), JSON.stringify(pending.data?.email));
+  const verifyText = verifyMail ? decodeParts(verifyMail.data).text : "";
+  check("doğrulama e-postasında kayıt numarası yok", Boolean(verifyMail) && !verifyText.includes(pending.data?.offer?.number ?? "KZ-") && !verifyText.includes("Posta sistemi"));
+  check("doğrulama e-postası uyarıyla biter", verifyText.includes("İstemediysen bu e-postayı yok say."));
+
+  const token = verifyMail ? tokenIn(verifyMail) : undefined;
+  const confirmed = await customer.call("contacts/confirm", { body: { t: token } });
+  check(
+    "bağlantı doğrular ve kanıt verir",
+    confirmed.status === 200 && confirmed.data?.email === "ayse@ornek.com" && (confirmed.data?.proof?.length ?? 0) >= 32,
+    JSON.stringify(confirmed),
+  );
+  check("bağlantı ikinci kez kullanılamaz", (await customer.call("contacts/confirm", { body: { t: token } })).status === 410);
+  check("uydurma bağlantı reddedilir", (await customer.call("contacts/confirm", { body: { t: "x".repeat(64) } })).status === 410);
+
+  const proof = confirmed.data?.proof ?? "";
+  const afterConfirm = mailsTo("ayse@ornek.com").length;
+  const withProof = await newOffer(customer, { email: "ayse@ornek.com", emailProof: proof });
+  await wait(300);
+  check("kanıtla gelen adres hemen onaylanır", withProof.data?.email?.status === "confirmed" && mailsTo("ayse@ornek.com").length === afterConfirm, JSON.stringify(withProof.data?.email));
+  const wrongProof = await newOffer(customer, { email: "ayse@ornek.com", emailProof: "y".repeat(64) });
+  check("yanlış kanıt doğrulama ister", wrongProof.data?.email?.status === "pending");
+  const otherProof = await partRequest(stranger, { email: "baska@ornek.com", emailProof: proof });
+  check("bir adresin kanıtı başka adresi onaylamaz", otherProof.data?.email?.status === "pending");
+
+  for (let i = 0; i < 4; i += 1) {
+    const victim = await partRequest(stranger, { email: "kurban@ornek.com" });
+    check(`yabancının ${i + 1}. talebi yine kaydedilir`, victim.status === 200 && victim.data?.email?.status === "pending");
+  }
+  await wait(300);
+  check("başka adrese saatte en çok 3 doğrulama gider", verifyMailsTo("kurban@ornek.com").length === 3, String(verifyMailsTo("kurban@ornek.com").length));
+
+  const started = await customer.call("contacts/start", { body: { email: "Mehmet@Ornek.com" } });
+  await wait(300);
+  check("kayıtsız doğrulama başlatılır", started.status === 200 && started.data?.status === "pending" && verifyMailsTo("mehmet@ornek.com").length === 1);
+
+  const plain = await partRequest(customer);
+  const linked = await customer.call("contacts/link", {
+    body: { email: "ayse@ornek.com", proof, items: [{ kind: "request", id: plain.data?.request?.id, key: plain.data?.key }] },
+  });
+  check("anahtarla kayıtlar e-postaya bağlanır", linked.status === 200 && linked.data?.linked === 1, JSON.stringify(linked));
+  check(
+    "anahtarsız kayıt bağlanamaz",
+    (await stranger.call("contacts/link", { body: { email: "ayse@ornek.com", proof, items: [{ kind: "offer", id: pending.data?.offer?.id, key: "yanlis" }] } })).status === 404,
+  );
+  check(
+    "kanıtsız bağlama reddedilir",
+    (await customer.call("contacts/link", { body: { email: "ayse@ornek.com", proof: "z".repeat(64), items: [{ kind: "request", id: plain.data?.request?.id, key: plain.data?.key }] } })).status === 403,
+  );
+
+  check("yanlış iptal bağlantısı reddedilir", (await stranger.call("contacts/unsubscribe", { body: { iptal: "1.yanlis" } })).status === 403);
+  check("yanlış kanıtla iptal reddedilir", (await stranger.call("contacts/unsubscribe", { body: { email: "ayse@ornek.com", proof: "z".repeat(64) } })).status === 403);
+  const unsubscribed = await customer.call("contacts/unsubscribe", { body: { email: "ayse@ornek.com", proof } });
+  check("kanıtla bildirimler durdurulur", unsubscribed.status === 200 && unsubscribed.data?.ok === true);
+
+  const audit = (await ali.call("admin/audit")).data;
+  check("anahtar değişikliği işlem geçmişine yazılır", JSON.stringify(audit ?? {}).includes("eposta-ac"));
+}
+
 await smtp.close();
 if (failures > 0) {
   console.log(`\n${failures} kontrol başarısız.`);

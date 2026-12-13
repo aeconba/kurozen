@@ -67,6 +67,22 @@ function mail_status(): array
     ];
 }
 
+/** Turns customer e-mails on or off from the panel. They can only be turned on when config.php has the mail details. */
+function admin_mail_switch(): array
+{
+    $user = require_user();
+    $on = (input()['on'] ?? null) === true;
+    if ($on && !mail_configured()) {
+        throw new HttpError(422, 'Önce config.php içine e-posta bilgilerini gir; ardından müşteri e-postaları açılabilir.');
+    }
+    $save = db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+    $save->execute(['mail_customers', $on ? '1' : '0']);
+    $save->execute(['mail_customers_by', (string) $user['display_name']]);
+    $save->execute(['mail_customers_at', gmdate('Y-m-d\TH:i:s\Z')]);
+    audit($on ? 'eposta-ac' : 'eposta-kapat');
+    return ['mail' => mail_status()];
+}
+
 /** Header values never carry line breaks, so nothing can add a header of its own. */
 function mail_header_value(string $value): string
 {

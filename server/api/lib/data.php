@@ -503,6 +503,7 @@ function offers_create(): array
     $in = input();
     // With SMS sign-in the number comes from the verified session; without it, from the form (unverified).
     [$phone, $verified] = customer_phone($in, 'Teklif göndermek için telefonunla giriş yap.');
+    $email = normalize_email($in['email'] ?? null);
     turnstile_check();
     $rawFields = is_array($in['fields'] ?? null) ? $in['fields'] : throw new HttpError(400, 'Geçersiz teklif.');
     $fields = [];
@@ -549,7 +550,7 @@ function offers_create(): array
     $number = $offer['number'];
     $title = $fields['title'];
     queue_notification(static fn () => notify_admins('new-offer', "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
-    return ['offer' => seller_view($offer), 'key' => $key];
+    return ['offer' => seller_view($offer), 'key' => $key, 'email' => attach_email('offer', $id, $email, $in['emailProof'] ?? null)];
 }
 
 /** The customer's own offers, by the keys their browser kept. Unknown or wrong keys are skipped. */
@@ -655,6 +656,7 @@ function interests_create(): array
     rate_limit('interest', 20, 86400);
     $in = input();
     turnstile_check();
+    $email = normalize_email($in['email'] ?? null);
     $listingId = record_id($in['listingId'] ?? null);
     $listing = fetch_record('listing', $listingId);
     if ($listing === null || (int) $listing['is_public'] !== 1) {
@@ -677,7 +679,7 @@ function interests_create(): array
     write_record('interest', $interest['id'], $interest, null);
     $title = $interest['listingTitle'];
     queue_notification(static fn () => notify_admins('new-interest', "İlana ilgi: $title", "\"$title\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde: " . panel_url('/yonetim/ilgi/'), 'interest:' . $interest['id']));
-    return ['ok' => true];
+    return ['ok' => true, 'email' => attach_email('interest', $interest['id'], $email, $in['emailProof'] ?? null)];
 }
 
 function requests_create(): array
@@ -686,6 +688,7 @@ function requests_create(): array
     $in = input();
     // With SMS on, a request is tied to a verified number so "part found" texts only reach people who asked.
     [$phone, $verified] = customer_phone($in, 'Talep bırakmak için telefonunla giriş yap.');
+    $email = normalize_email($in['email'] ?? null);
     turnstile_check();
     $category = $in['category'] ?? null;
     if (!in_array($category, LISTING_CATEGORIES, true)) {
@@ -716,7 +719,7 @@ function requests_create(): array
     $key = store_key('request', $request['id']);
     $label = $request['part'];
     queue_notification(static fn () => notify_admins('new-request', "Parça talebi: $label", "Yeni bir parça talebi geldi: $label\n\nAyrıntılar panelde: " . panel_url('/yonetim/talepler/'), 'request:' . $request['id']));
-    return ['request' => customer_request_view($request), 'key' => $key];
+    return ['request' => customer_request_view($request), 'key' => $key, 'email' => attach_email('request', $request['id'], $email, $in['emailProof'] ?? null)];
 }
 
 function requests_withdraw(): array

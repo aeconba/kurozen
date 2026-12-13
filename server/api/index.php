@@ -15,6 +15,7 @@ require __DIR__ . '/lib/share.php';
 require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/mailer.php';
 require __DIR__ . '/lib/messages.php';
+require __DIR__ . '/lib/contacts.php';
 require __DIR__ . '/lib/customer.php';
 require __DIR__ . '/lib/security.php';
 
@@ -51,6 +52,11 @@ $routes = [
         'offers/reply' => 'offers_reply',
         'offers/decide' => 'offers_decide',
         'admin/sms-switch' => 'admin_sms_switch',
+        'admin/mail-switch' => 'admin_mail_switch',
+        'contacts/confirm' => 'contacts_confirm',
+        'contacts/start' => 'contacts_start',
+        'contacts/link' => 'contacts_link',
+        'contacts/unsubscribe' => 'contacts_unsubscribe',
         'interests/create' => 'interests_create',
         'requests/create' => 'requests_create',
         'requests/withdraw' => 'requests_withdraw',

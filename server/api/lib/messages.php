@@ -7,7 +7,7 @@ declare(strict_types=1);
  * HTML version of a plain-text e-mail: paragraphs, the link as a button, the logo (the supplied mark, scaled
  * proportionally) and a footer. Every value is escaped.
  */
-function mail_html(string $text, ?string $link, ?string $unsubscribeUrl, string $footer = ''): string
+function mail_html(string $text, ?string $link, ?string $unsubscribeUrl, string $footer = '', string $button = 'Ayrıntıları gör'): string
 {
     $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $paragraphs = '';
@@ -20,7 +20,7 @@ function mail_html(string $text, ?string $link, ?string $unsubscribeUrl, string 
         $html = preg_replace('~(https://[^\s<]+)~', '<a href="$1" style="color:#18181b">$1</a>', $html) ?? $html;
         $paragraphs .= '<p style="margin:0 0 14px">' . $html . '</p>';
     }
-    $button = $link === null ? '' : '<p style="margin:22px 0 4px"><a href="' . $e($link) . '" style="display:inline-block;background:#0a0a0b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">Ayrıntıları gör</a></p>';
+    $button = $link === null ? '' : '<p style="margin:22px 0 4px"><a href="' . $e($link) . '" style="display:inline-block;background:#0a0a0b;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 20px;border-radius:8px">' . $e($button) . '</a></p>';
     $foot = $e($footer);
     if ($unsubscribeUrl !== null) {
         $foot .= ($foot === '' ? '' : '<br>') . 'Bu bildirimleri almak istemiyorsan: <a href="' . $e($unsubscribeUrl) . '" style="color:#71717a">bildirimleri durdur</a>.';
@@ -36,4 +36,14 @@ function mail_html(string $text, ?string $link, ?string $unsubscribeUrl, string 
         . '<tr><td style="padding:24px;font-size:15px;line-height:1.6">' . $paragraphs . $button . '</td></tr>'
         . ($foot === '' ? '' : '<tr><td style="padding:14px 24px 20px;border-top:1px solid #e4e4e7;font-size:12px;line-height:1.5;color:#71717a">' . $foot . '</td></tr>')
         . '</table></td></tr></table></body></html>';
+}
+
+/** The mail that confirms a customer address. It names no record, so a stranger's address learns nothing. */
+function verification_message(string $url): array
+{
+    return [
+        'subject' => 'E-posta adresini doğrula',
+        'text' => "Merhaba,\n\nKurozen Gear'dan bu adrese bildirim gönderilmesi istendi. Adresini doğrulamak için bağlantıyı aç:\n\n"
+            . $url . "\n\nBağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir.\n\nİstemediysen bu e-postayı yok say.",
+    ];
 }
