@@ -2,6 +2,8 @@
  * Talks to the PHP API in server/api. It is used only when the site is built with NEXT_PUBLIC_API_BASE
  * (the cPanel build). The GitHub Pages build has no server, so it keeps the browser-only demo behaviour.
  */
+import type { SmsStatus } from "./server-db";
+
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "").replace(/\/$/, "");
 
 /** True when this build has a real server behind it. */
@@ -88,3 +90,35 @@ export type Conversation = { user: AdminUser; last: Message | null; unread: numb
 
 export const errorText = (error: unknown) =>
   error instanceof ApiError ? error.message : "Beklenmeyen bir sorun oluştu. Biraz sonra tekrar dene.";
+
+/* -------------------------------- Settings -------------------------------- */
+
+export type MailStatus = {
+  configured: boolean;
+  transport: "mail" | "smtp" | null;
+  from: string | null;
+  /** Customer e-mails switched on in the panel. */
+  customersOn: boolean;
+  changedBy: string | null;
+  changedAt: string | null;
+};
+
+export type NotifyEventSetting = { key: string; label: string; audience: "customer" | "admin"; sms: boolean; mail: boolean };
+
+export type NotificationLogEntry = {
+  channel: "sms" | "mail";
+  purpose: string;
+  record: string | null;
+  status: "sent" | "failed" | "skipped";
+  detail: string;
+  at: string;
+};
+
+export type SettingsResponse = {
+  contact: { whatsapp: string | null; googleReview: string | null };
+  sms: SmsStatus;
+  mail: MailStatus;
+  limits: { smsDaily: number; mailHourly: number };
+  events: NotifyEventSetting[];
+  log: NotificationLogEntry[];
+};

@@ -18,6 +18,7 @@ import {
   PackageSearch,
   Plus,
   Search,
+  Settings,
   ShieldAlert,
   ShieldCheck,
   Users,
@@ -182,6 +183,12 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         icon: ShieldCheck,
         key: "v",
       },
+      {
+        href: "/yonetim/ayarlar/",
+        label: "Ayarlar",
+        icon: Settings,
+        key: "a",
+      },
     ],
   },
 ];
@@ -219,6 +226,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
         { keys: ["G", "M"], label: "Mesajlar" },
         { keys: ["G", "U"], label: "Kullanıcılar" },
         { keys: ["G", "V"], label: "Güvenlik" },
+        { keys: ["G", "A"], label: "Ayarlar" },
       ]
     : []),
   { keys: ["N"], label: "Yeni ilan" },
@@ -275,7 +283,7 @@ const useShortcuts = (open: { search: () => void; help: () => void }) => {
 const SidebarNav = ({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) => {
   const counts = useCounts();
   return (
-    <nav aria-label="Yönetim menüsü" className="flex flex-col gap-6">
+    <nav aria-label="Yönetim menüsü" className="flex flex-col gap-6 lg:gap-5">
       {navGroups.map((group) => (
         <div key={group.title}>
           <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-subtle">{group.title}</p>
@@ -290,7 +298,7 @@ const SidebarNav = ({ pathname, onNavigate }: { pathname: string; onNavigate?: (
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+                      "group flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors lg:h-9",
                       active ? "bg-raised text-fg" : "text-muted hover:bg-surface hover:text-fg",
                     )}
                   >
@@ -554,7 +562,7 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
   return (
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
       <div className="hidden border-r border-line bg-canvas lg:block">
-        <aside className="sticky top-0 flex h-dvh flex-col gap-6 p-4">
+        <aside className="sticky top-0 flex h-dvh flex-col gap-5 p-4">
           <Link href="/yonetim/" aria-label="Yönetim paneli ana sayfa" className="flex flex-col items-start gap-2 px-2 pt-1">
             <Logo size="sm" label="" />
             <span className="rounded border border-line px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-subtle">

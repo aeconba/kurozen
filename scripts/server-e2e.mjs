@@ -307,6 +307,20 @@ await step("Satıcı çıkış yapınca teklifler bu tarayıcıdan gider, bağla
   await visible(page.getByRole("region", { name: "Teklifin hangi adımda" }).getByText("Gönderildi"));
 });
 
+await step("Ayarlar: iletişim kaydedilir, olay anahtarı değiştirilir", async () => {
+  const { page, go } = admin;
+  await go("/yonetim/ayarlar/");
+  await page.getByLabel("WhatsApp numarası").fill("905321234567");
+  await page.getByRole("button", { name: "İletişimi kaydet" }).click();
+  await visible(page.getByText("İletişim bilgileri kaydedildi"));
+  await page.getByRole("checkbox", { name: "Teklif alındı: e-posta" }).click();
+  await page.getByRole("button", { name: "Bildirimleri kaydet" }).click();
+  await visible(page.getByText("Bildirim ayarları kaydedildi"));
+  await page.reload({ waitUntil: "networkidle" });
+  if (await page.getByRole("checkbox", { name: "Teklif alındı: e-posta" }).isChecked()) throw new Error("olay ayarı kaydedilmedi");
+  if ((await page.getByLabel("WhatsApp numarası").inputValue()) !== "905321234567") throw new Error("WhatsApp kaydedilmedi");
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");
