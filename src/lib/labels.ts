@@ -1,4 +1,4 @@
-import type { CategoryGroup, ListingCategory, ListingCondition, ListingStatus, OfferStatus } from "./types";
+import type { BuildUsage, CategoryGroup, ListingCategory, ListingCondition, ListingStatus, OfferStatus } from "./types";
 
 export const offerStatusLabel: Record<OfferStatus, string> = {
   inceleniyor: "İnceleniyor",
@@ -96,6 +96,15 @@ const priceFormatter = new Intl.NumberFormat("tr-TR", {
 });
 
 export const formatPrice = (value: number) => priceFormatter.format(value);
+
+export const buildUsageLabels: Record<BuildUsage, string> = {
+  oyun: "Oyun",
+  yayin: "Yayın ve içerik üretimi",
+  ofis: "Ofis ve okul",
+  tasarim: "Tasarım ve render",
+  yazilim: "Yazılım geliştirme",
+  diger: "Diğer",
+};
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric" });
 const dateTimeFormatter = new Intl.DateTimeFormat("tr-TR", {

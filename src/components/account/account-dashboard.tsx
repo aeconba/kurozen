@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { setMarketingConsent, useDb, useMarketingConsents, type Session } from "@/lib/client-store";
-import { interestsOf, offersOf } from "@/lib/domain";
+import { buildsOf, interestsOf, offersOf } from "@/lib/domain";
 import { serverMode } from "@/lib/api";
 import { formatDate, formatDateTime, formatPrice, offerStatuses, offerStatusLabel } from "@/lib/labels";
 import { signOutWithTransition } from "@/lib/sign-out";
@@ -26,11 +26,13 @@ import { useSmsEnabled } from "@/lib/server-config";
 import { EmailPanel } from "./email-panel";
 import { MyAlerts } from "./my-alerts";
 import { MyInterests } from "./my-interests";
+import { MyBuilds } from "../builds/my-builds";
 
 const sections = [
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
   { href: "#parca-taleplerim", label: "Parça talepleri" },
   { href: "#ilgilerim", label: "İlgilendiğim ilanlar" },
+  { href: "#sistem-taleplerim", label: "Sistem taleplerim" },
   { href: "#profil", label: "Profil ve izinler" },
 ];
 
@@ -255,9 +257,12 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
     offers?.forEach((offer) => (result[offer.status] += 1));
     return result;
   }, [offers]);
-  // "İlgilendiğim ilanlar" appears only when there is something in it, and so does its menu link.
+  // "İlgilendiğim ilanlar" and "Sistem taleplerim" appear only when there is something in them, and so do their menu links.
   const hasInterests = db ? (serverMode ? db.interests.length > 0 : interestsOf(db, session.phone).length > 0) : false;
-  const menu = sections.filter((section) => section.href !== "#ilgilerim" || hasInterests);
+  const hasBuilds = db ? (serverMode ? db.builds.length > 0 : buildsOf(db, session.phone).length > 0) : false;
+  const menu = sections.filter(
+    (section) => (section.href !== "#ilgilerim" || hasInterests) && (section.href !== "#sistem-taleplerim" || hasBuilds),
+  );
   const waiting = offers?.filter((offer) => offer.status === "bilgi-bekleniyor") ?? [];
   const priced = offers?.filter((offer) => offer.status === "teklif-verildi") ?? [];
   const visible = offers?.filter((offer) => !filter || offer.status === filter) ?? [];
@@ -367,6 +372,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
 
           <MyPartRequests phone={session.phone} />
           <MyInterests phone={session.phone} />
+          <MyBuilds phone={session.phone} />
           <MyAlerts phone={session.phone} />
         </div>
 

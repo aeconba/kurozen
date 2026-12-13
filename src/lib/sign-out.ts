@@ -28,7 +28,7 @@ export const clearDemoSession = () => {
   clearAlertKeys();
   // The confirmed e-mail goes as well, so the next person cannot add that address to their own records.
   clearEmailProof();
-  updateServerDb((db) => ({ ...db, offers: [], requests: [] }));
+  updateServerDb((db) => ({ ...db, offers: [], requests: [], interests: [], builds: [] }));
   // Ends the SMS sign-in on the server too (the cookie is HttpOnly, so only the server can remove it).
   if (serverMode) void apiPost("customer/logout").catch(() => undefined);
   signOut();

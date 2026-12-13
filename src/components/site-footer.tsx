@@ -34,6 +34,7 @@ const columns = [
     links: [
       { href: "/sistemini-sat/", label: "Sistemini Sat" },
       { href: "/parca-talebi/", label: "Parça Talebi Bırak" },
+      { href: "/sistem-topla/", label: "Bana Sistem Topla" },
       { href: "/#nasil-isler", label: "Nasıl İşler?" },
       { href: "/#sss", label: "Sık Sorulan Sorular" },
     ],
@@ -43,7 +44,8 @@ const columns = [
     links: [
       { href: "/giris/", label: "Giriş Yap" },
       { href: "/hesabim/", label: "Tekliflerim" },
-      { href: "/hesabim/", label: "Parça Taleplerim" },
+      { href: "/hesabim/#parca-taleplerim", label: "Parça Taleplerim" },
+      { href: "/hesabim/#sistem-taleplerim", label: "Sistem Taleplerim" },
     ],
   },
   {

@@ -3,6 +3,7 @@
 import {
   Boxes,
   CornerDownLeft,
+  Cpu,
   FileText,
   Inbox,
   LayoutDashboard,
@@ -82,6 +83,13 @@ const pages: Entry[] = [
     title: "Parça talepleri",
     href: "/yonetim/talepler/",
     icon: PackageSearch,
+  },
+  {
+    id: "p-sistem",
+    group: "Sayfalar",
+    title: "Sistem talepleri",
+    href: "/yonetim/sistem/",
+    icon: Cpu,
   },
   ...(serverMode
     ? [

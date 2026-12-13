@@ -514,6 +514,59 @@ await step("Görme zamanı: ziyaretçi seçer, yönetici onaylar, Hesabım'da g�
   await shotBoth(page, "hesabim-ilgilerim", section);
 });
 
+let buildLinkPath = "";
+await step("Sistem topla: takip bağlantısı başka cihazda açılır, anahtarsız açılmaz", async () => {
+  const { page, go } = visitor;
+  await go("/sistem-topla/");
+  await page.getByLabel("Bütçen (₺)").fill("42000");
+  await page.getByRole("radio", { name: "Yayın ve içerik üretimi" }).check();
+  await page.getByLabel("Adın").fill("Yayıncı Kişi");
+  await page.getByLabel("Cep telefonu").fill("0533 222 33 44");
+  await page.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
+  await shotBoth(page, "sistem-topla-form", page.locator("main"));
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(page.getByRole("heading", { name: "Talebin alındı" }));
+  if (await page.getByText("Demo sürüm").count()) throw new Error("demo uyarısı görünüyor");
+  const link = await page.getByLabel("Takip bağlantısı").inputValue();
+  if (!/\/hesabim\/sistem\/\?id=[^&]+&k=/.test(link)) throw new Error(`takip bağlantısı beklenmedik: ${link}`);
+  const other = await open({ width: 390, height: 844 });
+  const target = new URL(link);
+  buildLinkPath = `${target.pathname}${target.search}`;
+  await other.go(buildLinkPath);
+  await visible(other.page.getByText("₺42.000"));
+  await visible(other.page.getByText("Önerimizi hazırlıyoruz."));
+  await shotBoth(other.page, "sistem-takip", other.page.locator("main"));
+  const stranger = await open();
+  await stranger.go(`${target.pathname}?id=${target.searchParams.get("id")}`);
+  await visible(stranger.page.getByText("Talep bulunamadı"));
+  if (await stranger.page.getByText("₺42.000").count()) throw new Error("anahtarsız talep açıldı");
+  await other.context.close();
+  await stranger.context.close();
+  await admin.go("/yonetim/sistem/");
+  await visible(admin.page.locator("article", { hasText: "Yayıncı Kişi" }));
+  await shotBoth(admin.page, "yonetim-sistem", admin.page.locator("article", { hasText: "Yayıncı Kişi" }));
+});
+
+await step("Sistem topla: yönetici öneri yazar, müşteri öneriyi ve ilanı görür", async () => {
+  const card = admin.page.locator("article", { hasText: "Yayıncı Kişi" });
+  await card.getByRole("button", { name: "Öneri yaz" }).click();
+  await card.getByLabel("Öneri metni").fill("Yayın için dengeli bir sistem.\nEkran kartı bu ilandan.");
+  const pick = card.getByRole("checkbox", { name: / · ₺/ }).first();
+  const picked = ((await pick.getAttribute("aria-label")) ?? "").split(" · ")[0];
+  await pick.check();
+  await shotBoth(admin.page, "yonetim-sistem-oneri", card);
+  await card.getByRole("button", { name: "Öneriyi gönder" }).click();
+  await saved(admin.page);
+  await visible(card.getByText("Öneri gönderildi"));
+  // The visitor signed out earlier, so the request is opened from its tracking link, on a fresh device.
+  const { page, go, context } = await open({ width: 390, height: 844 });
+  await go(buildLinkPath);
+  await visible(page.getByText("Yayın için dengeli bir sistem."));
+  await visible(page.getByRole("link", { name: picked }));
+  await shotBoth(page, "sistem-oneri", page.locator("main"));
+  await context.close();
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");

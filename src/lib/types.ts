@@ -178,6 +178,33 @@ export type PartRequest = {
 /** Per-listing counters. Only real events are counted; nothing is seeded. */
 export type ListingStats = { views: number; favorites: number };
 
+/** "Bana sistem topla": what the computer is for. */
+export type BuildUsage = "oyun" | "yayin" | "ofis" | "tasarim" | "yazilim" | "diger";
+
+/** The admin's answer: a short text and up to six listings. `at` changes each time it is sent. */
+export type BuildProposal = { text: string; listingIds: string[]; at: string };
+
+/** A listing in a proposal as the customer sees it now (sold ones stay with a label, removed ones drop out). */
+export type BuildProposalListing = { id: string; title: string; price: number; status: ListingStatus };
+
+export type BuildRequest = {
+  id: string;
+  budget: number;
+  usage: BuildUsage;
+  apps: string;
+  includeMonitor: boolean;
+  includePeripherals: boolean;
+  note: string;
+  name: string;
+  phone: string;
+  createdAt: string;
+  handled: boolean;
+  phoneVerified?: boolean;
+  proposal?: BuildProposal;
+  /** Server build, customer view only: the proposal's listings as they are now. */
+  proposalListings?: BuildProposalListing[];
+};
+
 export type Db = {
   version: 1;
   offerSeq: number;
@@ -185,6 +212,7 @@ export type Db = {
   offers: Offer[];
   interests: Interest[];
   requests: PartRequest[];
+  builds: BuildRequest[];
   /** Keyed by listing id. */
   stats: Record<string, ListingStats>;
 };

@@ -4,9 +4,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost, errorText } from "./api";
 import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo } from "./client-store";
 import { emptyDb } from "./domain";
-import { forgetInterests, forgetOffers, forgetRequest, readMyRecords } from "./my-records";
+import { forgetBuilds, forgetInterests, forgetOffers, forgetRequest, readMyRecords } from "./my-records";
 import { loadServerConfig } from "./server-config";
-import type { Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
+import type { BuildProposalListing, BuildRequest, Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
 
 /**
  * The server build's data. It keeps the same `Db` shape the pages already use, so every screen reads it
@@ -75,6 +75,7 @@ type Snapshot = {
   offers: Offer[];
   interests: Interest[];
   requests: PartRequest[];
+  builds?: BuildRequest[];
   versions: Record<string, number>;
   offerSeq: number;
   meta?: ServerMeta;
@@ -99,9 +100,25 @@ type CustomerRecords = {
   missingOffers: string[];
   missingRequests: string[];
   missingInterests: string[];
+  builds: CustomerBuild[];
+  missingBuilds: string[];
 };
 
-type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[] };
+/** The customer's view of a build request: no number; the proposal's listings as they are now. */
+type CustomerBuild = Omit<BuildRequest, "phone" | "handled" | "proposal" | "proposalListings"> & {
+  proposal?: { text: string; at: string; listings: BuildProposalListing[] };
+};
+
+type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[]; builds: BuildRequest[] };
+
+export const customerBuild = ({ proposal, ...view }: CustomerBuild): BuildRequest => ({
+  phone: "",
+  handled: false,
+  ...view,
+  ...(proposal
+    ? { proposal: { text: proposal.text, at: proposal.at, listingIds: proposal.listings.map((item) => item.id) }, proposalListings: proposal.listings }
+    : {}),
+});
 
 /** Fills the fields the customer's view leaves out, so screens can use the usual `Interest` shape. */
 export const customerInterest = (view: CustomerRecords["interests"][number]): Interest => ({ name: "", phone: "", message: "", handled: false, ...view });
@@ -118,13 +135,17 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
   const offers = Object.entries(offerKeys).map(([id, key]) => ({ id, key }));
   const requests = mine.requests.map(({ request, key }) => ({ id: request.id, key }));
   const interests = Object.entries(mine.interests).map(([id, key]) => ({ id, key }));
-  if (!offers.length && !requests.length && !interests.length && !(config.sms && getSession())) return { offers: [], requests: [], interests: [] };
+  const builds = Object.entries(mine.builds).map(([id, key]) => ({ id, key }));
+  if (!offers.length && !requests.length && !interests.length && !builds.length && !(config.sms && getSession())) {
+    return { offers: [], requests: [], interests: [], builds: [] };
+  }
   try {
-    const result = await apiPost<CustomerRecords>("customer/records", { offers, requests, interests });
+    const result = await apiPost<CustomerRecords>("customer/records", { offers, requests, interests, builds });
     // Records removed on the server, or keys that no longer match, are dropped from this browser.
     if (result.missingOffers.length) forgetOffers(result.missingOffers);
     result.missingRequests.forEach(forgetRequest);
     if (result.missingInterests?.length) forgetInterests(result.missingInterests);
+    if (result.missingBuilds?.length) forgetBuilds(result.missingBuilds);
     if (config.sms) {
       const session = getSession();
       if (result.customer && session?.phone !== result.customer) signIn(result.customer);
@@ -134,9 +155,10 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
       offers: result.offers.map((offer) => keyedOffer(offer, offerKeys[offer.id] ?? "")),
       requests: result.requests,
       interests: (result.interests ?? []).map(customerInterest),
+      builds: (result.builds ?? []).map(customerBuild),
     };
   } catch {
-    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [] };
+    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [], builds: [] };
   }
 };
 
@@ -144,13 +166,13 @@ const loadScope = async (scope: Scope) => {
   if (scope === "admin") {
     const { meta, ...snapshot } = await apiGet<Snapshot>("admin/snapshot");
     return {
-      db: { ...emptyDb(), ...snapshot, version: 1 as const, stats: {} },
+      db: { ...emptyDb(), ...snapshot, builds: snapshot.builds ?? [], version: 1 as const, stats: {} },
       versions: snapshot.versions,
       meta: meta ?? null,
     };
   }
-  const [{ listings }, { offers, requests, interests }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
-  return { db: { ...emptyDb(), listings, offers, requests, interests }, versions: {}, meta: null };
+  const [{ listings }, { offers, requests, interests, builds }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
+  return { db: { ...emptyDb(), listings, offers, requests, interests, builds }, versions: {}, meta: null };
 };
 
 const load = (scope: Scope): Promise<void> => {
@@ -237,14 +259,15 @@ export const updateServerDb = (update: (db: Db) => Db) => {
 
 /* ---------------------------------- Admin --------------------------------- */
 
-type Kind = "listing" | "offer" | "interest" | "request";
+type Kind = "listing" | "offer" | "interest" | "request" | "build-request";
 type Change = { kind: Kind; id: string; op: "put" | "delete"; data?: unknown };
 
-const collections: Array<[Kind, "listings" | "offers" | "interests" | "requests"]> = [
+const collections: Array<[Kind, "listings" | "offers" | "interests" | "requests" | "builds"]> = [
   ["listing", "listings"],
   ["offer", "offers"],
   ["interest", "interests"],
   ["request", "requests"],
+  ["build-request", "builds"],
 ];
 
 /** Records added, changed or removed between two states. Unchanged records keep their object identity. */

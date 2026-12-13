@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   addInterest,
+  addBuildRequest,
+  deleteBuildRequest,
+  setBuildProposal,
+  setBuildHandled,
+  buildsOf,
   tradeDifference,
   tradeInfo,
   confirmVisit,
@@ -488,6 +493,50 @@ describe("trade offers", () => {
       difference: null,
     });
     expect(tradeInfo(trade, null, 15000)).toEqual({ title: "RTX 3070 (kayıttaki)", price: 20000, available: false, difference: null });
+  });
+});
+
+describe("build requests", () => {
+  const input = (id: string, phone: string) => ({
+    id,
+    budget: 30000,
+    usage: "oyun" as const,
+    apps: " Valorant ",
+    includeMonitor: false,
+    includePeripherals: true,
+    note: "",
+    name: " Deniz ",
+    phone,
+    now: "2026-12-13T10:00:00.000Z",
+  });
+  const two = () => addBuildRequest(addBuildRequest(emptyDb(), input("s1", "5321112233")), input("s2", "5329998877"));
+
+  it("stores a request trimmed and waiting", () => {
+    expect(two().builds.find((build) => build.id === "s1")).toMatchObject({ apps: "Valorant", name: "Deniz", handled: false, createdAt: "2026-12-13T10:00:00.000Z" });
+  });
+
+  it("writes a proposal: trimmed text, its time, at most 6 listings", () => {
+    const next = setBuildProposal(two(), "s1", { text: "  Öneri metni \n", listingIds: ["a", "b", "c", "d", "e", "f", "g"] }, "2026-12-14T09:00:00.000Z");
+    expect(next.builds.find((build) => build.id === "s1")?.proposal).toEqual({
+      text: "Öneri metni",
+      listingIds: ["a", "b", "c", "d", "e", "f"],
+      at: "2026-12-14T09:00:00.000Z",
+    });
+    expect(next.builds.find((build) => build.id === "s2")?.proposal).toBeUndefined();
+  });
+
+  it("marks handled and lists a phone's own requests", () => {
+    expect(setBuildHandled(two(), "s2", true).builds.find((build) => build.id === "s2")?.handled).toBe(true);
+    expect(buildsOf(two(), "5321112233").map((build) => build.id)).toEqual(["s1"]);
+  });
+
+  it("deletes one request and keeps the others", () => {
+    expect(deleteBuildRequest(two(), "s1").builds.map((build) => build.id)).toEqual(["s2"]);
+  });
+
+  it("upgrades data saved before build requests existed", () => {
+    const old = { ...emptyDb(), builds: undefined } as unknown as Db;
+    expect(upgradeDb(old).builds).toEqual([]);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  Cpu,
   Menu,
   MessageSquareHeart,
   MessagesSquare,
@@ -88,6 +89,7 @@ const useCounts = () => {
     offers: db.offers.filter((offer) => offer.status === "inceleniyor").length,
     interests: db.interests.filter((interest) => !interest.handled).length,
     requests: db.requests.filter((request) => !request.handled).length,
+    builds: db.builds.filter((build) => !build.handled).length,
     messages,
   };
 };
@@ -99,7 +101,7 @@ type NavItem = {
   key: string;
   exact?: boolean;
   also?: string;
-  count?: "offers" | "interests" | "requests" | "messages";
+  count?: "offers" | "interests" | "requests" | "builds" | "messages";
 };
 
 const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }> = [
@@ -157,6 +159,13 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         icon: PackageSearch,
         key: "p",
         count: "requests",
+      },
+      {
+        href: "/yonetim/sistem/",
+        label: "Sistem talepleri",
+        icon: Cpu,
+        key: "y",
+        count: "builds",
       },
     ],
   },
@@ -221,6 +230,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["G", "S"], label: "Stok" },
   { keys: ["G", "B"], label: "İlgi bildirimleri" },
   { keys: ["G", "P"], label: "Parça talepleri" },
+  { keys: ["G", "Y"], label: "Sistem talepleri" },
   ...(serverMode
     ? [
         { keys: ["G", "M"], label: "Mesajlar" },

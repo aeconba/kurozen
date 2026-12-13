@@ -17,6 +17,9 @@ import type {
   ListingStats,
   PartRequest,
   Photo,
+  BuildRequest,
+  BuildProposalListing,
+  BuildUsage,
 } from "./types";
 import type { VisitTime } from "./visits";
 
@@ -27,6 +30,7 @@ export const emptyDb = (): Db => ({
   offers: [],
   interests: [],
   requests: [],
+  builds: [],
   stats: {},
 });
 
@@ -45,6 +49,7 @@ export const upgradeDb = (db: Db): Db => ({
   ...db,
   listings: db.listings.map(upgradePhotos),
   requests: Array.isArray(db.requests) ? db.requests : [],
+  builds: Array.isArray(db.builds) ? db.builds : [],
   stats: db.stats && typeof db.stats === "object" ? db.stats : {},
 });
 
@@ -574,6 +579,73 @@ export const proposeVisit = (db: Db, interestId: string, time: VisitTime, now: s
 /** A phone number's own interests, newest first (demo build: the signed-in visitor's). */
 export const interestsOf = (db: Db, phone: string): Interest[] =>
   db.interests.filter((interest) => interest.phone === phone).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/* ----------------------------- Build requests ------------------------------ */
+
+export const BUILD_MIN_BUDGET = 1000;
+export const BUILD_MAX_BUDGET = 10_000_000;
+export const BUILD_PROPOSAL_MAX = 2000;
+export const BUILD_PROPOSAL_LISTINGS = 6;
+
+type BuildRequestInput = {
+  id: string;
+  budget: number;
+  usage: BuildUsage;
+  apps: string;
+  includeMonitor: boolean;
+  includePeripherals: boolean;
+  note: string;
+  name: string;
+  phone: string;
+  now: string;
+};
+
+export const addBuildRequest = (db: Db, input: BuildRequestInput): Db => {
+  const { now, ...rest } = input;
+  const build: BuildRequest = { ...rest, apps: rest.apps.trim(), note: rest.note.trim(), name: rest.name.trim(), createdAt: now, handled: false };
+  return { ...db, builds: [build, ...db.builds] };
+};
+
+/** Writes (or rewrites) the admin's proposal; sending again updates the text and the time. */
+export const setBuildProposal = (db: Db, id: string, proposal: { text: string; listingIds: string[] }, now: string): Db => ({
+  ...db,
+  builds: db.builds.map((build) =>
+    build.id === id
+      ? {
+          ...build,
+          proposal: {
+            text: proposal.text.trim().slice(0, BUILD_PROPOSAL_MAX),
+            listingIds: [...new Set(proposal.listingIds)].slice(0, BUILD_PROPOSAL_LISTINGS),
+            at: now,
+          },
+        }
+      : build,
+  ),
+});
+
+export const setBuildHandled = (db: Db, id: string, handled: boolean): Db => ({
+  ...db,
+  builds: db.builds.map((build) => (build.id === id ? { ...build, handled } : build)),
+});
+
+export const deleteBuildRequest = (db: Db, id: string): Db => ({
+  ...db,
+  builds: db.builds.filter((build) => build.id !== id),
+});
+
+/** A phone number's own build requests, newest first (demo build: the signed-in visitor's). */
+export const buildsOf = (db: Db, phone: string): BuildRequest[] =>
+  db.builds.filter((build) => build.phone === phone).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+/** The proposal's listings as they are now: from the server's view, or (demo) from this browser's listings. */
+export const proposalListings = (db: Db, build: BuildRequest): BuildProposalListing[] => {
+  if (build.proposalListings) return build.proposalListings;
+  return (build.proposal?.listingIds ?? []).flatMap((id) => {
+    const listing = db.listings.find((item) => item.id === id);
+    if (!listing || !["yayinda", "rezerve", "satildi"].includes(listing.status)) return [];
+    return [{ id: listing.id, title: listing.title, price: listing.price, status: listing.status }];
+  });
+};
 
 /* ------------------------------ Part requests ------------------------------ */
 

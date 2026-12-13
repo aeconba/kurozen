@@ -596,6 +596,46 @@ await step("Parça talebi: hesapta görünür, yönetimde listelenir ve işaretl
   await expectVisible(page.getByText("Parça talebin yok"));
 });
 
+await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi görür", async () => {
+  await go("/sistem-topla/");
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Bana sistem topla" }));
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await expectVisible(page.getByText("Bütçeyi rakamla yaz, en az ₺1.000."));
+  await page.getByLabel("Bütçen (₺)").fill("30000");
+  await page.getByRole("radio", { name: "Oyun" }).check();
+  await page.getByLabel(/Oynadığın oyunlar/).fill("Valorant, CS2");
+  for (const name of ["Monitör de dahil olsun", "Klavye, mouse gibi çevre birimleri de dahil olsun"]) {
+    if (await page.getByRole("checkbox", { name }).isChecked()) throw new Error(`${name} önceden işaretli`);
+  }
+  await page.getByLabel("Adın").fill("Sistem Sahibi");
+  await page.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
+  await page.getByRole("button", { name: "Talebi gönder" }).click();
+  await expectVisible(page.getByRole("heading", { name: "Talebin alındı" }));
+
+  await go("/hesabim/");
+  const mine = page.locator("#sistem-taleplerim");
+  await expectVisible(mine.getByRole("heading", { name: "Sistem taleplerim" }));
+  await expectVisible(mine.getByText("Önerimizi hazırlıyoruz."));
+
+  await go("/yonetim/sistem/");
+  const card = page.locator("article", { hasText: "Sistem Sahibi" });
+  await expectVisible(card.getByText("₺30.000"));
+  await card.getByRole("button", { name: "Öneri yaz" }).click();
+  await card.getByLabel("Öneri metni").fill("Bütçene uygun bir oyun sistemi.\nİlk ilan işlemci için.");
+  const pick = card.getByRole("checkbox", { name: / · ₺/ }).first();
+  const picked = ((await pick.getAttribute("aria-label")) ?? "").split(" · ")[0];
+  await pick.check();
+  await card.getByRole("button", { name: "Öneriyi gönder" }).click();
+  await expectVisible(card.getByText("Öneri gönderildi"));
+
+  await go("/hesabim/");
+  await page.locator("#sistem-taleplerim").getByRole("link", { name: /₺30\.000/ }).click();
+  await page.waitForURL(/\/hesabim\/sistem\/\?id=/);
+  await expectVisible(page.getByText("Bütçene uygun bir oyun sistemi."));
+  await expectVisible(page.getByText("İlk ilan işlemci için."));
+  await expectVisible(page.getByRole("link", { name: picked }));
+});
+
 await step("Mobil menü açılır, Escape ile kapanır", async () => {
   await page.setViewportSize({ width: 375, height: 800 });
   await go("/");
@@ -611,7 +651,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

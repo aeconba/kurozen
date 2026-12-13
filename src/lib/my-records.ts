@@ -4,7 +4,7 @@ import type { PartRequest } from "./types";
 
 /**
  * In the server build a customer has no account: the server hands back a secret key for each offer, part
- * request and interest, and this browser keeps them. Whoever holds a key (this browser, or the saved link) can follow that
+ * request, interest and build request, and this browser keeps them. Whoever holds a key (this browser, or the saved link) can follow that
  * record; nobody can list other people's records by phone number.
  */
 const KEY = "kurozen:kayitlarim";
@@ -14,9 +14,13 @@ export type MyRecords = {
   requests: Array<{ request: PartRequest; key: string }>;
   /** Interest id → key, for "İlgilendiğim ilanlar". */
   interests: Record<string, string>;
+  /** Build request id → key, for "Sistem taleplerim". */
+  builds: Record<string, string>;
 };
 
-const empty = (): MyRecords => ({ offers: {}, requests: [], interests: {} });
+const isKeyMap = (value: unknown): value is Record<string, string> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const empty = (): MyRecords => ({ offers: {}, requests: [], interests: {}, builds: {} });
 
 export const readMyRecords = (): MyRecords => {
   try {
@@ -24,7 +28,8 @@ export const readMyRecords = (): MyRecords => {
     return {
       offers: parsed?.offers && typeof parsed.offers === "object" ? parsed.offers : {},
       requests: Array.isArray(parsed?.requests) ? parsed.requests : [],
-      interests: parsed?.interests && typeof parsed.interests === "object" && !Array.isArray(parsed.interests) ? parsed.interests : {},
+      interests: isKeyMap(parsed?.interests) ? parsed.interests : {},
+      builds: isKeyMap(parsed?.builds) ? parsed.builds : {},
     };
   } catch {
     return empty();
@@ -73,6 +78,18 @@ export const forgetInterests = (ids: string[]) => {
   write({ ...records, interests });
 };
 
+export const rememberBuild = (id: string, key: string) => {
+  const records = readMyRecords();
+  write({ ...records, builds: { ...records.builds, [id]: key } });
+};
+
+export const forgetBuilds = (ids: string[]) => {
+  const records = readMyRecords();
+  const builds = { ...records.builds };
+  for (const id of ids) delete builds[id];
+  write({ ...records, builds });
+};
+
 export const clearMyRecords = () => {
   try {
     window.localStorage.removeItem(KEY);
@@ -84,3 +101,7 @@ export const clearMyRecords = () => {
 /** The link that opens an offer on any device. */
 export const offerLink = (id: string, key: string) =>
   `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/hesabim/teklif/?id=${encodeURIComponent(id)}&k=${encodeURIComponent(key)}`;
+
+/** The link that opens a build request ("Bana sistem topla") on any device. */
+export const buildLink = (id: string, key: string) =>
+  `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/hesabim/sistem/?id=${encodeURIComponent(id)}&k=${encodeURIComponent(key)}`;
