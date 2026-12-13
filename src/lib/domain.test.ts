@@ -31,6 +31,7 @@ import {
 import { seedDb } from "./seed";
 import { emptyOfferFields } from "./validation";
 import type { Db } from "./types";
+import type { ListingQuery } from "./domain";
 
 const fields = { ...emptyOfferFields(), title: "Oyun PC", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB", usage: "Az", expectedPrice: "20.000" };
 
@@ -318,3 +319,53 @@ describe("listing stats", () => {
     expect(upgradeDb(old).stats).toEqual({});
   });
 });
+
+describe("attribute filters", () => {
+  const laptop = (id: string, title: string, attributes: ListingInput["attributes"], price = 20000) =>
+    ({ id, input: listingInput({ title, category: "dizustu", price, attributes }) });
+  const build = () => {
+    let db = emptyDb();
+    const items = [
+      laptop("l8", "Dizüstü 8", { ramGb: 8, os: "Windows 11", touchscreen: false }),
+      laptop("l16", "Dizüstü 16", { ramGb: 16, os: "Windows 11", touchscreen: true, cpuModel: "MacBook Pro M2 Pro" }),
+      laptop("l32", "Dizüstü 32", { ramGb: 32, os: "Linux", touchscreen: true }),
+      laptop("lnone", "Dizüstü bilgisiz", undefined),
+    ];
+    items.forEach((item, index) => {
+      db = saveListing(db, { ...item, now: `2026-12-0${index + 1}T10:00:00.000Z` }).db;
+    });
+    return db;
+  };
+  const query = (attributes: ListingQuery["attributes"], extra: Partial<ListingQuery> = {}): ListingQuery => ({
+    ...emptyListingQuery, categories: ["dizustu"], attributes, ...extra,
+  });
+  const ids = (db: Db, q: ListingQuery) => queryListings(db.listings, q).map((l) => l.id).sort();
+
+  it("drops listings without the value and counts them as missing", () => {
+    const db = build();
+    const q = query({ touchscreen: { kind: "boolean" } });
+    expect(ids(db, q)).toEqual(["l16", "l32"]);
+    expect(listingFacets(db.listings, q).missing).toBe(1);
+    expect(listingFacets(db.listings, query({})).missing).toBe(0);
+  });
+
+  it("counts select options with every other filter but its own", () => {
+    const db = build();
+    const facets = listingFacets(db.listings, query({ os: { kind: "select", values: ["Linux"] }, touchscreen: { kind: "boolean" } }));
+    expect(facets.attributes.os?.options).toEqual({ "Windows 11": 1, Linux: 1 });
+    expect(facets.attributes.touchscreen?.yes).toBe(1);
+    expect(facets.attributes.ramGb?.range).toEqual({ min: 32, max: 32 });
+  });
+
+  it("includes both ends of a number range", () => {
+    const db = build();
+    expect(ids(db, query({ ramGb: { kind: "number", min: 16, max: null } }))).toEqual(["l16", "l32"]);
+    expect(ids(db, query({ ramGb: { kind: "number", min: 8, max: 16 } }))).toEqual(["l16", "l8"]);
+  });
+
+  it("finds text details in search", () => {
+    const db = build();
+    expect(ids(db, { ...emptyListingQuery, q: "M2 Pro" })).toEqual(["l16"]);
+  });
+});
+

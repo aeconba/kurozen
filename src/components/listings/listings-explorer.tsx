@@ -26,6 +26,7 @@ import { EmptyState } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { CategoryIcon, GroupIcon } from "./category-tiles";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
+import { readAttributeFilters } from "../../lib/listing-filters";
 
 /* --------------------------------- URL state -------------------------------- */
 
@@ -47,9 +48,10 @@ const readQuery = (params: URLSearchParams): ListingQuery => {
   const group = categoryGroups.find((item) => item.id === params.get("grup"));
   const picked = only(list(params.get("kategori")), categories);
   const sort = params.get("sirala");
+  const chosen = picked.length > 0 ? picked : (group?.categories ?? []);
   return {
     q: params.get("q") ?? "",
-    categories: picked.length > 0 ? picked : (group?.categories ?? []),
+    categories: chosen,
     conditions: only(list(params.get("durum")), conditions),
     brands: [...new Set(list(params.get("marka")).map(brandKey).filter(Boolean))].slice(0, 20),
     extras: only(list(params.get("ozellik")), listingExtras),
@@ -58,6 +60,7 @@ const readQuery = (params: URLSearchParams): ListingQuery => {
     availableOnly: params.get("stok") === "hemen",
     includeSold: params.get("satilanlar") === "1",
     sort: sort && sort in sortLabels ? (sort as ListingSort) : "yeni",
+    attributes: readAttributeFilters(params, chosen),
   };
 };
 

@@ -1,3 +1,5 @@
+import { attributeSearchText, fieldsFor } from "./attributes";
+import type { AttributeFilter, AttributeFilters } from "./listing-filters";
 import { categoryLabel } from "./labels";
 import type {
   Db,
@@ -306,6 +308,8 @@ export type ListingQuery = {
   availableOnly: boolean;
   includeSold: boolean;
   sort: ListingSort;
+  /** Category detail filters, keyed by field; only fields of the chosen categories. */
+  attributes: AttributeFilters;
 };
 
 export const emptyListingQuery: ListingQuery = {
@@ -319,6 +323,7 @@ export const emptyListingQuery: ListingQuery = {
   availableOnly: false,
   includeSold: false,
   sort: "yeni",
+  attributes: {},
 };
 
 /** Brands compare without case ("asus" = "ASUS"); spaces are tidied. */
@@ -326,13 +331,28 @@ export const brandKey = (brand: string | undefined) => fold((brand ?? "").trim()
 
 const listingSearchText = (listing: Listing) =>
   fold(
-    [listing.title, listing.summary, listing.brand ?? "", categoryLabel[listing.category], ...listing.specs.map((spec) => spec.value)].join(" "),
+    [
+      listing.title,
+      listing.summary,
+      listing.brand ?? "",
+      categoryLabel[listing.category],
+      ...listing.specs.map((spec) => spec.value),
+      attributeSearchText(listing),
+    ].join(" "),
   );
 
 type Facet = "category" | "condition" | "brand" | "extras";
+type Skip = Facet | { attribute: string };
+
+const attributeMatches = (listing: Listing, key: string, filter: AttributeFilter) => {
+  const value = listing.attributes?.[key];
+  if (filter.kind === "boolean") return value === true;
+  if (filter.kind === "select") return typeof value === "string" && filter.values.includes(value);
+  return typeof value === "number" && (filter.min === null || value >= filter.min) && (filter.max === null || value <= filter.max);
+};
 
 /** Every filter except `skip`, so a facet can count what choosing one of its options would give. */
-const matches = (listing: Listing, query: ListingQuery, words: string[], skip?: Facet) => {
+const matches = (listing: Listing, query: ListingQuery, words: string[], skip?: Skip) => {
   if (listing.status === "satildi" ? !query.includeSold : listing.status !== "yayinda" && listing.status !== "rezerve") return false;
   if (query.availableOnly && listing.status === "rezerve") return false;
   if (skip !== "category" && query.categories.length > 0 && !query.categories.includes(listing.category)) return false;
@@ -341,6 +361,10 @@ const matches = (listing: Listing, query: ListingQuery, words: string[], skip?: 
   if (skip !== "extras" && !query.extras.every((extra) => hasExtra(listing, extra))) return false;
   if (query.minPrice !== null && listing.price < query.minPrice) return false;
   if (query.maxPrice !== null && listing.price > query.maxPrice) return false;
+  for (const [key, filter] of Object.entries(query.attributes)) {
+    if (typeof skip === "object" && skip.attribute === key) continue;
+    if (!attributeMatches(listing, key, filter)) return false;
+  }
   if (words.length === 0) return true;
   const text = listingSearchText(listing);
   return words.every((word) => text.includes(word));
@@ -370,11 +394,37 @@ export type ListingFacets = {
   /** Brands of the matching listings, most listings first; `label` is the most used spelling. */
   brands: Array<{ key: string; label: string; count: number }>;
   extras: Record<ListingExtra, number>;
+  /** Per detail field of the chosen categories, counted with every filter but that field's own. */
+  attributes: Record<string, AttributeFacet>;
+  /** Listings that match everything but lack a value for one of the chosen detail filters. */
+  missing: number;
   /** Lowest and highest price among the matches, ignoring the price filter. */
   price: { min: number; max: number } | null;
 };
 
 /** How many listings each option of each filter would show, given the other filters. */
+export type AttributeFacet = { options?: Record<string, number>; range?: { min: number; max: number } | null; yes?: number };
+
+const attributeFacets = (listings: Listing[], query: ListingQuery, words: string[]) => {
+  const result: Record<string, AttributeFacet> = {};
+  for (const field of fieldsFor(query.categories)) {
+    if (field.type === "text") continue;
+    const pool = listings.filter((listing) => matches(listing, query, words, { attribute: field.key }));
+    const values = pool.map((listing) => listing.attributes?.[field.key]);
+    if (field.type === "select") {
+      const options: Record<string, number> = {};
+      for (const value of values) if (typeof value === "string") options[value] = (options[value] ?? 0) + 1;
+      result[field.key] = { options };
+    } else if (field.type === "number") {
+      const numbers = values.filter((value): value is number => typeof value === "number");
+      result[field.key] = { range: numbers.length > 0 ? { min: Math.min(...numbers), max: Math.max(...numbers) } : null };
+    } else {
+      result[field.key] = { yes: values.filter((value) => value === true).length };
+    }
+  }
+  return result;
+};
+
 export const listingFacets = (listings: Listing[], query: ListingQuery): ListingFacets => {
   const words = searchWords(query.q);
   const categories: ListingFacets["categories"] = {};
@@ -403,6 +453,11 @@ export const listingFacets = (listings: Listing[], query: ListingQuery): Listing
       max = Math.max(max, listing.price);
     }
   }
+  const active = Object.keys(query.attributes);
+  const withoutDetails = { ...query, attributes: {} };
+  const missing = active.length === 0
+    ? 0
+    : listings.filter((listing) => matches(listing, withoutDetails, words) && active.some((key) => listing.attributes?.[key] === undefined)).length;
   // A chosen brand stays listed even when nothing matches any more, so it can be unticked.
   for (const key of query.brands) if (!brands.has(key)) brands.set(key, { count: 0, spellings: new Map([[key, 1]]) });
   return {
@@ -416,6 +471,8 @@ export const listingFacets = (listings: Listing[], query: ListingQuery): Listing
       }))
       .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr")),
     extras,
+    attributes: attributeFacets(listings, query, words),
+    missing,
     price: Number.isFinite(min) ? { min, max } : null,
   };
 };
