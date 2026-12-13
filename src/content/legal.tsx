@@ -71,6 +71,14 @@ const kvkk = (
         yalnızca sayıların tekrar tekrar artırılmasını önlemek için kullanılır, çerez kullanılmaz.
       </li>
       <li>
+        <strong>Hesap güvenliği ve kötüye kullanımın önlenmesi:</strong> hesabına en son hangi bağlantıdan girildiğini
+        ve en son ne zaman sitede olduğunu tutarız. Bağlantı için IP adresinin kendisi değil, gizli bir anahtarla tek yönlü
+        özeti (hash) saklanır. Kötüye kullanım durumunda bir hesap yasaklanabilir; bu durumda o hesabın e-posta adresinin
+        ve telefon numarasının yalnızca tek yönlü özetleri, aynı bilgilerle yeniden kayıt olunmasını önlemek için yasak
+        listesinde tutulur. Son çare olarak bir bağlantının siteye erişimi, IP özeti üzerinden süreli ya da süresiz
+        engellenebilir.
+      </li>
+      <li>
         <strong>Pazarlama:</strong> yalnızca izin verirsen ticari elektronik ileti tercihin.
       </li>
     </ul>
@@ -126,6 +134,12 @@ const kvkk = (
     <p>
       Kişisel verilerin işleme amacının gerektirdiği süre ve ilgili mevzuatta öngörülen süreler boyunca saklanır; süre sonunda
       silinir, yok edilir veya anonim hâle getirilir. Planlanan süreler: <Placeholder value={null} label="saklama süreleri tablosu" />.
+    </p>
+    <p>
+      <strong>Hesabını silme:</strong> hesabını istediğin zaman Hesabım sayfasındaki &ldquo;Hesabımı kalıcı olarak
+      sil&rdquo; düğmesiyle, e-posta adresine gönderilen kodla silebilirsin. Silindiğinde adın, e-posta adresin, telefon
+      numaran, oturumların ve fiyat alarmların silinir. Gönderdiğin teklifler ve talepler, alım satım sürecinin kaydı
+      olarak adın ve numaran olmadan kalır. Hesabın yasaklanmışsa e-posta ve telefon özetleri yasak listesinde kalabilir.
     </p>
 
     <h2>8. Hakların</h2>

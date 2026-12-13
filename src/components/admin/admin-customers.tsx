@@ -27,6 +27,7 @@ type Customer = {
   createdAt: string;
   lastLoginAt: string | null;
   lastSeenAt: string | null;
+  deletedAt: string | null;
   online: boolean;
   status: Status;
   ipBlocked: boolean;
@@ -179,7 +180,11 @@ const CustomerList = () => {
                     <span className="block text-xs text-muted tabular-nums">{customer.phone ? formatPhoneIntl(customer.phone) : "—"}</span>
                   </span>
                   <span className="text-xs text-muted">
-                    {customer.lastSeenAt ? (
+                    {customer.deletedAt ? (
+                      <>
+                        Silindi <RelativeTime iso={customer.deletedAt} />
+                      </>
+                    ) : customer.lastSeenAt ? (
                       <>
                         Son görülme <RelativeTime iso={customer.lastSeenAt} />
                       </>
@@ -311,6 +316,7 @@ const CustomerDetail = ({ id }: { id: string }) => {
           <Info label="Telefon">{customer.phone ? formatPhoneIntl(customer.phone) : "—"}</Info>
           <Info label="Kayıt tarihi">{formatDateTime(customer.createdAt)}</Info>
           <Info label="Son giriş">{customer.lastLoginAt ? formatDateTime(customer.lastLoginAt) : "—"}</Info>
+          {customer.deletedAt && <Info label="Silinme tarihi">{formatDateTime(customer.deletedAt)}</Info>}
           <Info label="Son görülme">{customer.lastSeenAt ? <RelativeTime iso={customer.lastSeenAt} /> : "—"}</Info>
         </dl>
         {deleted && (

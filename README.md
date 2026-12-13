@@ -23,6 +23,7 @@ Diğer komutlar:
 | `npm run build:cpanel` | kurozen.tr için: siteyi PHP API'ye bağlı derler ve `server/api` klasörünü `out/api` içine kopyalar (`config.php` hariç). |
 | `npm run test:api` | `DB_PASS` ortam değişkeniyle, PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
 | `npm run test:api:account` | `DB_PASS` ile, e-posta ayarlı test sunucusunda müşteri hesabını (kayıt, giriş, kod sınırları, kayıtların hesaba bağlanması) ve **her müşteri bildirim senaryosunun** e-postasını sahte SMTP'ye karşı dener. Yalnızca test veritabanında. |
+| `npm run test:api:customers` | `DB_PASS` ile, e-posta ayarlı test sunucusunda hesap silmeyi, panelin Müşteriler listesini, yasaklamayı ve IP engelini dener. Yalnızca test veritabanında. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
 | `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo doğrulama kodu, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
@@ -82,10 +83,27 @@ fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese a
 - Hesap açılınca, bu adresle daha önce doğrulanmış hesapsız kayıtlar hesaba bağlanır.
 - **Hesabım → profil:** ad, e-posta, telefon; ad ve telefon düzenlenebilir. E-posta bildirimleri tek kutuyla kapatılıp
   açılır (giriş kodları her zaman gelir). Ayrı bir e-posta doğrulama bölümü yoktur, çünkü adres kayıtta doğrulanır.
+- **Hesabı silme (v0.14.0):** Hesabım'da Çıkış yap'ın altında **Hesabımı kalıcı olarak sil**. Pencere neyin silineceğini
+  anlatır; **Silme kodunu gönder** düğmesi 10 saniye geri sayar, sonra adrese silme kodu gider; kod girilince hesap
+  silinir. Ad, e-posta, telefon, oturumlar, fiyat alarmları ve iletişim tercihleri silinir; teklif ve talepler işlem
+  geçmişi için "Silinmiş müşteri" adıyla, telefonsuz kalır. Aynı adresle yeniden kayıt olunabilir. Yalnızca canlı
+  sitede vardır (önizleme derlemesinde düğme görünmez).
 - v0.12 ve öncesinin telefonla açılmış oturumları geçersizdir; müşteriler bir kez e-postayla kayıt olur.
 - Hesapsız bırakılan kayıtlar için önceki gibi o kayda özel gizli bir anahtar üretilir ve **takip bağlantısı**
   (`/hesabim/teklif/?id=…&k=…`, `/hesabim/sistem/?id=…&k=…`) gösterilir. Satıcı yönetici dahili notlarını görmez.
   Formlar IP başına günlük sınırlıdır.
+
+**Müşteriler sekmesi (v0.14.0, yalnızca canlı site):** panelde Müşteriler grubunun altında (kısayol `G C`). Dört sayaç
+(kayıtlı, şu an online, hesabını silen, yasaklı), ad / e-posta / telefonla arama, durum filtresi ve bütün müşterilerin
+kayıt bilgileriyle listesi. "Online" son 5 dakikada sitede görülen demektir. Müşteriye tıklayınca kayıt, son giriş, son
+görülme ve siteyle bütün etkileşimleri (teklif, ilgi, parça ve sistem talebi, fiyat alarmı) ilgili sayfaya bağlantıyla
+görünür. Hesabını silenler listede adsız ve adressiz "Silinmiş hesap" olarak kalır.
+- **Yasakla:** açık oturumları kapatır; o e-posta ve telefon numarası (yalnızca özetleri tutulur) bir daha kayıt ve
+  giriş yapamaz. **Yasağı kaldır** ile geri alınır.
+- **IP'yi engelle** (son çare): müşterinin son bağlantısından siteye erişim 1, 7, 30 gün ya da süresiz engellenir.
+  Aynı IP'yi mobil hat, ev ya da iş yeri ağı yüzünden başka müşteriler de paylaşıyor olabilir; panel bunu uyarır.
+  Yönetim paneli ve giriş yapmış yöneticiler engelden etkilenmez. IP'nin kendisi değil özeti tutulur.
+- Yasak, yasak kaldırma, IP engeli ve hesap silme işlem geçmişine yazılır.
 
 **SMS (yalnızca yöneticiler):** v0.13.0'dan beri müşterilere SMS gönderilmez; müşteri telefonu yalnızca iletişim içindir.
 NetGSM bilgileri `config.php`'de varsa ve **SMS** anahtarı açıksa yalnızca yönetici bildirimleri (yeni teklif, yeni ilgi
@@ -252,7 +270,8 @@ doğrulama sunucusuyla canlı olarak denenmedi: anahtarları girdikten sonra bir
 istekte kendiliğinden güncellenir.
 
 **Testler:** `DB_PASS=… npm run test:api` (API), `DB_PASS=… npm run test:api:account` (hesap ve bütün müşteri
-bildirimleri; `config.php`'de sahte SMTP'ye bakan `mail` bölümü), `DB_PASS=… SMS_LOG=… npm run test:api:sms` (SMS açık
+bildirimleri; `config.php`'de sahte SMTP'ye bakan `mail` bölümü), `DB_PASS=… npm run test:api:customers` (hesap silme,
+Müşteriler listesi, yasak ve IP engeli; aynı `mail` bölümü, 60 sn beklemeler yüzünden birkaç dakika sürer), `DB_PASS=… SMS_LOG=… npm run test:api:sms` (SMS açık
 sunucu; `config.php`'de `'sms' => ['provider' => 'log', 'file' => SMS_LOG]`, yalnızca PHP'nin yerel test sunucusunda çalışır) ve `DB_PASS=… npm run e2e:server` (tarayıcıda baştan sona; önce
 `npm run build:cpanel`, test `config.php`'sini `out/api/` içine kopyalayıp `php -S 127.0.0.1:8090 -t out`). İkisi de
 **yalnızca boş bir test veritabanında** çalıştırılır.

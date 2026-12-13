@@ -90,6 +90,7 @@ function customer_row(array $c): array
         'createdAt' => iso($c['created_at']),
         'lastLoginAt' => iso($c['last_login_at']),
         'lastSeenAt' => iso($seen),
+        'deletedAt' => iso($c['deleted_at']),
         'online' => $status === 'active' && $seen !== null && strtotime($seen . ' UTC') > time() - CUSTOMER_ONLINE_SECONDS,
         'status' => $status,
         'ipBlocked' => (bool) $c['ip_blocked'],

@@ -174,7 +174,7 @@ const GONE = "silinecek@ornek.com";
   const row = list?.customers?.find((c) => c.email === BUYER);
   check("kayıtlı müşteri listede, online ve bilgileriyle", row?.online === true && row?.status === "active" && row?.phone === "5341112233" && row?.name === "Alıcı Kişi", JSON.stringify(row));
   const gone = list?.customers?.filter((c) => c.status === "deleted") ?? [];
-  check("silinen hesap listede adsız, adressiz", gone.length === 1 && gone[0].email === null && gone[0].name === "" && gone[0].online === false, JSON.stringify(gone));
+  check("silinen hesap listede adsız, adressiz", gone.length === 1 && gone[0].email === null && gone[0].name === "" && gone[0].online === false && typeof gone[0].deletedAt === "string" && row?.deletedAt === null, JSON.stringify(gone));
   check("silinen adres başka bir satırda kalmadı", !list?.customers?.some((c) => c.email === GONE));
   check("sayaçlar doğru", list?.counts?.total === 1 && list?.counts?.deleted === 1 && list?.counts?.online === 1 && list?.counts?.banned === 0, JSON.stringify(list?.counts));
 
