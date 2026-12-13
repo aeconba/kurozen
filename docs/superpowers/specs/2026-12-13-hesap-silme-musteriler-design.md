@@ -32,7 +32,7 @@
 - Silinen müşterinin kişisel bilgisi gizlice tutulmaz.
 - Hukuki uygunluk garantisi verilmez; KVKK metnine silme ve yasak bilgisi eklenir.
 - Demo sürümde (sunucusuz) Müşteriler sekmesi ve silme yalnızca bu tarayıcının deneme hesapları üzerinde çalışır ya da
-  "sunucu sürümünde" notu gösterir — kurucunun kararı: demo'da silme yerel deneme hesabını siler; Müşteriler sekmesi
+  "sunucu sürümünde" notu gösterir. Geliştiricinin kararı (onaylanmadı, düzeltilebilir): demo'da silme yerel deneme hesabını siler; Müşteriler sekmesi
   demo'da açıklama gösterir.
 
 ## Yaklaşımlar
