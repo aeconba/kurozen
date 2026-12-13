@@ -1,4 +1,4 @@
-import type { OfferFields, Photo } from "@/lib/types";
+import type { OfferFields, OfferTrade, Photo } from "@/lib/types";
 import { formatPrice } from "@/lib/labels";
 import { parsePrice } from "@/lib/validation";
 import { PhotoGallery } from "../admin/photo-gallery";
@@ -30,9 +30,12 @@ export const OfferSummary = ({
   photos,
   zoomable = false,
   hideHeader = false,
+  trade,
 }: {
   fields: OfferFields;
   photos: Photo[];
+  /** Shown before sending: the listing picked for the exchange. */
+  trade?: OfferTrade;
   zoomable?: boolean;
   /** Skip the title / price line when the page already shows them. */
   hideHeader?: boolean;
@@ -59,6 +62,14 @@ export const OfferSummary = ({
           Kutu {fields.hasBox ? "var" : "yok"} · Fatura {fields.hasInvoice ? "var" : "yok"}
         </dd>
       </div>
+      {trade && (
+        <div className="grid gap-1 py-3 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+          <dt className="text-subtle">Takas istenen ilan</dt>
+          <dd>
+            {trade.listingTitle} · {formatPrice(trade.listingPrice)}
+          </dd>
+        </div>
+      )}
     </dl>
     {zoomable && photos.length > 0 && (
       <div>

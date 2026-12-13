@@ -85,6 +85,12 @@ export type OfferEvent = {
   price?: number;
 };
 
+/** The listing a seller wants in exchange: the server's copy from when the offer was sent. */
+export type OfferTrade = { listingId: string; listingTitle: string; listingPrice: number };
+
+/** The exchange listing as it is now (read-only; "yok" once deleted). Price only while it is on sale. */
+export type TradeListing = { title: string; price: number | null; status: ListingStatus | "yok" };
+
 export type Offer = {
   id: string;
   number: string;
@@ -99,6 +105,8 @@ export type Offer = {
   isSample: boolean;
   /** Set by the server when the offer was sent from an SMS-verified session. */
   phoneVerified?: boolean;
+  trade?: OfferTrade;
+  tradeListing?: TradeListing;
 };
 
 export type ListingSpec = { label: string; value: string };

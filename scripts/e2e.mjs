@@ -311,6 +311,58 @@ await step("Yönetim: teklif kabul edilir, satıcı tutarı görür", async () =
 
 const LISTING = "E2E Ekran Kartı RX 6600";
 
+await step("Takaslı teklif: ilan seçilir, fiyat teklifinden sonra fark görünür", async () => {
+  const TRADE_TITLE = "Takaslı Deneme Sistemi";
+  const tl = (value) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(value);
+  await go("/teklif-olustur/");
+  const guide = page.getByRole("region", { name: "Fotoğraf rehberi" });
+  for (const item of ["Şunların net fotoğrafları teklifini hızlandırır:", "Kasa önden ve yan kapağı açık", "Ekran kartının arka yüzü ve etiketi", "Güç kaynağının etiketi", "Sistem bilgisi ekranı", "Seri numarası"]) {
+    await expectVisible(guide.getByText(item, { exact: true }));
+  }
+  await page.getByLabel("Sistem adı veya kısa başlık").fill(TRADE_TITLE);
+  await page.getByLabel("İşlemci").fill("Ryzen 5 3600");
+  await page.getByLabel("Ekran kartı").fill("GTX 1660 Super");
+  await page.getByLabel("RAM", { exact: true }).fill("16 GB DDR4");
+  await page.getByLabel("Depolama").fill("512 GB SSD");
+  await page.getByLabel("Kullanım durumu").fill("İki yıl.");
+  await page.getByLabel("Beklediğin fiyat").fill("15000");
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  const wants = page.getByRole("checkbox", { name: "Bir ilanla takas etmek istiyorum" });
+  if (await wants.isChecked()) throw new Error("takas kutusu önceden işaretli");
+  await wants.check();
+  await page.getByRole("button", { name: "Özeti gör" }).click();
+  await expectVisible(page.getByText("Takas için bir ilan seç.").first());
+  const select = page.getByLabel("Takas istediğin ilan");
+  const label = (await select.locator("option").nth(1).textContent()) ?? "";
+  const [tradeTitle, priceText] = label.split(" · ");
+  const listingPrice = Number(priceText.replace(/\D/g, ""));
+  await select.selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Özeti gör" }).click();
+  await expectVisible(page.getByText(`${tradeTitle} · ${tl(listingPrice)}`));
+  await page.getByRole("button", { name: "Teklifi gönder" }).click();
+  const number = (await page.getByText(/KZ-\d{4}-\d{4}/).first().textContent()).match(/KZ-\d{4}-\d{4}/)[0];
+
+  await go("/hesabim/");
+  await page.getByRole("link", { name: new RegExp(TRADE_TITLE) }).first().click();
+  const sellerTrade = page.getByRole("region", { name: "Takas" });
+  await expectVisible(sellerTrade.getByRole("link", { name: tradeTitle }));
+  await expectVisible(sellerTrade.getByText("Fark, fiyat teklifimiz hazır olunca görünür."));
+
+  await go("/yonetim/teklifler/");
+  await page.getByPlaceholder("No, başlık, bileşen ya da telefon ara").fill(number);
+  await page.getByRole("link", { name: new RegExp(TRADE_TITLE) }).first().click();
+  await page.locator("label", { hasText: "Fiyat teklifi ver" }).click();
+  await page.getByLabel("Teklif ettiğin tutar (₺)").fill("1000");
+  await page.getByRole("button", { name: "Durumu güncelle" }).click();
+  await expectVisible(page.getByRole("region", { name: "Takas" }).getByText(`${tl(listingPrice - 1000)} farkı satıcı öder`));
+
+  await go("/hesabim/");
+  await page.getByRole("link", { name: new RegExp(TRADE_TITLE) }).first().click();
+  await expectVisible(page.getByRole("region", { name: "Takas" }).getByText("Fark (ilan fiyatı − fiyat teklifimiz)"));
+  await expectVisible(page.getByRole("region", { name: "Takas" }).getByText(`${tl(listingPrice - 1000)} farkı sen ödersin`));
+});
+
 await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
   await go("/yonetim/ilan/");
   await page.getByRole("button", { name: "Kaydet" }).first().click();

@@ -10,6 +10,8 @@ import type {
   ListingStatus,
   Offer,
   OfferEvent,
+  OfferTrade,
+  TradeListing,
   OfferFields,
   OfferStatus,
   ListingStats,
@@ -64,6 +66,7 @@ type CreateOfferInput = {
   photos: Photo[];
   now: string;
   isSample?: boolean;
+  trade?: OfferTrade;
 };
 
 export const createOffer = (db: Db, input: CreateOfferInput) => {
@@ -81,8 +84,35 @@ export const createOffer = (db: Db, input: CreateOfferInput) => {
     quotedPrice: null,
     events: [{ id: `${input.id}_e0`, at: input.now, kind: "olusturuldu", status: "inceleniyor" }],
     isSample: input.isSample ?? false,
+    ...(input.trade ? { trade: input.trade } : {}),
   };
   return { db: { ...db, offerSeq: seq, offers: [offer, ...db.offers] }, offer };
+};
+
+/* --------------------------------- Trades --------------------------------- */
+
+/** Listing price − our price offer: positive means the seller pays the rest. No offer yet → no difference. */
+export const tradeDifference = (listingPrice: number, quotedPrice: number | null): number | null =>
+  quotedPrice === null ? null : listingPrice - quotedPrice;
+
+/** What to show about a trade: the live listing where there is one, and a difference only while it is on sale. */
+export const tradeInfo = (trade: OfferTrade, live: TradeListing | null, quotedPrice: number | null) => {
+  const available = live?.status === "yayinda" || live?.status === "rezerve";
+  const price = available && live?.price != null ? live.price : trade.listingPrice;
+  return {
+    title: live?.title || trade.listingTitle,
+    price,
+    available,
+    difference: available ? tradeDifference(price, quotedPrice) : null,
+  };
+};
+
+/** The demo build has no server: it reads the exchange listing from its own data. */
+export const liveTradeListing = (db: Db, trade: OfferTrade): TradeListing | null => {
+  const listing = db.listings.find((item) => item.id === trade.listingId);
+  if (!listing) return null;
+  const onSale = listing.status === "yayinda" || listing.status === "rezerve";
+  return { title: listing.title, price: onSale ? listing.price : null, status: listing.status };
 };
 
 const updateOffer = (db: Db, offerId: string, update: (offer: Offer) => Offer): Db => {

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { mutateDb, useDb, type Session } from "@/lib/client-store";
-import { addSellerReply, decidePriceOffer, sellerTimeline } from "@/lib/domain";
+import { addSellerReply, decidePriceOffer, liveTradeListing, sellerTimeline } from "@/lib/domain";
+import { TradeSummary } from "./trade-summary";
 import { closedBySeller } from "@/lib/offer-progress";
 import { formatDate, formatPrice } from "@/lib/labels";
 import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
@@ -323,6 +324,14 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
         <div className="flex flex-col gap-10">
           {offer.status === "bilgi-bekleniyor" && <ReplyForm offer={offer} session={session} />}
           {ownKey && <TrackingLink id={offer.id} secret={ownKey} />}
+          {offer.trade && (
+            <TradeSummary
+              trade={offer.trade}
+              live={offer.tradeListing ?? liveTradeListing(db, offer.trade)}
+              quotedPrice={offer.quotedPrice}
+              audience="seller"
+            />
+          )}
           <section aria-labelledby="teklif-bilgileri">
             <h2 id="teklif-bilgileri" className="font-display text-xl font-bold">
               Gönderdiğin bileşenler ve fotoğraflar

@@ -503,6 +503,9 @@ function seller_view(array $offer): array
         $events[] = $event;
     }
     $offer['events'] = $events;
+    if (is_array($offer['trade'] ?? null)) {
+        $offer['tradeListing'] = trade_listing($offer['trade']);
+    }
     return $offer;
 }
 
@@ -556,6 +559,7 @@ function offers_create(): array
     if (!is_array($in['photos'] ?? null) || count($in['photos']) < 1) {
         throw new HttpError(422, 'En az bir fotoğraf ekle.');
     }
+    $trade = offer_trade($in['trade'] ?? null);
 
     $pdo = db();
     $pdo->beginTransaction();
@@ -581,6 +585,9 @@ function offers_create(): array
             'isSample' => false,
             'phoneVerified' => $verified,
         ];
+        if ($trade !== null) {
+            $offer['trade'] = $trade;
+        }
         write_record('offer', $id, $offer, null);
         $key = store_key('offer', $id);
         $pdo->commit();
@@ -591,6 +598,37 @@ function offers_create(): array
     notify_event('admin-new-offer', "offer:$id", [], ['number' => $offer['number'], 'title' => $fields['title'], 'link' => admin_offer_link($id)]);
     notify_event('offer-received', "offer:$id", offer_target($offer), offer_vars($offer));
     return ['offer' => seller_view($offer), 'key' => $key, 'email' => attach_email('offer', $id, $email, $in['emailProof'] ?? null)];
+}
+
+/**
+ * The listing a seller wants in exchange. Only a listing on sale can be picked; its title and price are copied
+ * from the listing record, never taken from the form.
+ */
+function offer_trade(mixed $value): ?array
+{
+    if ($value === null) {
+        return null;
+    }
+    $listingId = is_array($value) ? ($value['listingId'] ?? null) : null;
+    $row = is_string($listingId) && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $listingId) === 1 ? fetch_record('listing', $listingId) : null;
+    $listing = $row === null ? null : decode_record($row);
+    if ($listing === null || ($listing['status'] ?? '') !== 'yayinda') {
+        throw new HttpError(422, 'Takas için seçtiğin ilan artık satışta değil. Başka bir ilan seç ya da takası kaldır.');
+    }
+    return ['listingId' => $listingId, 'listingTitle' => (string) ($listing['title'] ?? ''), 'listingPrice' => (int) round(listing_price($listing) ?? 0)];
+}
+
+/** The exchange listing as it is now: its price only while it is on sale; "yok" once deleted. */
+function trade_listing(array $trade): array
+{
+    $row = fetch_record('listing', (string) ($trade['listingId'] ?? ''));
+    if ($row === null) {
+        return ['title' => (string) ($trade['listingTitle'] ?? ''), 'price' => null, 'status' => 'yok'];
+    }
+    $listing = decode_record($row);
+    $status = (string) ($listing['status'] ?? '');
+    $price = in_array($status, ALERT_STATUSES, true) ? listing_price($listing) : null;
+    return ['title' => (string) ($listing['title'] ?? ''), 'price' => $price === null ? null : (int) round($price), 'status' => $status];
 }
 
 /** The customer's own offers, by the keys their browser kept. Unknown or wrong keys are skipped. */

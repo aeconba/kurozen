@@ -393,6 +393,44 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
   await ali.call("admin/settings", { body: { meeting: { days: [], slots: ["aksam"], place: "" } } });
   check("boş gün listesi buluşmayı kapatır", (await guest.call("auth/config")).data.meeting === null);
 }
+// ---- v0.11.0: trade offers (a listing in exchange)
+{
+  const now = new Date().toISOString();
+  const tradeListing = { ...listing, id: "ilan_takas", title: "RX 6800 16 GB", price: 20000, photos: [], status: "yayinda", createdAt: now, updatedAt: now };
+  const soldListing = { ...tradeListing, id: "ilan_takas_satildi", title: "RX 6600", status: "satildi" };
+  await ali.call("admin/sync", {
+    body: { changes: [{ kind: "listing", id: tradeListing.id, op: "put", base: null, data: tradeListing }, { kind: "listing", id: soldListing.id, op: "put", base: null, data: soldListing }] },
+  });
+  const send = async (trade) => {
+    const photo = (await seller.upload(PNG)).data;
+    return seller.call("offers/create", { body: { phone: "5321234567", fields: offerFields, photos: [{ ...photo, alt: "" }], trade } });
+  };
+  const traded = await send({ listingId: tradeListing.id, listingTitle: "Sahte başlık", listingPrice: 1 });
+  check(
+    "takaslı teklif gönderilir; başlık ve fiyat ilan kaydından gelir",
+    traded.status === 200 && JSON.stringify(traded.data.offer.trade) === JSON.stringify({ listingId: "ilan_takas", listingTitle: "RX 6800 16 GB", listingPrice: 20000 })
+      && traded.data.offer.tradeListing?.status === "yayinda" && traded.data.offer.tradeListing.price === 20000,
+    JSON.stringify(traded.data?.offer?.trade ?? traded.data),
+  );
+  const refused = await send({ listingId: soldListing.id });
+  check(
+    "satılmış ilanla takas reddedilir",
+    refused.status === 422 && refused.data.error === "Takas için seçtiğin ilan artık satışta değil. Başka bir ilan seç ya da takası kaldır.",
+    JSON.stringify(refused.data),
+  );
+  check("olmayan ilanla takas reddedilir", (await send({ listingId: "yok_boyle" })).status === 422);
+  const versions = (await ali.call("admin/snapshot")).data.versions;
+  await ali.call("admin/sync", {
+    body: { changes: [{ kind: "listing", id: tradeListing.id, op: "put", base: versions[`listing:${tradeListing.id}`], data: { ...tradeListing, status: "satildi" } }] },
+  });
+  const later = (await seller.call("offers/mine", { body: { items: [{ id: traded.data.offer.id, key: traded.data.key }] } })).data.offers[0];
+  check("ilan satılınca teklifte takas ilanı 'satildi' görünür", later?.tradeListing?.status === "satildi" && later.tradeListing.price === null, JSON.stringify(later?.tradeListing));
+  await ali.call("admin/sync", {
+    body: { changes: [{ kind: "listing", id: tradeListing.id, op: "delete", base: versions[`listing:${tradeListing.id}`] + 1 }, { kind: "listing", id: soldListing.id, op: "delete", base: versions[`listing:${soldListing.id}`] }] },
+  });
+  const removed = (await seller.call("offers/mine", { body: { items: [{ id: traded.data.offer.id, key: traded.data.key }] } })).data.offers[0];
+  check("silinen takas ilanı 'yok' görünür", removed?.tradeListing?.status === "yok" && removed.trade.listingTitle === "RX 6800 16 GB", JSON.stringify(removed?.tradeListing));
+}
 const request = await outsider.call("requests/create", {
   body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
 });

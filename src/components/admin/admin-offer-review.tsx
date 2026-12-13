@@ -6,11 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { neighbors, waitingSince } from "@/lib/admin";
 import { mutateDb, useDb } from "@/lib/client-store";
-import { addInternalNote, changeOfferStatus } from "@/lib/domain";
+import { addInternalNote, changeOfferStatus, liveTradeListing } from "@/lib/domain";
 import { formatDateTime, formatPrice, offerStatusLabel } from "@/lib/labels";
 import type { Offer, OfferStatus } from "@/lib/types";
 import { parsePrice } from "@/lib/validation";
 import { OfferSummary } from "../offers/offer-summary";
+import { TradeSummary } from "../offers/trade-summary";
 import { offerStatusStyle } from "../offers/offer-status-style";
 import { Timeline } from "../offers/timeline";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
@@ -499,6 +500,9 @@ export const AdminOfferReview = () => {
               <PhotoGallery photos={offer.photos} title={offer.fields.title} />
             </div>
           </Panel>
+          {offer.trade && (
+            <TradeSummary trade={offer.trade} live={liveTradeListing(db, offer.trade)} quotedPrice={offer.quotedPrice} audience="admin" />
+          )}
           <Panel title="Sistem bilgileri">
             <div className="px-5 pb-2">
               <OfferSummary fields={offer.fields} photos={[]} hideHeader />

@@ -3,7 +3,7 @@
 import { ArrowLeft, CheckCircle2, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { mutateDb, OFFER_DRAFT_KEY, type Session } from "@/lib/client-store";
+import { mutateDb, OFFER_DRAFT_KEY, useDb, type Session } from "@/lib/client-store";
 import { createOffer, newId } from "@/lib/domain";
 import { removePhotos, uploadOfferPhotos } from "@/lib/photos";
 import { apiPost, errorText, serverMode } from "@/lib/api";
@@ -11,7 +11,8 @@ import { rememberOffer } from "@/lib/my-records";
 import { keyedOffer, updateServerDb } from "@/lib/server-db";
 import { TrackingLink } from "./tracking-link";
 import { useSmsEnabled } from "@/lib/server-config";
-import type { Offer, OfferFields, Photo } from "@/lib/types";
+import type { Offer, OfferFields, OfferTrade, Photo } from "@/lib/types";
+import { formatPrice } from "@/lib/labels";
 import {
   emptyOfferFields,
   maskPhone,
@@ -32,15 +33,21 @@ import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } fro
 import { EmailOptIn, noEmail } from "../email-opt-in";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
+import { PhotoGuide } from "./photo-guide";
 
-type Draft = { fields: OfferFields; photos: Photo[] };
+/** The trade choice is kept with the draft: whether the box is ticked and which listing was picked. */
+type TradeChoice = { wanted: boolean; listingId: string };
+type Draft = { fields: OfferFields; photos: Photo[]; trade?: TradeChoice };
+
+const noTrade: TradeChoice = { wanted: false, listingId: "" };
 
 const readDraft = (): Draft | null => {
   try {
     const raw = localStorage.getItem(OFFER_DRAFT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Draft;
-    return { fields: { ...emptyOfferFields(), ...parsed.fields }, photos: parsed.photos ?? [] };
+    const trade = parsed.trade && typeof parsed.trade.listingId === "string" ? { wanted: parsed.trade.wanted === true, listingId: parsed.trade.listingId } : noTrade;
+    return { fields: { ...emptyOfferFields(), ...parsed.fields }, photos: parsed.photos ?? [], trade };
   } catch {
     return null;
   }
@@ -74,6 +81,13 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const [initialDraft] = useState(readDraft);
   const [fields, setFields] = useState<OfferFields>(initialDraft?.fields ?? emptyOfferFields());
   const [photos, setPhotos] = useState<Photo[]>(initialDraft?.photos ?? []);
+  const [tradeChoice, setTradeChoice] = useState<TradeChoice>(initialDraft?.trade ?? noTrade);
+  const db = useDb();
+  /** Only listings on sale can be asked for in exchange. */
+  const tradeListings = (db?.listings ?? []).filter((listing) => listing.status === "yayinda");
+  const tradeListing = tradeChoice.wanted ? tradeListings.find((listing) => listing.id === tradeChoice.listingId) : undefined;
+  const trade: OfferTrade | null = tradeListing ? { listingId: tradeListing.id, listingTitle: tradeListing.title, listingPrice: tradeListing.price } : null;
+  const tradeError = tradeChoice.wanted && !tradeListing ? "Takas için bir ilan seç." : undefined;
   const [restored, setRestored] = useState(Boolean(initialDraft && (initialDraft.fields.title || initialDraft.photos.length)));
   const [touched, setTouched] = useState<Partial<Record<keyof OfferFieldErrors, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
@@ -94,18 +108,22 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const errors = validateOfferFields(fields, photos.length);
   const visibleError = (key: keyof OfferFieldErrors) => (attempted || touched[key] ? errors[key] : undefined);
   const errorList = errorOrder.filter((key) => errors[key]);
+  const summaryItems = [
+    ...errorList.map((key) => ({ href: `#${fieldId(key as keyof OfferFields)}`, text: errors[key] })),
+    ...(tradeError ? [{ href: "#teklif-takas", text: tradeError }] : []),
+  ];
 
   useEffect(() => {
     if (step === "done") return;
     const timer = window.setTimeout(() => {
       try {
-        localStorage.setItem(OFFER_DRAFT_KEY, JSON.stringify({ fields, photos }));
+        localStorage.setItem(OFFER_DRAFT_KEY, JSON.stringify({ fields, photos, trade: tradeChoice }));
       } catch {
         // Draft saving is best effort.
       }
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [fields, photos, step]);
+  }, [fields, photos, tradeChoice, step]);
 
   const set = <K extends keyof OfferFields>(key: K, value: OfferFields[K]) => setFields((current) => ({ ...current, [key]: value }));
   const touch = (key: keyof OfferFieldErrors) => setTouched((current) => ({ ...current, [key]: true }));
@@ -145,7 +163,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const goToReview = (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (errorList.length > 0) {
+    if (summaryItems.length > 0) {
       window.requestAnimationFrame(() => summaryRef.current?.focus());
       return;
     }
@@ -167,6 +185,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         phone: session.phone,
         fields: { ...fields, expectedPrice: formatThousands(fields.expectedPrice) },
         photos: uploaded,
+        ...(trade ? { trade: { listingId: trade.listingId } } : {}),
         ...extra,
       });
       setEmailNote(emailStatusText(emailResult?.status ?? "none", extra.email ?? ""));
@@ -203,6 +222,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
           fields: { ...fields, expectedPrice: formatThousands(fields.expectedPrice) },
           photos,
           now: new Date().toISOString(),
+          ...(trade ? { trade } : {}),
         });
         holder.offer = result.offer;
         return result.db;
@@ -222,6 +242,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
     void removePhotos(photos);
     setFields(emptyOfferFields());
     setPhotos([]);
+    setTradeChoice(noTrade);
     setTouched({});
     setAttempted(false);
     setRestored(false);
@@ -232,6 +253,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const startNew = () => {
     setFields(emptyOfferFields());
     setPhotos([]);
+    setTradeChoice(noTrade);
     setTouched({});
     setAttempted(false);
     setRestored(false);
@@ -287,7 +309,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
           <p className="mt-2 text-sm text-muted">Göndermeden önce bilgilerinin doğru olduğundan emin ol.</p>
         </div>
         <div className="rounded-2xl border border-line p-5 sm:p-8">
-          <OfferSummary fields={{ ...fields, expectedPrice: formatThousands(fields.expectedPrice) }} photos={photos} />
+          <OfferSummary fields={{ ...fields, expectedPrice: formatThousands(fields.expectedPrice) }} photos={photos} trade={trade ?? undefined} />
         </div>
         <p className="text-[13px] leading-relaxed text-subtle">
           Teklif formu bir satış sözleşmesi değildir; bilgilerin incelenmek üzere gönderilir. Kişisel verilerin{" "}
@@ -329,14 +351,14 @@ export const OfferForm = ({ session }: { session: Session }) => {
         </Notice>
       )}
 
-      {attempted && errorList.length > 0 && (
+      {attempted && summaryItems.length > 0 && (
         <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-xl border border-danger bg-danger-soft p-5 text-danger outline-none">
-          <p className="font-semibold">Göndermeden önce {errorList.length} alanı düzelt:</p>
+          <p className="font-semibold">Göndermeden önce {summaryItems.length} alanı düzelt:</p>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">
-            {errorList.map((key) => (
-              <li key={key}>
-                <a href={`#${fieldId(key as keyof OfferFields)}`} className="underline underline-offset-2">
-                  {errors[key]}
+            {summaryItems.map((item) => (
+              <li key={item.href}>
+                <a href={item.href} className="underline underline-offset-2">
+                  {item.text}
                 </a>
               </li>
             ))}
@@ -405,7 +427,33 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {area("description", "Açıklama", { optional: true, rows: 4, hint: "Eklemek istediğin başka bir şey varsa." })}
       </Group>
 
+      <Group id="takas" title="Takas" text="Sistemini bir ilanımızla değiştirmek istersen seç; farkı fiyat teklifimizden sonra görürsün.">
+        <Checkbox checked={tradeChoice.wanted} onChange={(checked) => setTradeChoice((current) => ({ ...current, wanted: checked }))}>
+          Bir ilanla takas etmek istiyorum
+        </Checkbox>
+        {tradeChoice.wanted && (
+          <Field id="teklif-takas" label="Takas istediğin ilan" error={attempted ? tradeError : undefined}>
+            {(props) => (
+              <select
+                {...props}
+                value={tradeListing?.id ?? ""}
+                onChange={(event) => setTradeChoice({ wanted: true, listingId: event.target.value })}
+                className={inputClass(Boolean(attempted && tradeError), "h-11 py-0")}
+              >
+                <option value="">İlan seç</option>
+                {tradeListings.map((listing) => (
+                  <option key={listing.id} value={listing.id}>
+                    {listing.title} · {formatPrice(listing.price)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
+      </Group>
+
       <Group id="fotograflar" title="Fotoğraflar" text="Önden, yandan, içeriden ve etiketlerden net fotoğraflar ekle.">
+        <PhotoGuide />
         <div id={fieldId("photos")} tabIndex={-1} className="outline-none">
           <PhotoPicker
             photos={photos}

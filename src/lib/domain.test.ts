@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   addInterest,
+  tradeDifference,
+  tradeInfo,
   confirmVisit,
   proposeVisit,
   interestsOf,
@@ -458,3 +460,34 @@ describe("price history", () => {
     expect(db.listings[0]).toMatchObject({ previousPrice: 10000, priceDroppedAt: LATER });
   });
 });
+
+describe("trade offers", () => {
+  const trade = { listingId: "l1", listingTitle: "RTX 3070 (kayıttaki)", listingPrice: 20000 };
+
+  it("computes the difference only from a real quoted price", () => {
+    expect(tradeDifference(20000, null)).toBeNull();
+    expect(tradeDifference(20000, 15000)).toBe(5000);
+    expect(tradeDifference(20000, 25000)).toBe(-5000);
+  });
+
+  it("prefers the live listing's title and price", () => {
+    expect(tradeInfo(trade, { title: "RTX 3070", price: 18000, status: "yayinda" }, 15000)).toEqual({
+      title: "RTX 3070",
+      price: 18000,
+      available: true,
+      difference: 3000,
+    });
+    expect(tradeInfo(trade, { title: "RTX 3070", price: 18000, status: "rezerve" }, null)).toMatchObject({ available: true, difference: null });
+  });
+
+  it("shows no difference when the listing is sold or gone", () => {
+    expect(tradeInfo(trade, { title: "RTX 3070", price: null, status: "satildi" }, 15000)).toEqual({
+      title: "RTX 3070",
+      price: 20000,
+      available: false,
+      difference: null,
+    });
+    expect(tradeInfo(trade, null, 15000)).toEqual({ title: "RTX 3070 (kayıttaki)", price: 20000, available: false, difference: null });
+  });
+});
+
