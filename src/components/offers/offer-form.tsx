@@ -27,6 +27,7 @@ import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
+import { GoogleReviewLink } from "../google-review-link";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
 
@@ -259,6 +260,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
             Yeni teklif oluştur
           </Button>
         </div>
+        <GoogleReviewLink lead="Daha önce bizimle alışveriş yaptıysan deneyimini paylaşabilirsin:" />
       </div>
     );
   }

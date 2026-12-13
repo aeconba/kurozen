@@ -321,6 +321,20 @@ await step("Ayarlar: iletişim kaydedilir, olay anahtarı değiştirilir", async
   if ((await page.getByLabel("WhatsApp numarası").inputValue()) !== "905321234567") throw new Error("WhatsApp kaydedilmedi");
 });
 
+await step("Ziyaretçi WhatsApp'ı iletişimde, Google'ı footer'da görür", async () => {
+  const { page, go } = admin;
+  await go("/yonetim/ayarlar/");
+  await page.getByLabel("Google değerlendirme bağlantısı").fill("https://g.page/r/kurozen-test/review");
+  await page.getByRole("button", { name: "İletişimi kaydet" }).click();
+  await visible(page.getByText("İletişim bilgileri kaydedildi"));
+  await visitor.go("/iletisim/");
+  await visible(visitor.page.locator('a[href^="https://wa.me/905321234567"]'));
+  const review = visitor.page.getByRole("contentinfo").getByRole("link", { name: /Google[’']da değerlendir/ });
+  await visible(review);
+  if ((await review.getAttribute("href")) !== "https://g.page/r/kurozen-test/review") throw new Error("Google bağlantısı yanlış");
+  if (!(await review.getAttribute("rel"))?.includes("noopener")) throw new Error("dış bağlantı rel eksik");
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");

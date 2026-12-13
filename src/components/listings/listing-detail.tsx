@@ -23,7 +23,9 @@ import { useListingStat } from "@/lib/listing-stats";
 import { isPublic } from "@/lib/domain";
 import { categoryLabel, conditionLabel, formatDate, formatPrice, listingExtraLabels } from "@/lib/labels";
 import { usePhone } from "@/lib/use-media";
-import { site, whatsappChat } from "@/lib/site-config";
+import { site } from "@/lib/site-config";
+import { whatsappLink } from "@/lib/contact-links";
+import { useSiteContact } from "@/lib/server-config";
 import { InstagramIcon } from "../icons";
 import { Badge, ListingStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonAnchor, ButtonLink } from "../ui/button";
@@ -93,6 +95,7 @@ export const ListingDetail = () => {
 
   if (!db) return <DetailSkeleton />;
 
+  const contact = useSiteContact();
   const visible = listing && (isPublic(listing) || admin);
   if (!listing || !visible) {
     return (
@@ -117,7 +120,8 @@ export const ListingDetail = () => {
   const isFavorite = Boolean(favorites?.includes(listing.id));
   const keySpecs = listing.specs.slice(0, 4);
   const paragraphs = listing.description.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
-  const whatsapp = whatsappChat(
+  const whatsapp = whatsappLink(
+    contact.whatsapp,
     `Merhaba, "${listing.title}" ilanı hakkında bilgi almak istiyorum.\n${typeof window === "undefined" ? "" : window.location.href}`,
   );
 

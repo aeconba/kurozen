@@ -2,14 +2,17 @@
 
 import { useSyncExternalStore } from "react";
 import { apiGet, serverMode } from "./api";
+import { isGoogleReviewUrl } from "./contact-links";
+import { site } from "./site-config";
 
 /**
- * What the server install offers: SMS sign-in (NetGSM configured) and the Cloudflare Turnstile site key.
- * Read once per page load. In the browser-only demo there is no server, so nothing is on.
+ * What the server install offers: SMS sign-in, the Cloudflare Turnstile site key, the contact links set in the
+ * panel (WhatsApp, Google review) and whether customer e-mail is on. Read once per page load. In the browser-only
+ * demo there is no server, so nothing is on.
  */
-export type ServerConfig = { sms: boolean; turnstile: string | null };
+export type ServerConfig = { sms: boolean; turnstile: string | null; whatsapp: string | null; googleReview: string | null; mail: boolean };
 
-const OFF: ServerConfig = { sms: false, turnstile: null };
+const OFF: ServerConfig = { sms: false, turnstile: null, whatsapp: null, googleReview: null, mail: false };
 let value: ServerConfig | null = serverMode ? null : OFF;
 let request: Promise<ServerConfig> | null = null;
 const listeners = new Set<() => void>();
@@ -19,7 +22,14 @@ export const loadServerConfig = (): Promise<ServerConfig> => {
   request ??= apiGet<ServerConfig>("auth/config")
     .catch(() => OFF)
     .then((config) => {
-      value = { sms: config.sms === true, turnstile: typeof config.turnstile === "string" ? config.turnstile : null };
+      value = {
+        sms: config.sms === true,
+        turnstile: typeof config.turnstile === "string" ? config.turnstile : null,
+        // Values the site will put in links are checked again here; anything unexpected counts as not set.
+        whatsapp: typeof config.whatsapp === "string" && /^905\d{9}$/.test(config.whatsapp) ? config.whatsapp : null,
+        googleReview: typeof config.googleReview === "string" && isGoogleReviewUrl(config.googleReview) ? config.googleReview : null,
+        mail: config.mail === true,
+      };
       for (const listener of listeners) listener();
       return value;
     });
@@ -38,3 +48,10 @@ export const useServerConfig = (): ServerConfig | null =>
 
 /** True only when the server build has SMS sign-in configured. */
 export const useSmsEnabled = () => useServerConfig()?.sms === true;
+
+/** WhatsApp number and Google review link for the public site: from the panel's settings, or the demo's own. */
+export const useSiteContact = (): { whatsapp: string | null; googleReview: string | null } => {
+  const config = useServerConfig();
+  if (!serverMode) return { whatsapp: site.whatsapp, googleReview: null };
+  return { whatsapp: config?.whatsapp ?? null, googleReview: config?.googleReview ?? null };
+};

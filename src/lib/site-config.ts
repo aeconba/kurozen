@@ -17,7 +17,10 @@ export const site = {
     url: "https://www.instagram.com/kurozen.gear/",
     dm: "https://ig.me/m/kurozen.gear",
   },
-  /** WhatsApp numarası verilmediği için WhatsApp butonları gösterilmez. Örn. "905xxxxxxxxx". */
+  /**
+   * Yalnızca demo derlemesinde kullanılır. Canlı sitede WhatsApp numarası yönetim panelindeki Ayarlar sayfasından
+   * girilir; numara yoksa WhatsApp butonları gösterilmez. Örn. "905xxxxxxxxx".
+   */
   whatsapp: null as string | null,
   business: {
     legalName: "KUROZEN TEKNOLOJİ TİCARET ANONİM ŞİRKETİ" as string | null,
@@ -39,10 +42,6 @@ export const nav = [
   { href: "/hakkimizda/", label: "Hakkımızda" },
   { href: "/iletisim/", label: "İletişim" },
 ] as const;
-
-/** wa.me link to the business number, or null while no number is set. */
-export const whatsappChat = (text: string) =>
-  site.whatsapp ? `https://wa.me/${site.whatsapp}?text=${encodeURIComponent(text)}` : null;
 
 /** wa.me link that lets the visitor pick any chat to forward the text to. Works without a business number. */
 export const whatsappShare = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;

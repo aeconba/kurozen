@@ -6,6 +6,7 @@ import { categoryGroups } from "@/lib/labels";
 import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
+import { GoogleReviewLink } from "./google-review-link";
 
 /** Turkish title case for menu labels: every word capitalised, short conjunctions kept lower case. */
 const lowerWords = new Set(["ve", "ile", "ya", "da", "de", "veya"]);
@@ -92,6 +93,7 @@ export const SiteFooter = () => (
             <MapPin className="size-4" aria-hidden />
             Yalnızca {site.serviceArea} içi
           </span>
+          <GoogleReviewLink muted />
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -183,6 +184,7 @@ export const PartRequestForm = () => {
             Yeni talep
           </Button>
         </div>
+        <GoogleReviewLink lead="Daha önce bizimle alışveriş yaptıysan deneyimini paylaşabilirsin:" />
       </div>
     );
   }

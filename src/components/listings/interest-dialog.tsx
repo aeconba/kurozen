@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2 } from "lucide-react";
+import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { getSession, mutateDb } from "@/lib/client-store";
@@ -118,6 +119,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
               Bu bildirim hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
             </Notice>
           )}
+          <GoogleReviewLink lead="Daha önce bizimle alışveriş yaptıysan deneyimini paylaşabilirsin:" />
           <Button onClick={close}>Tamam</Button>
         </div>
       ) : (
