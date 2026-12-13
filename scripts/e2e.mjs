@@ -408,6 +408,21 @@ await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfası
   await expectVisible(page.getByRole("button", { name: "Favorilerde" }));
 });
 
+await step("Fiyatı düşen ilan kartta rozetle görünür; favoride düşüş yazar", async () => {
+  await go("/ilanlar/?kategori=telefon");
+  await page.getByRole("button", { name: "iPhone 13 128 GB: favorilere ekle" }).click();
+  await go("/yonetim/ilan/?id=ornek-telefon");
+  await page.getByLabel("Fiyat (₺)").fill("20.000");
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await expectVisible(page.getByText("İlan güncellendi"));
+  await go("/ilanlar/?kategori=telefon");
+  const card = page.locator("article", { hasText: "iPhone 13 128 GB" });
+  await expectVisible(card.getByText("Fiyatı düştü"));
+  await expectVisible(card.locator("s", { hasText: "Önceki fiyat" }));
+  await go("/favoriler/");
+  await expectVisible(page.getByText("Eklediğinden beri ₺1.000 düştü"));
+});
+
 await step("Paylaş: WhatsApp bağlantısı ve Instagram görseli indirilir", async () => {
   await go("/ilan/?id=ornek-rtx-3070");
   await page.getByRole("button", { name: "Paylaş", exact: true }).click();

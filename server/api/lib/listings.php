@@ -66,3 +66,45 @@ function attribute_value_ok(array $field, mixed $value): bool
     }
     return false;
 }
+
+/* ------------------------------- Price history ------------------------------- */
+
+function listing_price(?array $listing): ?float
+{
+    $price = $listing['price'] ?? null;
+    return is_int($price) || is_float($price) ? (float) $price : null;
+}
+
+/** True when this save lowers the price of a listing that already existed. */
+function price_dropped(?array $before, array $after): bool
+{
+    $old = listing_price($before);
+    $new = listing_price($after);
+    return $old !== null && $new !== null && $new < $old;
+}
+
+/**
+ * The same rule as applyPriceChange in src/lib/domain.ts: a lower price remembers the one before it, a higher one
+ * forgets it, an unchanged one keeps what was stored. What the admin client sends for these two keys never counts.
+ */
+function apply_price_change(?array $before, array $after, string $now): array
+{
+    unset($after['previousPrice'], $after['priceDroppedAt']);
+    $old = listing_price($before);
+    $new = listing_price($after);
+    if ($before === null || $old === null || $new === null || $new > $old) {
+        return $after;
+    }
+    if ($new < $old) {
+        $after['previousPrice'] = $before['price'];
+        $after['priceDroppedAt'] = $now;
+        return $after;
+    }
+    $previous = $before['previousPrice'] ?? null;
+    $droppedAt = $before['priceDroppedAt'] ?? null;
+    if ((is_int($previous) || is_float($previous)) && is_string($droppedAt) && $droppedAt !== '') {
+        $after['previousPrice'] = $previous;
+        $after['priceDroppedAt'] = $droppedAt;
+    }
+    return $after;
+}

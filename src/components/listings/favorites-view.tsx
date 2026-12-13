@@ -3,7 +3,9 @@
 import { Heart, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { clearFavorites, useDb, useFavorites } from "@/lib/client-store";
+import { readFavoritePrices } from "@/lib/browser-lists";
 import { isPublic } from "@/lib/domain";
+import { formatPrice } from "@/lib/labels";
 import type { Listing } from "@/lib/types";
 import { Button, ButtonLink } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -26,6 +28,8 @@ export const FavoritesView = () => {
       .filter((listing): listing is Listing => listing !== undefined && isPublic(listing));
     return { listings: found, missing: favorites.length - found.length };
   }, [db, favorites]);
+  // The price each one had when it was added (this browser only).
+  const savedPrices = useMemo(() => (favorites ? readFavoritePrices() : {}), [favorites]);
 
   if (listings === null) {
     return (
@@ -60,9 +64,18 @@ export const FavoritesView = () => {
         </Button>
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
-        {listings.map((listing) => (
-          <ListingCard key={listing.id} listing={listing} headingLevel="h2" compact={phone} />
-        ))}
+        {listings.map((listing) => {
+          const saved = savedPrices[listing.id];
+          const dropped = saved !== undefined && listing.status !== "satildi" && listing.price < saved ? saved - listing.price : 0;
+          return (
+            <div key={listing.id} className="flex flex-col gap-2">
+              <ListingCard listing={listing} headingLevel="h2" compact={phone} />
+              {dropped > 0 && (
+                <p className="px-1 text-xs font-semibold text-ok">Eklediğinden beri {formatPrice(dropped)} düştü</p>
+              )}
+            </div>
+          );
+        })}
       </div>
       <Dialog open={confirmClear} onClose={() => setConfirmClear(false)} title="Favorileri temizle" size="sm">
         <p className="text-sm leading-relaxed text-muted">{listings.length} ilan favorilerinden çıkarılacak. İlanların kendisi silinmez.</p>

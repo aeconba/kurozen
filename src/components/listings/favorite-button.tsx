@@ -13,7 +13,7 @@ const useFavoriteToggle = (listing: Listing) => {
   const active = Boolean(favorites?.includes(listing.id));
   const toggle = () => {
     try {
-      const added = toggleFavorite(listing.id);
+      const added = toggleFavorite(listing.id, listing.price);
       toast(added ? "Favorilere eklendi" : "Favorilerden çıkarıldı");
     } catch {
       toast("Favori kaydedilemedi; tarayıcı depolaması kullanılamıyor.", "danger");

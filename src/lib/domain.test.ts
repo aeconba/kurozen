@@ -27,10 +27,13 @@ import {
   emptyListingQuery,
   listingFacets,
   type ListingInput,
+  applyPriceChange,
+  priceDrop,
+  PRICE_DROP_DAYS,
 } from "./domain";
 import { seedDb } from "./seed";
 import { emptyOfferFields } from "./validation";
-import type { Db } from "./types";
+import type { Db, Listing } from "./types";
 import type { ListingQuery } from "./domain";
 
 const fields = { ...emptyOfferFields(), title: "Oyun PC", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB", usage: "Az", expectedPrice: "20.000" };
@@ -369,3 +372,44 @@ describe("attribute filters", () => {
   });
 });
 
+
+describe("price history", () => {
+  const NOW = "2026-12-01T10:00:00.000Z";
+  const LATER = "2026-12-03T10:00:00.000Z";
+  const addDays = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000);
+  const listing = (patch: Partial<Listing>): Listing => ({
+    ...saveListing(emptyDb(), { id: "p1", input: listingInput({ price: 10000 }), now: NOW }).listing,
+    ...patch,
+  });
+
+  it("remembers the old price when it drops and forgets it when it rises", () => {
+    const drop = applyPriceChange(listing({ price: 10000 }), listing({ price: 9000 }), NOW);
+    expect(drop).toMatchObject({ price: 9000, previousPrice: 10000, priceDroppedAt: NOW });
+    expect(applyPriceChange(drop, listing({ price: 9500, previousPrice: 99999 }), LATER)).not.toHaveProperty("previousPrice");
+    expect(applyPriceChange(drop, { ...drop, title: "Yeni başlık" }, LATER)).toMatchObject({ previousPrice: 10000, priceDroppedAt: NOW });
+    expect(applyPriceChange(null, listing({ price: 9000, previousPrice: 12000 }), NOW)).not.toHaveProperty("previousPrice");
+  });
+
+  it("ignores a previous price the editor sent when the price did not change", () => {
+    const same = applyPriceChange(listing({ price: 10000 }), listing({ price: 10000, previousPrice: 50000, priceDroppedAt: NOW }), LATER);
+    expect(same).not.toHaveProperty("previousPrice");
+    expect(same).not.toHaveProperty("priceDroppedAt");
+  });
+
+  it("shows the drop for 14 days and never on a sold listing", () => {
+    const drop = applyPriceChange(listing({ price: 10000 }), listing({ price: 9000 }), NOW);
+    expect(PRICE_DROP_DAYS).toBe(14);
+    expect(priceDrop(drop, addDays(NOW, 13))).toEqual({ from: 10000, to: 9000 });
+    expect(priceDrop(drop, addDays(NOW, 15))).toBeNull();
+    expect(priceDrop({ ...drop, status: "satildi" }, addDays(NOW, 1))).toBeNull();
+    expect(priceDrop(listing({}), addDays(NOW, 1))).toBeNull();
+  });
+
+  it("applies the rule on every save", () => {
+    let db = saveListing(emptyDb(), { id: "p1", input: listingInput({ price: 10000 }), now: NOW }).db;
+    db = saveListing(db, { id: "p1", input: listingInput({ price: 9000 }), now: LATER }).db;
+    expect(db.listings[0]).toMatchObject({ previousPrice: 10000, priceDroppedAt: LATER });
+    db = setListingStatus(db, "p1", "rezerve", "2026-12-04T10:00:00.000Z");
+    expect(db.listings[0]).toMatchObject({ previousPrice: 10000, priceDroppedAt: LATER });
+  });
+});

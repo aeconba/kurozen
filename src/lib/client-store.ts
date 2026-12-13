@@ -6,6 +6,7 @@ import { recordFavorite, recordListingView, upgradeDb } from "./domain";
 import type { Db } from "./types";
 import { serverMode } from "./api";
 import { sendFavorite, sendView } from "./listing-stats";
+import { clearFavoritePrices, forgetFavoritePrice, rememberFavoritePrice } from "./browser-lists";
 import { getServerDb, serverMutate, useServerDb } from "./server-db";
 
 /**
@@ -190,11 +191,13 @@ const favoritesValue = createStoredValue<string[]>("kurozen:favoriler", "local",
 
 export const useFavorites = () => favoritesValue.useValue();
 
-/** Returns true when the listing is now a favorite. */
-export const toggleFavorite = (listingId: string) => {
+/** Returns true when the listing is now a favorite. The price it had is kept, so a later drop can be shown. */
+export const toggleFavorite = (listingId: string, price?: number) => {
   const current = favoritesValue.read();
   const isFavorite = current.includes(listingId);
   favoritesValue.write(isFavorite ? current.filter((id) => id !== listingId) : [listingId, ...current]);
+  if (isFavorite) forgetFavoritePrice(listingId);
+  else if (price !== undefined) rememberFavoritePrice(listingId, price);
   if (serverMode) {
     sendFavorite(listingId, !isFavorite);
     return !isFavorite;
@@ -224,4 +227,7 @@ export const recordView = (listingId: string) => {
   }
 };
 
-export const clearFavorites = () => favoritesValue.write(null);
+export const clearFavorites = () => {
+  favoritesValue.write(null);
+  clearFavoritePrices();
+};

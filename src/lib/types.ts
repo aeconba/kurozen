@@ -121,6 +121,9 @@ export type Listing = {
   warranty?: boolean;
   /** Category details from the template (src/lib/attributes.ts). All optional. */
   attributes?: Record<string, string | number | boolean>;
+  /** The price before the last drop, and when it dropped. Set when saving, never typed in. */
+  previousPrice?: number;
+  priceDroppedAt?: string;
   isSample: boolean;
   createdAt: string;
   updatedAt: string;

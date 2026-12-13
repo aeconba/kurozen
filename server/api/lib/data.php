@@ -443,6 +443,7 @@ function admin_sync(): array
             }
             if ($kind === 'listing') {
                 $data = clean_listing_attributes($data);
+                $data = apply_price_change($current === null ? null : decode_record($current), $data, gmdate('Y-m-d\TH:i:s.v\Z'));
             }
             audit_record_change($kind, $id, $current === null ? null : decode_record($current), $data);
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);

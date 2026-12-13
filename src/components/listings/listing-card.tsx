@@ -10,6 +10,7 @@ import { Badge, SampleBadge } from "../ui/badge";
 import { cn } from "../ui/cn";
 import { CategoryPlaceholder } from "./category-tiles";
 import { FavoriteIconButton } from "./favorite-button";
+import { PreviousPrice, PriceDropBadge } from "./price-drop";
 
 export const ListingCard = ({
   listing,
@@ -39,6 +40,7 @@ export const ListingCard = ({
           {listing.isSample && <SampleBadge />}
           {sold && <Badge tone="inverse">Satıldı</Badge>}
           {listing.status === "rezerve" && <Badge tone="warn">Rezerve</Badge>}
+          <PriceDropBadge listing={listing} />
         </div>
         <FavoriteIconButton listing={listing} className={compact ? "absolute right-2 top-2" : "absolute right-3 top-3"} />
         {photoCount > 1 && !compact && (
@@ -81,8 +83,11 @@ export const ListingCard = ({
 
         <div className={cn("mt-auto flex items-end justify-between gap-3", compact ? "pt-2" : "pt-5")}>
           <div className="min-w-0">
-            <p className={cn("font-display font-bold tabular-nums", compact ? "text-base" : "text-xl", sold && "text-subtle line-through decoration-1")}>
-              {formatPrice(listing.price)}
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className={cn("font-display font-bold tabular-nums", compact ? "text-base" : "text-xl", sold && "text-subtle line-through decoration-1")}>
+                {formatPrice(listing.price)}
+              </span>
+              <PreviousPrice listing={listing} className={compact ? "text-xs" : "text-sm"} />
             </p>
             <p className="mt-0.5 truncate text-xs text-subtle">
               {compact ? conditionLabel[listing.condition] : [`Kondisyon: ${conditionLabel[listing.condition]}`, ...listingExtraLabels(listing)].join(" · ")}

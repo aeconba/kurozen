@@ -301,6 +301,27 @@ check(
     body: { changes: ["ilan_alan1", "ilan_alan6"].map((id) => ({ kind: "listing", id, op: "delete", base: versions[`listing:${id}`] })) },
   });
 }
+// Fiyat geçmişi: sunucu kendisi hesaplar, istemcinin yazdığı önceki fiyat sayılmaz.
+{
+  const id = "ilan_fiyat1";
+  const put = (data, base) => ali.call("admin/sync", { body: { changes: [{ kind: "listing", id, op: "put", base, data }] } });
+  const publicCopy = async () => (await outsider.call("data/public")).data.listings.find((item) => item.id === id);
+  const first = await put({ ...listing, id, photos: [], price: 10000, previousPrice: 40000, priceDroppedAt: "2026-01-01T00:00:00Z" }, null);
+  check("yeni ilanda istemcinin önceki fiyatı yok sayılır", first.status === 200 && (await publicCopy())?.previousPrice === undefined);
+  const dropped = await put({ ...listing, id, photos: [], price: 9000, previousPrice: 50000 }, first.data.versions[`listing:${id}`]);
+  const afterDrop = await publicCopy();
+  check(
+    "fiyat düşünce önceki fiyat sunucuda yazılır",
+    dropped.status === 200 && afterDrop?.previousPrice === 10000 && typeof afterDrop?.priceDroppedAt === "string" && afterDrop.priceDroppedAt !== "",
+  );
+  const renamed = await put({ ...listing, id, photos: [], price: 9000, title: "Yeni başlık" }, dropped.data.versions[`listing:${id}`]);
+  const afterRename = await publicCopy();
+  check("fiyat değişmeyince düşüş bilgisi korunur", renamed.status === 200 && afterRename?.previousPrice === 10000 && afterRename?.priceDroppedAt === afterDrop?.priceDroppedAt);
+  const raised = await put({ ...listing, id, photos: [], price: 9500, previousPrice: 10000 }, renamed.data.versions[`listing:${id}`]);
+  const afterRaise = await publicCopy();
+  check("fiyat artınca düşüş bilgisi silinir", raised.status === 200 && afterRaise?.previousPrice === undefined && afterRaise?.priceDroppedAt === undefined);
+  await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id, op: "delete", base: raised.data.versions[`listing:${id}`] }] } });
+}
 check("ilgi bildirimi gönderilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "5329876543", message: "Hâlâ satılık mı?" } })).status === 200);
 check("taslak ilana ilgi bildirilemez", (await outsider.call("interests/create", { body: { listingId: draft.id, name: "Mehmet", phone: "5329876543" } })).status === 404);
 check("geçersiz telefon reddedilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "123" } })).status === 422);

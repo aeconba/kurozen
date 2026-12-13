@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { PreviousPrice, PriceDropBadge } from "./price-drop";
 import { formatAttribute, templates } from "@/lib/attributes";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -241,9 +242,13 @@ export const ListingDetail = () => {
                 </p>
               )}
 
-              <p className={cn("mt-5 font-display text-4xl font-bold tabular-nums", sold && "text-subtle line-through decoration-2")}>
-                {formatPrice(listing.price)}
-              </p>
+              <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2">
+                <p className={cn("font-display text-4xl font-bold tabular-nums", sold && "text-subtle line-through decoration-2")}>
+                  {formatPrice(listing.price)}
+                </p>
+                <PreviousPrice listing={listing} className="text-lg" />
+                <PriceDropBadge listing={listing} className="self-center" />
+              </div>
               {listing.summary && <p className="mt-3 text-[15px] leading-relaxed text-muted">{listing.summary}</p>}
 
               {sold ? (

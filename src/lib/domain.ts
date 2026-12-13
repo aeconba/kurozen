@@ -227,9 +227,33 @@ export type ListingInput = Pick<
 > &
   Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty" | "attributes">>;
 
+/* ------------------------------- Price history ------------------------------ */
+
+export const PRICE_DROP_DAYS = 14;
+
+/**
+ * The price history after a save: a lower price remembers the one before it, a higher one forgets it, an unchanged
+ * one keeps what was there. Whatever previous price the edited copy carries is ignored, so it cannot be made up.
+ */
+export const applyPriceChange = (before: Listing | null, after: Listing, now: string): Listing => {
+  const { previousPrice: _sentPrice, priceDroppedAt: _sentDate, ...rest } = after;
+  if (before && after.price < before.price) return { ...rest, previousPrice: before.price, priceDroppedAt: now };
+  if (!before || after.price > before.price || before.previousPrice === undefined || !before.priceDroppedAt) return rest;
+  return { ...rest, previousPrice: before.previousPrice, priceDroppedAt: before.priceDroppedAt };
+};
+
+/** "Fiyatı düştü" for two weeks after a real drop; never on a sold listing. */
+export const priceDrop = (listing: Listing, now: Date): { from: number; to: number } | null => {
+  if (listing.status === "satildi" || listing.previousPrice === undefined || !listing.priceDroppedAt) return null;
+  if (listing.previousPrice <= listing.price) return null;
+  const age = now.getTime() - new Date(listing.priceDroppedAt).getTime();
+  if (!(age >= 0 && age <= PRICE_DROP_DAYS * 86_400_000)) return null;
+  return { from: listing.previousPrice, to: listing.price };
+};
+
 export const saveListing = (db: Db, args: { id: string; input: ListingInput; now: string; isSample?: boolean }) => {
   const existing = db.listings.find((listing) => listing.id === args.id);
-  const listing: Listing = {
+  const saved: Listing = {
     ...args.input,
     id: args.id,
     isSample: existing?.isSample ?? args.isSample ?? false,
@@ -237,6 +261,7 @@ export const saveListing = (db: Db, args: { id: string; input: ListingInput; now
     updatedAt: args.now,
     soldAt: args.input.status === "satildi" ? (existing?.soldAt ?? args.now) : null,
   };
+  const listing = applyPriceChange(existing ?? null, saved, args.now);
   const listings = existing
     ? db.listings.map((item) => (item.id === args.id ? listing : item))
     : [listing, ...db.listings];
