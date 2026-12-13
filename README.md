@@ -267,9 +267,9 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.11.1". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.11.2". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
-- **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
+- **Ana sayfa:** hero, öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
   - Bilgisayarlar: hazır sistem, dizüstü, monitör
   - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma

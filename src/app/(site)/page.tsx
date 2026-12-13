@@ -6,7 +6,6 @@ import {
   FileSearch,
   MapPin,
   MessageSquareText,
-  Phone,
   Send,
   Store,
   Wallet,
@@ -54,19 +53,19 @@ const services = [
 
 const steps = [
   {
-    icon: Phone,
-    title: "Telefonunla giriş yap",
-    text: "Şifre yok. Numarana gelen tek kullanımlık kodla giriş yaparsın.",
-  },
-  {
     icon: Camera,
     title: "Sistemini anlat, fotoğrafları ekle",
-    text: "Parçaları, kullanım durumunu, varsa arızaları ve beklediğin fiyatı yaz. Göndermeden önce özetini görürsün.",
+    text: "Parçaları, kullanım durumunu, varsa arızaları ve beklediğin fiyatı yaz. Fotoğraf rehberi neyi çekeceğini gösterir; göndermeden önce özetini görürsün.",
+  },
+  {
+    icon: FileSearch,
+    title: "İnceleyip fiyat teklifi verelim",
+    text: "Bilgileri ve fotoğrafları inceleriz. Eksik bir şey olursa ek bilgi isteriz, sonra fiyat teklifimizi iletiriz.",
   },
   {
     icon: ClipboardList,
-    title: "Teklifini takip et",
-    text: "Teklifinin durumu hesabında güncellenir. Ek bilgi istenirse aynı sayfadan yanıt verirsin.",
+    title: "Teklifini takip et, karar ver",
+    text: "Durumu Hesabım'da ya da takip bağlantında görürsün. Fiyat teklifimizi kabul edip etmemek senin kararın.",
   },
 ];
 
@@ -152,6 +151,32 @@ export default function HomePage() {
     <>
       <Hero />
 
+      <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
+        <Container>
+          <SectionHeader
+            eyebrow="İlanlar"
+            title="Öne çıkan ilanlar"
+            id="one-cikanlar"
+            action={
+              <Link
+                href="/ilanlar/"
+                className="inline-flex items-center gap-2 font-display text-sm font-semibold underline-offset-4 hover:underline"
+              >
+                Tüm ilanlar
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            }
+          />
+          <div className="mt-10">
+            <FeaturedListings />
+          </div>
+          <nav aria-label="Kategoriler" className="mt-12">
+            <CategoryLinks />
+          </nav>
+          <RecentlyViewed className="mt-16" />
+        </Container>
+      </section>
+
       <section aria-labelledby="hizmetler" className="py-12 sm:py-16">
         <Container>
           <SectionHeader eyebrow="Ne yapıyoruz" title="İkinci el donanım için iki yol" id="hizmetler">
@@ -213,6 +238,9 @@ export default function HomePage() {
                 <OfferStatusBadge status="bilgi-bekleniyor" />
               </li>
               <li>
+                <OfferStatusBadge status="teklif-verildi" />
+              </li>
+              <li>
                 <OfferStatusBadge status="kabul-edildi" />
               </li>
               <li>
@@ -220,32 +248,6 @@ export default function HomePage() {
               </li>
             </ul>
           </div>
-        </Container>
-      </section>
-
-      <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
-        <Container>
-          <SectionHeader
-            eyebrow="İlanlar"
-            title="Öne çıkan ilanlar"
-            id="one-cikanlar"
-            action={
-              <Link
-                href="/ilanlar/"
-                className="inline-flex items-center gap-2 font-display text-sm font-semibold underline-offset-4 hover:underline"
-              >
-                Tüm ilanlar
-                <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            }
-          />
-          <nav aria-label="Kategoriler" className="mt-10">
-            <CategoryLinks />
-          </nav>
-          <div className="mt-12">
-            <FeaturedListings />
-          </div>
-          <RecentlyViewed className="mt-16" />
         </Container>
       </section>
 

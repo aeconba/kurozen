@@ -653,6 +653,20 @@ await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi
   await expectVisible(page.getByRole("link", { name: picked }));
 });
 
+await step("Ana sayfa: öne çıkan ilanlar hizmetlerden önce, SSS güncel", async () => {
+  await go("/");
+  const order = await page.locator("main h2").evaluateAll((items) => items.map((item) => item.textContent?.trim()));
+  const at = (title) => order.indexOf(title);
+  if (at("Öne çıkan ilanlar") < 0 || at("Öne çıkan ilanlar") > at("İkinci el donanım için iki yol") || at("İkinci el donanım için iki yol") > at("Üç adımda teklif")) {
+    throw new Error(`ana sayfa sırası beklenmedik: ${order.join(" | ")}`);
+  }
+  const faq = page.locator("#sss");
+  for (const q of ["Ne alacağımı bilmiyorum, yardım eder misiniz?", "Bir ilanı görmeye gelebilir miyim?", "Rezerve ne demek?", "Teklifimin durumunu nereden takip ederim?"]) {
+    await expectVisible(faq.getByText(q, { exact: true }));
+  }
+  await expectVisible(page.locator("#nasil-isler").getByText("Fiyat teklifi verildi"));
+});
+
 await step("Sistem topla bağlantısı: ana sayfa, ilanlar, mobil menü", async () => {
   const opens = async (link) => {
     await link.click();
