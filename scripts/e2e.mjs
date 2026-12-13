@@ -392,6 +392,8 @@ await step("Yönetici ilan ayrıntısı girer, detayda görünür", async () => 
   await go("/ilan/?id=ornek-telefon");
   const row = page.locator("#ozellikler").locator("..").locator("dl > div", { hasText: "Batarya sağlığı" });
   await expectVisible(row.getByText("%91", { exact: true }));
+  // DEMO: no server, so no price alert to promise.
+  if (await page.getByRole("button", { name: "Fiyat düşerse haber ver" }).count()) throw new Error("demoda fiyat alarmı düğmesi var");
 });
 
 await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfasında görünür", async () => {

@@ -24,6 +24,7 @@ import { LoadingBlock, Notice } from "../ui/states";
 import { useToast } from "../ui/toast";
 import { useSmsEnabled } from "@/lib/server-config";
 import { EmailPanel } from "./email-panel";
+import { MyAlerts } from "./my-alerts";
 
 const sections = [
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
@@ -360,6 +361,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
           </section>
 
           <MyPartRequests phone={session.phone} />
+          <MyAlerts phone={session.phone} />
         </div>
 
         <ProfilePanel session={session} />

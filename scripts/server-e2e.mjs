@@ -422,6 +422,44 @@ await step("Hesabım: doğrulanan adres kayıtlara bağlanır ve bildirimler dur
   if (await page.evaluate(() => localStorage.getItem("kurozen:email"))) throw new Error("kanıt silinmedi");
 });
 
+await step("Fiyat alarmı: e-postayla kurulur, Hesabım'da görünür, kaldırılır", async () => {
+  const ALERT_EMAIL = "alarm@ornek.com";
+  const { page, go } = seller;
+  await go(`/ilan/?id=${listingId}`);
+  await visible(page.getByRole("heading", { name: LISTING }));
+  await shotBoth(page, "fiyat-alarmi-dugme", page.getByRole("heading", { name: LISTING }).locator(".."));
+  await page.getByRole("button", { name: "Fiyat düşerse haber ver" }).click();
+  const dialog = page.getByRole("dialog");
+  if ((await dialog.getByRole("checkbox").count()) > 0) throw new Error("alarm penceresinde işaret kutusu var");
+  await dialog.getByLabel("E-posta adresin").fill(ALERT_EMAIL);
+  await shotBoth(page, "fiyat-alarmi", dialog);
+  await dialog.getByRole("button", { name: "Alarmı kur" }).click();
+  await visible(dialog.getByText(/doğrulama bağlantısı gönderdik/));
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+  await visible(page.getByText("Fiyat alarmı kurulu"));
+
+  let link = null;
+  for (let i = 0; i < 40 && !link; i++) {
+    const mail = smtp.messages.find((m) => m.to.includes(ALERT_EMAIL));
+    link = mail ? decodeParts(mail.data).text.match(/https:\/\/\S+\/e-posta\/\?t=[a-f0-9]{64}/)?.[0] : null;
+    if (!link) await page.waitForTimeout(250);
+  }
+  if (!link) throw new Error("alarm doğrulama e-postası gelmedi");
+  const target = new URL(link);
+  await go(`${target.pathname}${target.search}`);
+  await page.getByRole("button", { name: "Adresimi doğrula" }).click();
+  await visible(page.getByText("E-posta adresin doğrulandı"));
+
+  await go("/hesabim/");
+  const section = page.getByRole("region", { name: "Fiyat alarmlarım" });
+  await visible(section.getByRole("link", { name: LISTING }));
+  await shotBoth(page, "hesabim-alarmlar", section);
+  await section.getByRole("button", { name: `Alarmı kaldır: ${LISTING}` }).click();
+  await section.waitFor({ state: "detached", timeout: 8000 });
+  await go(`/ilan/?id=${listingId}`);
+  await visible(page.getByRole("button", { name: "Fiyat düşerse haber ver" }));
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");

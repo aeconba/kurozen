@@ -35,6 +35,7 @@ import { cn } from "../ui/cn";
 import { EmptyState, Notice, Skeleton } from "../ui/states";
 import { FavoriteButton } from "./favorite-button";
 import { CompareButton } from "./compare-toggle";
+import { PriceAlert } from "./price-alert";
 import { RecentlyViewed } from "./recently-viewed";
 import { rememberViewed } from "@/lib/browser-lists";
 import { InterestDialog } from "./interest-dialog";
@@ -101,9 +102,10 @@ export const ListingDetail = () => {
     }
   }, [listingId, publicListing]);
 
+  // Every hook runs before the loading return below: a hook after it breaks the page once the data arrives.
+  const contact = useSiteContact();
   if (!db) return <DetailSkeleton />;
 
-  const contact = useSiteContact();
   const visible = listing && (isPublic(listing) || admin);
   if (!listing || !visible) {
     return (
@@ -255,6 +257,7 @@ export const ListingDetail = () => {
                 <PreviousPrice listing={listing} className="text-lg" />
                 <PriceDropBadge listing={listing} className="self-center" />
               </div>
+              <PriceAlert listing={listing} />
               {listing.summary && <p className="mt-3 text-[15px] leading-relaxed text-muted">{listing.summary}</p>}
 
               {sold ? (
