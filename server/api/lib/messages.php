@@ -47,3 +47,73 @@ function verification_message(string $url): array
             . $url . "\n\nBağlantı 24 saat geçerli ve yalnızca bir kez kullanılabilir.\n\nİstemediysen bu e-postayı yok say.",
     ];
 }
+
+/**
+ * SMS, subject and text of one event. $vars: number, title, listingTitle, part, decision, link (an absolute URL
+ * without an access key). The text ends with the link on its own line; mail_html turns it into a button.
+ */
+function event_message(string $event, array $vars): array
+{
+    $number = (string) ($vars['number'] ?? '');
+    $title = (string) ($vars['title'] ?? '');
+    $listing = (string) ($vars['listingTitle'] ?? '');
+    $part = mb_strimwidth((string) ($vars['part'] ?? ''), 0, 40, '…');
+    $decision = (string) ($vars['decision'] ?? '');
+    $link = (string) ($vars['link'] ?? panel_url('/'));
+    [$sms, $subject, $text] = match ($event) {
+        'offer-received' => [
+            "Kurozen Gear: $number numaralı teklifini aldık. İnceleyip dönüş yapacağız. Ayrıntılar: $link",
+            "$number: teklifini aldık",
+            "Merhaba,\n\n\"$title\" teklifini aldık. Kayıt numarası: $number.\n\nİnceleyip en kısa sürede dönüş yapacağız. Durumunu buradan takip edebilirsin:",
+        ],
+        'offer-info' => [
+            "Kurozen Gear: $number numaralı teklifin için senden ek bilgi bekliyoruz. Ayrıntılar: $link",
+            "$number: senden ek bilgi bekliyoruz",
+            "Merhaba,\n\n$number numaralı \"$title\" teklifin için senden ek bilgi bekliyoruz. Ne istediğimizi ve yanıt formunu teklif sayfasında bulabilirsin:",
+        ],
+        'offer-price' => [
+            "Kurozen Gear: $number numaralı teklifin için fiyat teklifimiz hazır. Ayrıntılar: $link",
+            "$number: fiyat teklifimiz hazır",
+            "Merhaba,\n\n$number numaralı \"$title\" teklifin için fiyat teklifimiz hazır. Teklifimizi görüp kabul edebilir ya da reddedebilirsin:",
+        ],
+        'offer-accepted' => [
+            "Kurozen Gear: $number numaralı teklifin kabul edildi. Ayrıntılar: $link",
+            "$number: teklifin kabul edildi",
+            "Merhaba,\n\n$number numaralı \"$title\" teklifin kabul edildi. Sonraki adımlar için seninle iletişime geçeceğiz. Ayrıntılar:",
+        ],
+        'offer-rejected' => [
+            "Kurozen Gear: $number numaralı teklifin olumlu sonuçlanmadı. Ayrıntılar: $link",
+            "$number: teklifin olumlu sonuçlanmadı",
+            "Merhaba,\n\n$number numaralı \"$title\" teklifin bu sefer olumlu sonuçlanmadı. İlgin için teşekkür ederiz. Ayrıntılar:",
+        ],
+        'interest-received' => [
+            "Kurozen Gear: \"$listing\" ilanıyla ilgilendiğini aldık. Seninle iletişime geçeceğiz.",
+            "İlgini aldık: $listing",
+            "Merhaba,\n\n\"$listing\" ilanıyla ilgilendiğini aldık. Seninle en kısa sürede iletişime geçeceğiz. İlan:",
+        ],
+        'request-received' => [
+            "Kurozen Gear: \"$part\" talebini aldık. Uygun bir ilan çıkınca haber vereceğiz.",
+            "Parça talebini aldık: $part",
+            "Merhaba,\n\n\"$part\" için bıraktığın talebi aldık. Uygun bir ilan yayına girince haber vereceğiz. Taleplerin:",
+        ],
+        'part-found' => [
+            "Kurozen Gear: Aradığın \"$part\" için uygun bir ilan yayında: $link",
+            "Aradığın parça için ilan yayında: $part",
+            "Merhaba,\n\nAradığın \"$part\" için uygun bir ilan yayında. İlanı buradan görebilirsin:",
+        ],
+        'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
+        'admin-offer-reply' => [
+            "Kurozen Gear: $number teklifinde satıcı yanıt verdi. $link",
+            "Satıcı yanıt verdi: $number",
+            "$number numaralı teklifte satıcı istediğin bilgiyi gönderdi.\n\nGörmek için:",
+        ],
+        'admin-offer-decision' => [
+            "Kurozen Gear: Satıcı $number fiyat teklifini $decision. $link",
+            "Satıcı fiyat teklifini $decision: $number",
+            "$number numaralı teklifte satıcı fiyat teklifimizi $decision.\n\nGörmek için:",
+        ],
+        'admin-new-interest' => ["Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", "\"$listing\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde:"],
+        'admin-new-request' => ["Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", "Yeni bir parça talebi geldi: $part\n\nAyrıntılar panelde:"],
+    };
+    return ['sms' => $sms, 'subject' => $subject, 'text' => $text . "\n\n" . $link, 'link' => $link];
+}

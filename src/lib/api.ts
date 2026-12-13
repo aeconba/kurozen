@@ -76,6 +76,8 @@ export type AdminUser = {
   /** Where new offers, requests and interests are announced; null when not set. */
   email?: string | null;
   notify?: boolean;
+  /** Mobile number for admin SMS (5xxxxxxxxx); null when not set. */
+  phone?: string | null;
   /** Two-step sign-in with an authenticator app is on. */
   twoFactor?: boolean;
 };

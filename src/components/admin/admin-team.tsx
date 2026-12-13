@@ -539,14 +539,17 @@ const UserState = ({ user }: { user: AdminUser }) =>
     <Badge tone="ok">Aktif</Badge>
   );
 
-/** The signed-in admin's own e-mail for "new offer / request / interest" notices. */
+/** The signed-in admin's own e-mail (and optional mobile number) for "new offer / request / interest" notices. */
 const NotifySettings = ({ user, mail }: { user: AdminUser; mail: boolean | undefined }) => {
   const toast = useToast();
   const [email, setEmail] = useState(user.email ?? "");
+  const [phone, setPhone] = useState(user.phone ?? "");
   const [notify, setNotify] = useState(user.notify ?? true);
   const [error, setError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [busy, setBusy] = useState(false);
-  const dirty = email.trim() !== (user.email ?? "") || notify !== (user.notify ?? true);
+  const phoneDigits = phone.replace(/\D+/g, "").replace(/^(90|0)(?=5\d{9}$)/, "");
+  const dirty = email.trim() !== (user.email ?? "") || phoneDigits !== (user.phone ?? "") || notify !== (user.notify ?? true);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -555,11 +558,17 @@ const NotifySettings = ({ user, mail }: { user: AdminUser; mail: boolean | undef
       setError("Geçerli bir e-posta adresi yaz.");
       return;
     }
+    if (phoneDigits && !/^5\d{9}$/.test(phoneDigits)) {
+      setPhoneError("Cep telefonunu 5xx xxx xx xx biçiminde yaz.");
+      return;
+    }
     setBusy(true);
     try {
-      const result = await apiPost<{ user: AdminUser }>("auth/profile", { email: value, notify });
+      const result = await apiPost<{ user: AdminUser }>("auth/profile", { email: value, notify, phone: phoneDigits });
       setAdminUser(result.user);
+      setPhone(result.user.phone ?? "");
       setError("");
+      setPhoneError("");
       toast("Bildirim ayarın kaydedildi");
     } catch (caught) {
       setError(errorText(caught));
@@ -569,7 +578,7 @@ const NotifySettings = ({ user, mail }: { user: AdminUser; mail: boolean | undef
   };
 
   return (
-    <Panel title="Bildirim e-postan">
+    <Panel title="Bildirimlerin">
       <form onSubmit={save} className="flex flex-col gap-4 p-5">
         <p className="flex gap-2 text-sm leading-relaxed text-muted">
           <BellRing className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
@@ -597,8 +606,30 @@ const NotifySettings = ({ user, mail }: { user: AdminUser; mail: boolean | undef
             />
           )}
         </Field>
+        <Field
+          label="Cep telefonu (yönetici SMS'leri için, isteğe bağlı)"
+          hint="Yönetici SMS'leri varsayılan olarak kapalıdır; Ayarlar sayfasından olay bazında açılır."
+          error={phoneError}
+        >
+          {(props) => (
+            <input
+              {...props}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              maxLength={16}
+              placeholder="5xx xxx xx xx"
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                if (phoneError) setPhoneError("");
+              }}
+              className={inputClass(Boolean(phoneError))}
+            />
+          )}
+        </Field>
         <Checkbox checked={notify} onChange={setNotify}>
-          Yeni kayıtlar için bana e-posta gönder
+          Yeni kayıtlar için bana bildirim gönder
         </Checkbox>
         <div>
           <Button type="submit" variant="secondary" disabled={busy || !dirty}>

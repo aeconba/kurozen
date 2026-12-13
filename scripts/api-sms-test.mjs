@@ -95,6 +95,10 @@ const ali = browser();
 await ali.call("auth/login", { body: { username: "alierenconba", password: "GeciciSifre-123" } });
 await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
 
+const profiled = await ali.call("auth/profile", { body: { email: "", notify: true, phone: "5329990000" } });
+check("yönetici profiline cep telefonu ekler", profiled.status === 200 && profiled.data?.user?.phone === "5329990000", JSON.stringify(profiled.data));
+check("geçersiz yönetici telefonu reddedilir", (await ali.call("auth/profile", { body: { email: "", notify: true, phone: "123" } })).status === 422);
+
 const seller = browser();
 const stranger = browser();
 check("SMS ayarlı olsa da panelden açılana kadar kapalıdır", (await seller.call("auth/config")).data?.sms === false);
@@ -133,6 +137,8 @@ check("girişsiz ziyaretçi tanınmaz", (await stranger.call("customer/records",
 const created = await seller.call("offers/create", { body: { phone: "5550001111", fields: offerFields, photos: [photo1] } });
 const offer = created.data?.offer;
 check("teklif doğrulanmış numarayla oluşur", created.status === 200 && offer.ownerPhone === "5321112233" && offer.phoneVerified === true);
+check("yönetici SMS'i varsayılan kapalı", !smsLines().some((sms) => sms.to === "5329990000"));
+check("teklif alındı SMS'i varsayılan kapalı", !smsLines().some((sms) => sms.purpose === "offer-received"));
 const records = (await seller.call("customer/records", { body: {} })).data;
 check("müşteri teklifini anahtarsız görür (her cihazdan)", records.offers.length === 1 && records.offers[0].id === offer.id);
 check("başkası teklifi göremez", (await stranger.call("customer/records", { body: {} })).data.offers.length === 0);
@@ -145,7 +151,7 @@ check("panel SMS'in açık olduğunu bilir", snapshot.meta?.sms === true);
 const serverOffer = snapshot.offers.find((item) => item.id === offer.id);
 const asked = { ...serverOffer, status: "bilgi-bekleniyor", events: [...serverOffer.events, { id: "e1", at: new Date().toISOString(), kind: "durum", status: "bilgi-bekleniyor", message: "İç fotoğraf?" }] };
 await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id: offer.id, op: "put", base: snapshot.versions[`offer:${offer.id}`], data: asked }] } });
-const statusSms = lastSms("offer-status");
+const statusSms = lastSms("offer-info");
 check("durum değişince satıcıya SMS gider", statusSms?.to === "5321112233" && statusSms.text.includes(offer.number) && statusSms.text.includes(`/hesabim/teklif/?id=${offer.id}`));
 check("SMS'te takip anahtarı yok", !statusSms.text.includes("&k="));
 snapshot = (await ali.call("admin/snapshot")).data;
@@ -182,7 +188,10 @@ await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.
 check("ziyaretçi parça bulundu SMS'i gönderemez", (await stranger.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } })).status === 401);
 const notified = await ali.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } });
 const foundSms = lastSms("part-found");
-check("parça bulununca müşteriye SMS gider", notified.status === 200 && foundSms?.to === "5321112233" && foundSms.text.includes("/ilan/?id=ilan_sms"));
+check("parça bulununca müşteriye SMS gider", notified.status === 200 && notified.data?.sent?.sms === true && foundSms?.to === "5321112233" && foundSms.text.includes("/ilan/?id=ilan_sms"));
+const interest = await seller.call("interests/create", { body: { listingId: listing.id, name: "Satıcı", phone: "5321112233", message: "" } });
+const savedInterest = (await ali.call("admin/snapshot")).data.interests.find((item) => item.listingId === listing.id);
+check("girişli müşterinin ilgi bildirimi doğrulanmış sayılır", interest.status === 200 && savedInterest?.phoneVerified === true);
 check("aynı eşleşme iki kez gönderilmez", (await ali.call("admin/request-notify", { body: { requestId: request.data.request.id, listingId: listing.id } })).status === 409);
 check("müşteri talebini görür ve geri çeker", (await seller.call("customer/records", { body: {} })).data.requests.length === 1
   && (await seller.call("requests/withdraw", { body: { id: request.data.request.id } })).status === 200);

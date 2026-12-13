@@ -380,7 +380,14 @@ function admin_snapshot(): array
         $result['versions'][$row['kind'] . ':' . $row['id']] = (int) $row['version'];
     }
     $result['offerSeq'] = (int) (setting('offer_seq') ?? 0);
-    $result['meta'] = ['sms' => sms_enabled(), 'smsStatus' => sms_status(), 'mail' => mail_configured(), 'notifications' => recent_notifications()];
+    $result['meta'] = [
+        'sms' => sms_enabled(),
+        'smsStatus' => sms_status(),
+        'mail' => mail_configured(),
+        'customerMail' => customer_mail_enabled(),
+        'emailRecords' => email_record_refs(),
+        'notifications' => recent_notifications(),
+    ];
     $result['versions'] = (object) $result['versions'];
     return $result;
 }
@@ -432,7 +439,7 @@ function admin_sync(): array
                 throw new HttpError(400, 'Geçersiz kayıt verisi.');
             }
             if ($kind === 'offer' && $current !== null) {
-                offer_status_sms(decode_record($current), $data);
+                offer_status_event(decode_record($current), $data);
             }
             audit_record_change($kind, $id, $current === null ? null : decode_record($current), $data);
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);
@@ -497,6 +504,23 @@ function customer_phone(array $in, string $signInMessage): array
     return [$phone, $session !== null && $session === $phone];
 }
 
+/** The admin panel page of an offer. */
+function admin_offer_link(string $id): string
+{
+    return panel_url('/yonetim/teklif/?id=' . rawurlencode($id));
+}
+
+/** Who a customer event about a part request goes to. */
+function request_target(array $request): array
+{
+    return [
+        'phone' => $request['phone'] ?? null,
+        'phoneVerified' => ($request['phoneVerified'] ?? false) === true,
+        'kind' => 'request',
+        'id' => (string) $request['id'],
+    ];
+}
+
 function offers_create(): array
 {
     rate_limit('offer', 10, 86400);
@@ -547,9 +571,8 @@ function offers_create(): array
         $pdo->rollBack();
         throw $error;
     }
-    $number = $offer['number'];
-    $title = $fields['title'];
-    queue_notification(static fn () => notify_admins('new-offer', "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
+    notify_event('admin-new-offer', "offer:$id", [], ['number' => $offer['number'], 'title' => $fields['title'], 'link' => admin_offer_link($id)]);
+    notify_event('offer-received', "offer:$id", offer_target($offer), offer_vars($offer));
     return ['offer' => seller_view($offer), 'key' => $key, 'email' => attach_email('offer', $id, $email, $in['emailProof'] ?? null)];
 }
 
@@ -608,8 +631,7 @@ function offers_reply(): array
         throw $error;
     }
     $id = (string) $offer['id'];
-    $number = (string) ($offer['number'] ?? '');
-    queue_notification(static fn () => notify_admins('offer-reply', "Satıcı yanıt verdi: $number", "$number numaralı teklifte satıcı istediğin bilgiyi gönderdi.\n\nGörmek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
+    notify_event('admin-offer-reply', "offer:$id", [], ['number' => (string) ($offer['number'] ?? ''), 'link' => admin_offer_link($id)]);
     return ['offer' => seller_view($offer)];
 }
 
@@ -643,9 +665,11 @@ function offers_decide(): array
         throw $error;
     }
     $id = (string) $offer['id'];
-    $number = (string) ($offer['number'] ?? '');
-    $verb = $accept ? 'kabul etti' : 'reddetti';
-    queue_notification(static fn () => notify_admins('offer-decision', "Satıcı fiyat teklifini $verb: $number", "$number numaralı teklifte satıcı fiyat teklifimizi $verb.\n\nGörmek için: " . panel_url('/yonetim/teklif/?id=' . rawurlencode($id)), "offer:$id"));
+    notify_event('admin-offer-decision', "offer:$id", [], [
+        'number' => (string) ($offer['number'] ?? ''),
+        'decision' => $accept ? 'kabul etti' : 'reddetti',
+        'link' => admin_offer_link($id),
+    ]);
     return ['offer' => seller_view($offer)];
 }
 
@@ -666,19 +690,24 @@ function interests_create(): array
     if (mb_strlen($name) < 2) {
         throw new HttpError(422, 'Adını yaz.');
     }
+    $phone = valid_phone($in['phone'] ?? null);
     $interest = [
         'id' => random_id('ilgi'),
         'listingId' => $listingId,
         'listingTitle' => (string) (decode_record($listing)['title'] ?? ''),
         'name' => $name,
-        'phone' => valid_phone($in['phone'] ?? null),
+        'phone' => $phone,
         'message' => text_field($in, 'message', 1000),
         'createdAt' => iso_now(),
         'handled' => false,
+        'phoneVerified' => current_customer() === $phone,
     ];
     write_record('interest', $interest['id'], $interest, null);
-    $title = $interest['listingTitle'];
-    queue_notification(static fn () => notify_admins('new-interest', "İlana ilgi: $title", "\"$title\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde: " . panel_url('/yonetim/ilgi/'), 'interest:' . $interest['id']));
+    $ref = 'interest:' . $interest['id'];
+    $vars = ['listingTitle' => $interest['listingTitle']];
+    notify_event('admin-new-interest', $ref, [], $vars + ['link' => panel_url('/yonetim/ilgi/')]);
+    notify_event('interest-received', $ref, ['phone' => $phone, 'phoneVerified' => $interest['phoneVerified'], 'kind' => 'interest', 'id' => $interest['id']],
+        $vars + ['link' => panel_url('/ilan/?id=' . rawurlencode($listingId))]);
     return ['ok' => true, 'email' => attach_email('interest', $interest['id'], $email, $in['emailProof'] ?? null)];
 }
 
@@ -717,8 +746,9 @@ function requests_create(): array
     ];
     write_record('request', $request['id'], $request, null);
     $key = store_key('request', $request['id']);
-    $label = $request['part'];
-    queue_notification(static fn () => notify_admins('new-request', "Parça talebi: $label", "Yeni bir parça talebi geldi: $label\n\nAyrıntılar panelde: " . panel_url('/yonetim/talepler/'), 'request:' . $request['id']));
+    $ref = 'request:' . $request['id'];
+    notify_event('admin-new-request', $ref, [], ['part' => $part, 'link' => panel_url('/yonetim/talepler/')]);
+    notify_event('request-received', $ref, request_target($request), ['part' => $part, 'link' => panel_url('/hesabim/')]);
     return ['request' => customer_request_view($request), 'key' => $key, 'email' => attach_email('request', $request['id'], $email, $in['emailProof'] ?? null)];
 }
 
@@ -744,34 +774,32 @@ function admin_request_notify(): array
     if ($request === null || $listing === null || (int) $listing['is_public'] !== 1) {
         throw new HttpError(404, 'Talep ya da yayındaki ilan bulunamadı.');
     }
-    if (!sms_enabled()) {
-        throw new HttpError(503, 'SMS ayarlanmamış. config.php içindeki NetGSM bilgilerini doldur.');
-    }
     $data = decode_record($request);
-    $phone = $data['phone'] ?? null;
-    if (($data['phoneVerified'] ?? false) !== true) {
-        throw new HttpError(422, 'Bu talepteki numara doğrulanmamış; SMS yerine telefonla ulaş.');
-    }
-    if (!sms_reachable(is_string($phone) ? $phone : null)) {
-        throw new HttpError(422, 'Bu numaraya SMS gönderilemiyor (yalnızca Türkiye cep numaraları).');
-    }
     $ref = 'request:' . $request['id'];
-    $done = db()->prepare("SELECT COUNT(*) FROM notifications WHERE record_ref = ? AND purpose = 'part-found' AND status = 'sent' AND detail LIKE ?");
-    $done->execute([$ref, '%' . $listing['id'] . '%']);
+    $detail = 'ilan ' . $listing['id'];
+    $done = db()->prepare("SELECT COUNT(*) FROM notifications WHERE record_ref = ? AND purpose = 'part-found' AND status = 'sent' AND detail = ?");
+    $done->execute([$ref, $detail]);
     if ((int) $done->fetchColumn() > 0) {
-        throw new HttpError(409, 'Bu talep için bu ilanla zaten SMS gönderildi.');
+        throw new HttpError(409, 'Bu talep için bu ilanla zaten haber verildi.');
     }
-    $part = mb_strimwidth((string) ($data['part'] ?? 'aradığın parça'), 0, 40, '…');
-    $text = "Kurozen Gear: Aradığın \"$part\" için uygun bir ilan yayında: " . panel_url('/ilan/?id=' . rawurlencode((string) $listing['id']));
-    $ok = send_sms((string) $phone, $text, 'part-found', $ref);
-    if ($ok) {
-        // The listing id is kept in the log detail so the same match is not sent twice.
-        db()->prepare("UPDATE notifications SET detail = ? WHERE record_ref = ? AND purpose = 'part-found' ORDER BY id DESC LIMIT 1")
-            ->execute(['ilan ' . $listing['id'], $ref]);
+    $target = request_target($data);
+    $bySms = event_channel_on('part-found', 'sms') && sms_enabled() && $target['phoneVerified'] && sms_reachable($target['phone']);
+    $byMail = event_channel_on('part-found', 'mail') && customer_mail_enabled() && record_emails('request', $target['id']) !== [];
+    if (!$bySms && !$byMail) {
+        throw new HttpError(422, 'Bu talebe SMS ya da e-postayla ulaşılamıyor; telefonla ara.');
     }
-    if (!$ok) {
-        throw new HttpError(502, 'SMS gönderilemedi. Ayrıntı için bildirim kayıtlarına bak.');
+    $lastId = (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM notifications')->fetchColumn();
+    $sent = deliver_event('part-found', $ref, $target, [
+        'part' => (string) ($data['part'] ?? 'aradığın parça'),
+        'listingTitle' => (string) (decode_record($listing)['title'] ?? ''),
+        'link' => panel_url('/ilan/?id=' . rawurlencode((string) $listing['id'])),
+    ]);
+    if (!$sent['sms'] && $sent['mail'] === 0) {
+        throw new HttpError(502, 'Bildirim gönderilemedi. Ayrıntı için bildirim kayıtlarına bak.');
     }
-    audit('sms-parca-bulundu', $ref, 'ilan ' . $listing['id']);
-    return ['ok' => true, 'notifications' => recent_notifications()];
+    // The listing id is kept in the log detail so the same match is not sent twice.
+    db()->prepare("UPDATE notifications SET detail = ? WHERE id > ? AND record_ref = ? AND purpose = 'part-found' AND status = 'sent'")
+        ->execute([$detail, $lastId, $ref]);
+    audit('parca-bulundu-bildir', $ref, $detail);
+    return ['ok' => true, 'sent' => $sent, 'notifications' => recent_notifications()];
 }

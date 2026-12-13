@@ -34,6 +34,7 @@ import { useToast } from "../ui/toast";
 import { withBase } from "@/lib/base-path";
 import { Kbd, Panel } from "./admin-ui";
 import { useServerMeta } from "@/lib/server-db";
+import { canNotifyRequest } from "@/lib/part-found";
 import { NotifyButton, usePartFoundSent } from "./admin-part-found";
 
 type Draft = {
@@ -135,7 +136,7 @@ const StatsPanel = ({ listingId }: { listingId: string }) => {
   );
 };
 
-/** Open part requests this listing would answer, with a "part found" SMS per request when SMS is set up. */
+/** Open part requests this listing would answer, with a "part found" notice per request that SMS or e-mail can reach. */
 const RequestsPanel = ({ listing }: { listing: Listing }) => {
   const db = useDb();
   const meta = useServerMeta();
@@ -155,8 +156,8 @@ const RequestsPanel = ({ listing }: { listing: Listing }) => {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {meta?.sms && request.phoneVerified && (
-                <NotifyButton request={request} listingId={listing.id} sent={sent.has(`request:${request.id}|${listing.id}`)} />
+              {canNotifyRequest(meta, request) && (
+                <NotifyButton request={request} listingId={listing.id} sent={sent.get(`request:${request.id}|${listing.id}`)} />
               )}
               <Link href="/yonetim/talepler/" className="text-xs font-semibold text-muted underline-offset-2 hover:text-fg hover:underline">
                 Talebi aç

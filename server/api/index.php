@@ -16,6 +16,7 @@ require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/mailer.php';
 require __DIR__ . '/lib/messages.php';
 require __DIR__ . '/lib/contacts.php';
+require __DIR__ . '/lib/events.php';
 require __DIR__ . '/lib/customer.php';
 require __DIR__ . '/lib/security.php';
 
@@ -100,7 +101,7 @@ try {
 
 /* --------------------------------- Auth ---------------------------------- */
 
-/** POST auth/profile {email, notify}: the signed-in admin's own notification e-mail. */
+/** POST auth/profile {email, notify, phone?}: the signed-in admin's own notification e-mail and mobile number. */
 function auth_profile(): array
 {
     $user = require_user();
@@ -110,9 +111,16 @@ function auth_profile(): array
         throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
     }
     $notify = ($in['notify'] ?? true) === true;
-    db()->prepare('UPDATE users SET email = ?, notify = ? WHERE id = ?')->execute([$email === '' ? null : $email, $notify ? 1 : 0, $user['id']]);
+    // The mobile number for admin SMS is optional; a request without the field leaves it as it is.
+    $phone = array_key_exists('phone', $in) ? (is_string($in['phone']) ? preg_replace('/\D+/', '', $in['phone']) : null) : ($user['phone'] ?? null);
+    if ($phone !== null && $phone !== '' && preg_match('/^5\d{9}$/', $phone) !== 1) {
+        throw new HttpError(422, 'Cep telefonunu 5xx xxx xx xx biçiminde yaz.');
+    }
+    $phone = $phone === '' ? null : $phone;
+    db()->prepare('UPDATE users SET email = ?, notify = ?, phone = ? WHERE id = ?')->execute([$email === '' ? null : $email, $notify ? 1 : 0, $phone, $user['id']]);
     $user['email'] = $email === '' ? null : $email;
     $user['notify'] = $notify ? 1 : 0;
+    $user['phone'] = $phone;
     return ['user' => public_user($user)];
 }
 

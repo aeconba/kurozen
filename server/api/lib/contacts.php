@@ -222,3 +222,18 @@ function contacts_unsubscribe(): array
     db()->prepare('UPDATE contacts SET unsubscribed_at = COALESCE(unsubscribed_at, ?) WHERE id = ?')->execute([now_utc(), $contactId]);
     return ['ok' => true];
 }
+
+/** Addresses that get news about a record: confirmed for it, verified, and not unsubscribed. */
+function record_emails(string $kind, string $id): array
+{
+    $stmt = db()->prepare('SELECT c.id, c.email FROM record_contacts rc JOIN contacts c ON c.id = rc.contact_id
+        WHERE rc.kind = ? AND rc.record_id = ? AND rc.confirmed_at IS NOT NULL AND c.verified_at IS NOT NULL AND c.unsubscribed_at IS NULL');
+    $stmt->execute([$kind, $id]);
+    return array_map(static fn (array $row): array => ['id' => (int) $row['id'], 'email' => (string) $row['email']], $stmt->fetchAll());
+}
+
+/** The link in every customer mail that stops all customer mails to that address. */
+function unsubscribe_url(int $contactId): string
+{
+    return panel_url('/e-posta/?iptal=' . $contactId . '.' . private_hash('unsub', (string) $contactId));
+}

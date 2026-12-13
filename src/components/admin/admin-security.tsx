@@ -329,6 +329,9 @@ const actionLabel: Record<string, string> = {
   "sms-ac": "SMS'i açtı",
   "sms-kapat": "SMS'i kapattı",
   "sms-parca-bulundu": "Parça bulundu SMS'i gönderdi",
+  "parca-bulundu-bildir": "Parça bulundu bildirimi gönderdi",
+  "eposta-ac": "Müşteri e-postalarını açtı",
+  "eposta-kapat": "Müşteri e-postalarını kapattı",
 };
 
 const kindLabel: Record<string, string> = { listing: "İlan", offer: "Teklif", request: "Talep", interest: "İlgi bildirimi" };

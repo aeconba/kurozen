@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 /*
- * Outgoing SMS (NetGSM) and e-mail. Both are off until config.php turns them on:
+ * Outgoing SMS (NetGSM). Off until config.php has the details and the panel switch is on:
  *
  *   'sms' => ['provider' => 'netgsm', 'usercode' => '…', 'password' => '…', 'header' => 'KUROZEN'],
- *   'mail' => ['from' => 'bildirim@kurozen.tr'],
+ *
+ * E-mail is in mailer.php, the texts in messages.php, and which event goes out on which channel in events.php.
  *
  * Every attempt is written to the notifications table (purpose, hashed target, result), never the text,
  * so login codes are not stored anywhere. Daily and hourly caps stop a fault or an attack from running up
@@ -194,45 +195,11 @@ function http_post(string $url, string $json, array $headers): array
     return [$status, is_string($response) ? $response : ''];
 }
 
-/* --------------------------------- E-mail -------------------------------- */
-
-/**
- * Tells the admins who asked for it (an e-mail address and "notify" on in their profile) that something new
- * arrived. The mail names only the record (offer number, listing title): customer details stay in the panel.
- */
-function notify_admins(string $purpose, string $subject, string $body, ?string $recordRef = null): void
-{
-    if (!mail_configured()) {
-        return;
-    }
-    $link = preg_match('~https://\S+~', $body, $match) ? $match[0] : null;
-    $footer = 'Bu e-posta Kurozen Gear yönetim panelinden otomatik gönderildi. Bildirimleri panelde Kullanıcılar sayfasından kapatabilirsin.';
-    try {
-        $recipients = db()->query("SELECT email FROM users WHERE active = 1 AND notify = 1 AND email IS NOT NULL AND email <> ''")->fetchAll(PDO::FETCH_COLUMN);
-        foreach ($recipients as $email) {
-            if (filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                send_email($purpose, $recordRef, (string) $email, $subject, $body . "\n\n—\n" . $footer . "\n", mail_html($body, $link, null, $footer));
-            }
-        }
-    } catch (Throwable $error) {
-        error_log('[kurozen] e-posta bildirimi gönderilemedi: ' . $error->getMessage());
-    }
-}
-
 function panel_url(string $path): string
 {
     $base = config()['site_url'] ?? 'https://kurozen.tr';
     return rtrim(is_string($base) && str_starts_with($base, 'https://') ? $base : 'https://kurozen.tr', '/') . $path;
 }
-
-/* ----------------------------- Customer messages ------------------------- */
-
-const OFFER_STATUS_TEXT = [
-    'bilgi-bekleniyor' => 'senden ek bilgi bekliyoruz',
-    'kabul-edildi' => 'kabul edildi',
-    'reddedildi' => 'olumlu sonuçlanmadı',
-    'teklif-verildi' => 'için fiyat teklifimiz hazır',
-];
 
 /** Collected during a change and sent after it is saved, so a slow SMS never holds a database lock. */
 function queue_notification(callable $send): void
@@ -251,23 +218,6 @@ function flush_notifications(): void
             error_log('[kurozen] bildirim gönderilemedi: ' . $error->getMessage());
         }
     }
-}
-
-/** SMS to the seller when an admin moves their offer to a status that needs their attention. */
-function offer_status_sms(array $before, array $after): void
-{
-    $status = (string) ($after['status'] ?? '');
-    // Only numbers confirmed with an SMS code get texts; older or unverified offers are skipped.
-    if (($before['status'] ?? '') === $status || !isset(OFFER_STATUS_TEXT[$status]) || ($after['phoneVerified'] ?? false) !== true
-        || !sms_reachable($after['ownerPhone'] ?? null)) {
-        return;
-    }
-    $id = (string) $after['id'];
-    $number = (string) ($after['number'] ?? '');
-    $text = "Kurozen Gear: $number numaralı teklifin " . OFFER_STATUS_TEXT[$status] . '. Ayrıntılar: '
-        . panel_url('/hesabim/teklif/?id=' . rawurlencode($id));
-    $phone = (string) $after['ownerPhone'];
-    queue_notification(static fn () => send_sms($phone, $text, 'offer-status', "offer:$id"));
 }
 
 /** Latest SMS result per record, for the admin panel ("SMS gönderildi 14:02"). */

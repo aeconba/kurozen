@@ -137,6 +137,7 @@ const newOffer = async (who = customer, extra = {}) => {
 const VERIFY_SUBJECT = "E-posta adresini doğrula";
 const verifyMailsTo = (address) => mailsTo(address).filter((m) => decodeSubject(m.data) === VERIFY_SUBJECT);
 const tokenIn = (msg) => decodeParts(msg.data).text.match(/\/e-posta\/\?t=([a-f0-9]{64})/)?.[1];
+const t2 = {};
 const partRequest = (who, extra = {}) =>
   who.call("requests/create", { body: { part: "RTX 3070", category: "ekran-karti", maxBudget: null, note: "", name: "Ayşe", phone: "5321112233", ...extra } });
 {
@@ -171,10 +172,11 @@ const partRequest = (who, extra = {}) =>
   check("uydurma bağlantı reddedilir", (await customer.call("contacts/confirm", { body: { t: "x".repeat(64) } })).status === 410);
 
   const proof = confirmed.data?.proof ?? "";
-  const afterConfirm = mailsTo("ayse@ornek.com").length;
+  const verifiesBefore = verifyMailsTo("ayse@ornek.com").length;
   const withProof = await newOffer(customer, { email: "ayse@ornek.com", emailProof: proof });
   await wait(300);
-  check("kanıtla gelen adres hemen onaylanır", withProof.data?.email?.status === "confirmed" && mailsTo("ayse@ornek.com").length === afterConfirm, JSON.stringify(withProof.data?.email));
+  check("kanıtla gelen adres hemen onaylanır", withProof.data?.email?.status === "confirmed" && verifyMailsTo("ayse@ornek.com").length === verifiesBefore, JSON.stringify(withProof.data?.email));
+  Object.assign(t2, { proof, pending: pending.data, withProof: withProof.data });
   const wrongProof = await newOffer(customer, { email: "ayse@ornek.com", emailProof: "y".repeat(64) });
   check("yanlış kanıt doğrulama ister", wrongProof.data?.email?.status === "pending");
   const otherProof = await partRequest(stranger, { email: "baska@ornek.com", emailProof: proof });
@@ -212,6 +214,74 @@ const partRequest = (who, extra = {}) =>
 
   const audit = (await ali.call("admin/audit")).data;
   check("anahtar değişikliği işlem geçmişine yazılır", JSON.stringify(audit ?? {}).includes("eposta-ac"));
+}
+
+// ---- Task 3: notification centre (event × channel)
+const subjectsTo = (address) => mailsTo(address).map((m) => decodeSubject(m.data));
+const moveOffer = async (id, status) => {
+  const snapshot = (await ali.call("admin/snapshot")).data;
+  const current = snapshot.offers.find((item) => item.id === id);
+  const next = { ...current, status, events: [...current.events, { id: `e${Date.now()}`, at: new Date().toISOString(), kind: "durum", status }] };
+  const result = await ali.call("admin/sync", { body: { changes: [{ kind: "offer", id, op: "put", base: snapshot.versions[`offer:${id}`], data: next }] } });
+  await wait(300);
+  return result;
+};
+{
+  const offer = t2.withProof.offer;
+  check("kanıtla gönderilen teklif için 'teklifini aldık' e-postası gider", subjectsTo("ayse@ornek.com").some((s) => s.includes(offer.number) && s.includes("aldık")));
+  const snapshot = (await ali.call("admin/snapshot")).data;
+  check("yönetici e-postası olay adıyla loglanır", snapshot.meta.notifications.some((n) => n.purpose === "admin-new-offer" && n.channel === "mail" && n.status === "sent"));
+
+  const relink = await customer.call("contacts/link", { body: { email: "ayse@ornek.com", proof: t2.proof, items: [{ kind: "offer", id: offer.id, key: t2.withProof.key }] } });
+  check("yeniden bağlama bildirimleri açar", relink.status === 200);
+  await moveOffer(offer.id, "teklif-verildi");
+  const priceMail = mailsTo("ayse@ornek.com").filter((m) => decodeSubject(m.data).includes("fiyat")).at(-1);
+  check("fiyat teklifinde doğrulanmış adrese e-posta gider", Boolean(priceMail) && decodeSubject(priceMail.data).includes(offer.number));
+  const text = priceMail ? decodeParts(priceMail.data).text : "";
+  check(
+    "e-postada takip anahtarı yok, iptal bağlantısı var",
+    Boolean(priceMail) && text.includes(`/hesabim/teklif/?id=${offer.id}`) && !text.includes("&k=") && text.includes("/e-posta/?iptal=")
+      && /List-Unsubscribe: <https:\/\//.test(headersOf(priceMail.data)),
+  );
+  check("HTML e-postada iptal bağlantısı var", Boolean(priceMail) && decodeParts(priceMail.data).html.includes("bildirimleri durdur"));
+
+  const unconfirmed = await newOffer(customer, { email: "onaysiz@ornek.com" });
+  await moveOffer(unconfirmed.data.offer.id, "teklif-verildi");
+  check("onaysız adrese bildirim gitmez", !subjectsTo("onaysiz@ornek.com").some((s) => s.includes("fiyat")));
+
+  await moveOffer(t2.pending.offer.id, "bilgi-bekleniyor");
+  check("bağlantıyla onaylanan kayıt için de e-posta gider", subjectsTo("ayse@ornek.com").some((s) => s.includes(t2.pending.offer.number) && s.includes("bilgi")));
+  const iptal = text.match(/\/e-posta\/\?iptal=(\d+\.[a-f0-9]{64})/)?.[1];
+  check("iptal bağlantısı çalışır", (await stranger.call("contacts/unsubscribe", { body: { iptal } })).status === 200);
+  const beforeUnsubscribe = mailsTo("ayse@ornek.com").length;
+  await moveOffer(t2.pending.offer.id, "teklif-verildi");
+  check("iptal eden adrese bildirim gitmez", mailsTo("ayse@ornek.com").length - beforeUnsubscribe === 0);
+
+  const listing = {
+    id: "ilan_posta", title: "RTX 3070 8 GB", category: "ekran-karti", condition: "iyi", price: 12000, summary: "", description: "",
+    specs: [], photos: [], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
+  };
+  await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } });
+  const mehmet = await customer.call("contacts/confirm", { body: { t: tokenIn(verifyMailsTo("mehmet@ornek.com").at(-1)) } });
+  const mehmetRequest = await partRequest(customer, { part: "RTX 3070 Ti", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof });
+  await wait(300);
+  check("talep alındı e-postası gider", subjectsTo("mehmet@ornek.com").some((s) => s.includes("talebini aldık")));
+  const notify = (requestId) => ali.call("admin/request-notify", { body: { requestId, listingId: listing.id } });
+  const found = await notify(mehmetRequest.data?.request?.id);
+  check("parça bulundu: SMS kapalıyken e-postayla gider", found.status === 200 && found.data?.sent?.mail === 1 && found.data?.sent?.sms === false, JSON.stringify(found.data));
+  const foundMail = mailsTo("mehmet@ornek.com").at(-1);
+  check("parça bulundu e-postası ilan bağlantısı taşır", Boolean(foundMail) && decodeParts(foundMail.data).text.includes("/ilan/?id=ilan_posta"));
+  check("panel e-postayla gönderilen eşleşmeyi bilir", (found.data?.notifications ?? []).some((n) => n.purpose === "part-found" && n.channel === "mail" && n.detail === "ilan ilan_posta"));
+  check("aynı eşleşme iki kez gönderilmez", (await notify(mehmetRequest.data?.request?.id)).status === 409);
+  const unreachable = await notify((await partRequest(customer, { part: "RTX 3070 Super" })).data?.request?.id);
+  check("ulaşılamayan talep için 422", unreachable.status === 422, JSON.stringify(unreachable));
+  check("panel e-postayla ulaşılabilen talepleri bilir", (await ali.call("admin/snapshot")).data.meta.emailRecords?.includes(`request:${mehmetRequest.data?.request?.id}`));
+
+  const interest = await customer.call("interests/create", {
+    body: { listingId: listing.id, name: "Mehmet", phone: "5321112233", message: "", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof },
+  });
+  await wait(300);
+  check("ilgi bildirimi alındı e-postası gider", interest.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").some((s) => s.includes("RTX 3070 8 GB")));
 }
 
 await smtp.close();

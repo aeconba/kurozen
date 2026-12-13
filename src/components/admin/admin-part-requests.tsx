@@ -14,6 +14,7 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 import { useToast } from "../ui/toast";
 import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
+import { canNotifyRequest } from "@/lib/part-found";
 import { NotifyButton, usePartFoundSent } from "./admin-part-found";
 import { ContactActions } from "./admin-ui";
 
@@ -126,11 +127,11 @@ export const AdminPartRequests = () => {
                                 >
                                   {listing.title} · {formatPrice(listing.price)}
                                 </Link>
-                                {meta?.sms && request.phoneVerified && (
+                                {canNotifyRequest(meta, request) && (
                                   <NotifyButton
                                     request={request}
                                     listingId={listing.id}
-                                    sent={sentPairs.has(`request:${request.id}|${listing.id}`)}
+                                    sent={sentPairs.get(`request:${request.id}|${listing.id}`)}
                                   />
                                 )}
                               </li>

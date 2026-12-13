@@ -23,7 +23,16 @@ type SyncStatus = "idle" | "saving" | "error";
 export type ServerNotification = { channel: "sms" | "mail"; purpose: string; record: string; status: "sent" | "failed" | "skipped"; detail: string; at: string };
 /** The panel's SMS switch: SMS works only when configured in config.php and switched on. */
 export type SmsStatus = { configured: boolean; on: boolean; changedBy: string | null; changedAt: string | null };
-export type ServerMeta = { sms: boolean; smsStatus?: SmsStatus; mail: boolean; notifications: ServerNotification[] };
+export type ServerMeta = {
+  sms: boolean;
+  smsStatus?: SmsStatus;
+  mail: boolean;
+  /** Customer e-mails are configured and switched on. */
+  customerMail?: boolean;
+  /** Records ("request:<id>") with a confirmed, subscribed customer address; the addresses stay on the server. */
+  emailRecords?: string[];
+  notifications: ServerNotification[];
+};
 
 type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus; meta: ServerMeta | null };
 

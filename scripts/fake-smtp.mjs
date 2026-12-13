@@ -11,6 +11,8 @@ export const startFakeSmtp = (port = 2525) =>
     const server = createServer((socket) => {
       sockets.add(socket);
       socket.on("close", () => sockets.delete(socket));
+      // A client that hangs up without QUIT (or a reset while the test closes the server) is not a test failure.
+      socket.on("error", () => sockets.delete(socket));
       socket.setEncoding("latin1");
       const reply = (line) => socket.write(`${line}\r\n`);
       let buffer = "";
