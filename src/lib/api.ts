@@ -119,6 +119,7 @@ export type SettingsResponse = {
   sms: SmsStatus;
   mail: MailStatus;
   limits: { smsDaily: number; mailHourly: number };
+  meeting: import("./visits").MeetingSettings | null;
   events: NotifyEventSetting[];
   log: NotificationLogEntry[];
 };

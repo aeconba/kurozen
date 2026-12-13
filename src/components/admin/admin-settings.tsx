@@ -15,6 +15,7 @@ import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
 import { Panel } from "./admin-ui";
 import { ChannelSwitch } from "./channel-switch";
+import { VISIT_SLOT_LABELS, VISIT_SLOTS, type VisitSlot } from "@/lib/visits";
 
 type Save = (body: Record<string, unknown>) => Promise<SettingsResponse>;
 
@@ -104,6 +105,121 @@ const ContactPanel = ({ settings, save }: { settings: SettingsResponse; save: Sa
         <div>
           <Button type="submit" variant="secondary" disabled={busy || !dirty}>
             {busy ? "Kaydediliyor…" : "İletişimi kaydet"}
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+};
+
+/* -------------------------------- Meeting --------------------------------- */
+
+const WEEKDAY_SHORT = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+const WEEKDAY_LONG = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+
+/** Ayarlar → Buluşma: which weekdays and parts of the day the interest form offers; nothing ticked = off. */
+const MeetingPanel = ({ settings, save }: { settings: SettingsResponse; save: Save }) => {
+  const toast = useToast();
+  const initial = settings.meeting ?? { days: [], slots: [], place: "" };
+  const [days, setDays] = useState<number[]>(initial.days);
+  const [slots, setSlots] = useState<VisitSlot[]>(initial.slots);
+  const [place, setPlace] = useState(initial.place);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const key = (value: { days: number[]; slots: string[]; place: string }) => JSON.stringify([[...value.days].sort(), VISIT_SLOTS.filter((slot) => value.slots.includes(slot)), value.place.trim()]);
+  const dirty = key({ days, slots, place }) !== key(initial);
+  const on = days.length > 0 && slots.length > 0;
+
+  const toggle = <T,>(list: T[], item: T, checked: boolean) => (checked ? [...list, item] : list.filter((value) => value !== item));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const next = await save({ meeting: { days: [...days].sort(), slots, place: place.trim() } });
+      const saved = next.meeting ?? { days: [], slots: [], place: "" };
+      setDays(saved.days);
+      setSlots(saved.slots);
+      setPlace(saved.place);
+      setError("");
+      toast(next.meeting ? "Buluşma ayarı kaydedildi" : "Görme zamanı seçimi kapatıldı");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Panel title="Buluşma">
+      <form onSubmit={submit} className="flex flex-col gap-4 p-5">
+        <p className="text-sm leading-relaxed text-muted">
+          İlgi formunda müşteri, önümüzdeki 7 gün içinde burada işaretlediğin günlerden ve aralıklardan en fazla üç zaman
+          seçer; sen onaylar ya da başka bir zaman önerirsin.
+        </p>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-semibold">Günler</legend>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAY_SHORT.map((label, index) => {
+              const day = index + 1;
+              const checked = days.includes(day);
+              return (
+                <label
+                  key={day}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-fg/40",
+                    checked ? "border-fg bg-inverse text-inverse-fg" : "border-line text-muted hover:border-fg",
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="sr-only"
+                    checked={checked}
+                    aria-label={WEEKDAY_LONG[index]}
+                    onChange={(event) => setDays(toggle(days, day, event.target.checked))}
+                  />
+                  <span aria-hidden>{label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="text-sm font-semibold">Saat aralıkları</legend>
+          <div className="flex flex-wrap gap-2">
+            {VISIT_SLOTS.map((slot) => {
+              const checked = slots.includes(slot);
+              return (
+                <label
+                  key={slot}
+                  className={cn(
+                    "inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-fg/40",
+                    checked ? "border-fg bg-inverse text-inverse-fg" : "border-line text-muted hover:border-fg",
+                  )}
+                >
+                  <input type="checkbox" className="sr-only" checked={checked} onChange={(event) => setSlots(toggle(slots, slot, event.target.checked))} />
+                  {VISIT_SLOT_LABELS[slot]}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <Field label="Buluşma yeri" optional hint="Örneğin semt ya da buluşma noktası. Boş bırakırsan gösterilmez.">
+          {(props) => (
+            <input {...props} maxLength={200} autoComplete="off" value={place} onChange={(event) => setPlace(event.target.value)} className={inputClass()} />
+          )}
+        </Field>
+        <p className="text-[13px] text-subtle">
+          {on ? "Açık: ilgi formunda zaman seçimi görünür." : "Kapalı: ilgi formunda zaman seçimi görünmez."}
+        </p>
+        {error && (
+          <p role="alert" className="text-[13px] font-medium text-danger">
+            {error}
+          </p>
+        )}
+        <div>
+          <Button type="submit" variant="secondary" disabled={busy || !dirty}>
+            {busy ? "Kaydediliyor…" : "Buluşmayı kaydet"}
           </Button>
         </div>
       </form>
@@ -518,7 +634,7 @@ export const AdminSettings = () => {
     <>
       <AdminPageHeader
         title="Ayarlar"
-        description="Sitedeki iletişim bağlantıları, SMS ve e-posta kanalları ve hangi olayda kime haber gideceği."
+        description="Sitedeki iletişim bağlantıları, SMS ve e-posta kanalları, görmeye gelme zamanları ve hangi olayda kime haber gideceği."
       />
       {error ? (
         <EmptyState
@@ -541,6 +657,7 @@ export const AdminSettings = () => {
             <SmsPanel settings={settings} save={save} reload={setSettings} />
             <MailPanel settings={settings} save={save} reload={setSettings} />
           </div>
+          <MeetingPanel settings={settings} save={save} />
           <EventsPanel settings={settings} save={save} />
           <LogPanel settings={settings} />
         </div>

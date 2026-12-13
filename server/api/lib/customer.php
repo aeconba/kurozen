@@ -168,6 +168,7 @@ function site_config(): array
         'whatsapp' => setting('contact_whatsapp'),
         'googleReview' => setting('contact_google_review'),
         'mail' => customer_mail_enabled(),
+        'meeting' => meeting_settings(),
     ];
 }
 

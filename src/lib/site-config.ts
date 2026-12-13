@@ -22,6 +22,8 @@ export const site = {
    * girilir; numara yoksa WhatsApp butonları gösterilmez. Örn. "905xxxxxxxxx".
    */
   whatsapp: null as string | null,
+  /** Demo build only: days and parts of the day offered for viewing a listing. Not set: the form offers no time. */
+  meeting: null as import("./visits").MeetingSettings | null,
   business: {
     legalName: "KUROZEN TEKNOLOJİ TİCARET ANONİM ŞİRKETİ" as string | null,
     address: null as string | null,

@@ -4,15 +4,24 @@ import { useSyncExternalStore } from "react";
 import { apiGet, serverMode } from "./api";
 import { isGoogleReviewUrl } from "./contact-links";
 import { site } from "./site-config";
+import { readMeeting, type MeetingSettings } from "./visits";
 
 /**
  * What the server install offers: SMS sign-in, the Cloudflare Turnstile site key, the contact links set in the
  * panel (WhatsApp, Google review) and whether customer e-mail is on. Read once per page load. In the browser-only
  * demo there is no server, so nothing is on.
  */
-export type ServerConfig = { sms: boolean; turnstile: string | null; whatsapp: string | null; googleReview: string | null; mail: boolean };
+export type ServerConfig = {
+  sms: boolean;
+  turnstile: string | null;
+  whatsapp: string | null;
+  googleReview: string | null;
+  mail: boolean;
+  /** Ayarlar → Buluşma; null while visits are off. */
+  meeting: MeetingSettings | null;
+};
 
-const OFF: ServerConfig = { sms: false, turnstile: null, whatsapp: null, googleReview: null, mail: false };
+const OFF: ServerConfig = { sms: false, turnstile: null, whatsapp: null, googleReview: null, mail: false, meeting: null };
 let value: ServerConfig | null = serverMode ? null : OFF;
 let request: Promise<ServerConfig> | null = null;
 const listeners = new Set<() => void>();
@@ -29,6 +38,7 @@ export const loadServerConfig = (): Promise<ServerConfig> => {
         whatsapp: typeof config.whatsapp === "string" && /^905\d{9}$/.test(config.whatsapp) ? config.whatsapp : null,
         googleReview: typeof config.googleReview === "string" && isGoogleReviewUrl(config.googleReview) ? config.googleReview : null,
         mail: config.mail === true,
+        meeting: readMeeting(config.meeting),
       };
       for (const listener of listeners) listener();
       return value;
@@ -48,6 +58,12 @@ export const useServerConfig = (): ServerConfig | null =>
 
 /** True only when the server build has SMS sign-in configured. */
 export const useSmsEnabled = () => useServerConfig()?.sms === true;
+
+/** The meeting days and slots the interest form offers: the panel's setting, or the demo's own (none). */
+export const useMeeting = (): MeetingSettings | null => {
+  const config = useServerConfig();
+  return serverMode ? (config?.meeting ?? null) : site.meeting;
+};
 
 /** WhatsApp number and Google review link for the public site: from the panel's settings, or the demo's own. */
 export const useSiteContact = (): { whatsapp: string | null; googleReview: string | null } => {

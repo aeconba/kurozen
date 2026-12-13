@@ -333,6 +333,42 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
   check("rezerve ilana sıraya girilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Ece", phone: "5329876500" } })).status === 200);
   await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: reserved.data.versions[`listing:${listing.id}`], data: listing }] } });
 }
+// ---- v0.11.0: meeting settings and visit options on an interest
+{
+  const istanbulDay = (offset) => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+    const date = new Date(`${today}T12:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + offset);
+    return date.toISOString().slice(0, 10);
+  };
+  const guest = browser();
+  const ask = (visitOptions) => guest.call("interests/create", { body: { listingId: listing.id, name: "Zeynep", phone: "5329876502", visitOptions } });
+  check("buluşma ayarı yokken herkese kapalı", (await guest.call("auth/config")).data.meeting === null);
+  const closed = await ask([{ date: istanbulDay(1), slot: "aksam" }]);
+  check("buluşma kapalıyken zaman seçilemez", closed.status === 422 && closed.data.error === "Görme zamanı seçimi şu an kapalı.", JSON.stringify(closed.data));
+  check("hatalı buluşma ayarı reddedilir", (await ali.call("admin/settings", { body: { meeting: { days: [8], slots: ["aksam"], place: "" } } })).status === 422);
+  check("bilinmeyen saat aralığı reddedilir", (await ali.call("admin/settings", { body: { meeting: { days: [1], slots: ["gece"], place: "" } } })).status === 422);
+  const meeting = { days: [1, 2, 3, 4, 5, 6, 7], slots: ["aksam"], place: "" };
+  const savedMeeting = await ali.call("admin/settings", { body: { meeting } });
+  check("buluşma ayarı kaydedilir", savedMeeting.status === 200 && JSON.stringify(savedMeeting.data.meeting) === JSON.stringify(meeting), JSON.stringify(savedMeeting.data?.meeting));
+  check("buluşma ayarı sitede görünür", JSON.stringify((await guest.call("auth/config")).data.meeting) === JSON.stringify(meeting));
+  check("pencere dışı tarih reddedilir", (await ask([{ date: istanbulDay(8), slot: "aksam" }])).status === 422);
+  check("bugün seçilemez", (await ask([{ date: istanbulDay(0), slot: "aksam" }])).status === 422);
+  check("izinsiz saat aralığı reddedilir", (await ask([{ date: istanbulDay(1), slot: "sabah" }])).status === 422);
+  const four = [1, 2, 3, 4].map((offset) => ({ date: istanbulDay(offset), slot: "aksam" }));
+  check("en fazla 3 seçenek", (await ask(four)).status === 422);
+  const chosen = await ask([{ date: istanbulDay(1), slot: "aksam" }, { date: istanbulDay(2), slot: "aksam" }]);
+  check(
+    "seçenekli ilgi kaydedilir, anahtar döner",
+    chosen.status === 200 && typeof chosen.data.key === "string" && chosen.data.interest?.visit?.status === "bekliyor" && chosen.data.interest.visit.options.length === 2
+      && chosen.data.interest.phone === undefined,
+    JSON.stringify(chosen.data),
+  );
+  const plain = await ask(undefined);
+  check("seçeneksiz ilgide görme zamanı yok", plain.status === 200 && plain.data.interest?.visit === undefined);
+  await ali.call("admin/settings", { body: { meeting: { days: [], slots: ["aksam"], place: "" } } });
+  check("boş gün listesi buluşmayı kapatır", (await guest.call("auth/config")).data.meeting === null);
+}
 const request = await outsider.call("requests/create", {
   body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
 });

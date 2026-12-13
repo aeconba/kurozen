@@ -1,3 +1,5 @@
+import type { Visit } from "./visits";
+
 export type OfferStatus = "inceleniyor" | "bilgi-bekleniyor" | "teklif-verildi" | "kabul-edildi" | "reddedildi";
 
 export type ListingStatus = "taslak" | "yayinda" | "rezerve" | "satildi" | "kaldirildi";
@@ -139,6 +141,12 @@ export type Interest = {
   message: string;
   createdAt: string;
   handled: boolean;
+  /** The times the visitor picked for coming to see the item, and what the admin decided. */
+  visit?: Visit;
+  /** Left while the listing was reserved: waiting in line for it. */
+  queued?: boolean;
+  /** Set by the server when the number is the visitor's SMS-verified one. */
+  phoneVerified?: boolean;
 };
 
 /** "Bu parçayı arıyorum": a visitor asks to be told when a part comes in. */

@@ -1,0 +1,128 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Coming to see a listing. The owner sets in Ayarlar → Buluşma which weekdays and parts of the day are offered
+ * (setting "meeting", JSON {days, slots, place}); the interest form offers those days among the next week, counted
+ * in Istanbul days exactly as src/lib/visits.ts does. No clock hours are named: the owner has not given any.
+ */
+
+const VISIT_SLOTS = ['sabah' => 'Sabah', 'ogle' => 'Öğle', 'aksam' => 'Akşam'];
+const MAX_VISIT_OPTIONS = 3;
+const VISIT_WINDOW_DAYS = 7;
+const VISIT_PLACE_MAX = 200;
+const VISIT_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const VISIT_WEEKDAYS = [1 => 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
+
+function istanbul_zone(): DateTimeZone
+{
+    return new DateTimeZone('Europe/Istanbul');
+}
+
+/** The owner's meeting settings, or null when visits are off (nothing set, or no day or no slot ticked). */
+function meeting_settings(): ?array
+{
+    $stored = setting('meeting');
+    $data = $stored === null ? null : json_decode($stored, true);
+    if (!is_array($data) || !is_array($data['days'] ?? null) || !is_array($data['slots'] ?? null) || $data['days'] === [] || $data['slots'] === []) {
+        return null;
+    }
+    return ['days' => array_values($data['days']), 'slots' => array_values($data['slots']), 'place' => (string) ($data['place'] ?? '')];
+}
+
+/**
+ * Checks a meeting setting from the panel. Returns the JSON to store, or null to switch visits off
+ * (an empty day or slot list).
+ */
+function clean_meeting(mixed $meeting): ?string
+{
+    $error = 'Buluşma günlerini ve saat aralıklarını listeden seç.';
+    if (!is_array($meeting) || !is_array($meeting['days'] ?? null) || !is_array($meeting['slots'] ?? null)) {
+        throw new HttpError(422, $error);
+    }
+    $days = [];
+    foreach ($meeting['days'] as $day) {
+        if (!is_int($day) || $day < 1 || $day > 7) {
+            throw new HttpError(422, $error);
+        }
+        $days[$day] = $day;
+    }
+    ksort($days);
+    $slots = [];
+    foreach (array_keys(VISIT_SLOTS) as $slot) {
+        if (in_array($slot, $meeting['slots'], true)) {
+            $slots[] = $slot;
+        }
+    }
+    foreach ($meeting['slots'] as $slot) {
+        if (!is_string($slot) || !isset(VISIT_SLOTS[$slot])) {
+            throw new HttpError(422, $error);
+        }
+    }
+    $place = $meeting['place'] ?? '';
+    if (!is_string($place) || mb_strlen(trim($place)) > VISIT_PLACE_MAX) {
+        throw new HttpError(422, 'Buluşma yeri en fazla ' . VISIT_PLACE_MAX . ' karakter olabilir.');
+    }
+    if ($days === [] || $slots === []) {
+        return null;
+    }
+    return json_encode(['days' => array_values($days), 'slots' => $slots, 'place' => trim($place)], JSON_UNESCAPED_UNICODE);
+}
+
+/** The dates on offer: allowed weekdays among the next 7 Istanbul days, starting tomorrow. */
+function visit_days(array $meeting, DateTimeImmutable $now): array
+{
+    $today = $now->setTimezone(istanbul_zone())->setTime(12, 0);
+    $days = [];
+    for ($offset = 1; $offset <= VISIT_WINDOW_DAYS; $offset++) {
+        $date = $today->modify("+$offset day");
+        if (in_array((int) $date->format('N'), $meeting['days'], true)) {
+            $days[] = $date->format('Y-m-d');
+        }
+    }
+    return $days;
+}
+
+/** The visitor's picks from the interest form: at most 3, no repeats, each an offered day and slot. */
+function clean_visit_options(mixed $options, ?array $meeting, DateTimeImmutable $now): array
+{
+    if ($options === null || $options === []) {
+        return [];
+    }
+    if ($meeting === null) {
+        throw new HttpError(422, 'Görme zamanı seçimi şu an kapalı.');
+    }
+    $error = 'Seçtiğin görme zamanı artık uygun değil; listeden yeniden seç.';
+    if (!is_array($options) || !array_is_list($options) || count($options) > MAX_VISIT_OPTIONS) {
+        throw new HttpError(422, $error);
+    }
+    $days = visit_days($meeting, $now);
+    $clean = [];
+    foreach ($options as $option) {
+        $date = is_array($option) ? ($option['date'] ?? null) : null;
+        $slot = is_array($option) ? ($option['slot'] ?? null) : null;
+        if (!is_string($date) || !in_array($date, $days, true) || !is_string($slot) || !in_array($slot, $meeting['slots'], true)) {
+            throw new HttpError(422, $error);
+        }
+        $clean["$date $slot"] = ['date' => $date, 'slot' => $slot];
+    }
+    return array_values($clean);
+}
+
+/** "19 Aralık Cumartesi · Akşam" — the same text as formatVisit in src/lib/visits.ts. */
+function format_visit(array $time): string
+{
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($time['date'] ?? ''), istanbul_zone());
+    if ($date === false) {
+        return '';
+    }
+    return (int) $date->format('j') . ' ' . VISIT_MONTHS[(int) $date->format('n') - 1] . ' ' . VISIT_WEEKDAYS[(int) $date->format('N')]
+        . ' · ' . (VISIT_SLOTS[$time['slot'] ?? ''] ?? '');
+}
+
+/** What a customer sees of their interest: no admin fields, no phone. */
+function customer_interest_view(array $interest): array
+{
+    $view = array_intersect_key($interest, array_flip(['id', 'listingId', 'listingTitle', 'createdAt', 'visit', 'queued']));
+    return $view;
+}

@@ -273,6 +273,7 @@ function settings_view(): array
         'sms' => sms_status(),
         'mail' => mail_status(),
         'limits' => ['smsDaily' => sms_daily_limit(), 'mailHourly' => mail_hourly_limit()],
+        'meeting' => meeting_settings(),
         'events' => $events,
         'log' => array_map('notification_view', $log),
     ];
@@ -335,6 +336,11 @@ function admin_settings_save(): array
             $writes[$name] = (string) $value;
         }
     }
+    $meeting = $in['meeting'] ?? null;
+    if ($meeting !== null) {
+        $json = clean_meeting($meeting);
+        $json === null ? $deletes[] = 'meeting' : $writes['meeting'] = $json;
+    }
     $events = $in['events'] ?? null;
     if ($events !== null) {
         if (!is_array($events)) {
@@ -371,8 +377,11 @@ function admin_settings_save(): array
     if ($contact !== null) {
         audit('ayar-iletisim');
     }
+    if ($meeting !== null) {
+        audit('ayar-bulusma');
+    }
     if ($limits !== null || $events !== null) {
-        audit('ayar-bildirim', '', implode(', ', array_keys(array_filter($writes, static fn (string $name): bool => !str_starts_with($name, 'contact_'), ARRAY_FILTER_USE_KEY))));
+        audit('ayar-bildirim', '', implode(', ', array_keys(array_filter($writes, static fn (string $name): bool => !str_starts_with($name, 'contact_') && $name !== 'meeting', ARRAY_FILTER_USE_KEY))));
     }
     return settings_view();
 }

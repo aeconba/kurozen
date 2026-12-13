@@ -126,12 +126,14 @@ function write_record(string $kind, string $id, array $data, ?array $current): i
     return $version;
 }
 
-/** The phone number a customer signs in with to see this record (offers and part requests only). */
+/** The phone number a customer signs in with to see this record. */
 function record_owner(string $kind, array $data): ?string
 {
     $phone = match ($kind) {
         'offer' => $data['ownerPhone'] ?? null,
         'request' => $data['phone'] ?? null,
+        // An interest's number is typed into the form; it joins that number's account only once verified by SMS.
+        'interest' => ($data['phoneVerified'] ?? false) === true ? ($data['phone'] ?? null) : null,
         default => null,
     };
     return is_string($phone) && preg_match('/^(5\d{9}|\+[1-9]\d{6,14})$/', $phone) ? $phone : null;
@@ -698,24 +700,45 @@ function interests_create(): array
         throw new HttpError(422, 'Adını yaz.');
     }
     $phone = valid_phone($in['phone'] ?? null);
+    $options = clean_visit_options($in['visitOptions'] ?? null, meeting_settings(), new DateTimeImmutable('now'));
+    $listingData = decode_record($listing);
     $interest = [
         'id' => random_id('ilgi'),
         'listingId' => $listingId,
-        'listingTitle' => (string) (decode_record($listing)['title'] ?? ''),
+        'listingTitle' => (string) ($listingData['title'] ?? ''),
         'name' => $name,
         'phone' => $phone,
         'message' => text_field($in, 'message', 1000),
         'createdAt' => iso_now(),
         'handled' => false,
         'phoneVerified' => current_customer() === $phone,
+        // Left while the listing was reserved: this visitor is waiting in line for it.
+        'queued' => ($listingData['status'] ?? '') === 'rezerve',
     ];
-    write_record('interest', $interest['id'], $interest, null);
+    if ($options !== []) {
+        $interest['visit'] = ['options' => $options, 'status' => 'bekliyor'];
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        write_record('interest', $interest['id'], $interest, null);
+        $key = store_key('interest', $interest['id']);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
     $ref = 'interest:' . $interest['id'];
     $vars = ['listingTitle' => $interest['listingTitle']];
     notify_event('admin-new-interest', $ref, [], $vars + ['link' => panel_url('/yonetim/ilgi/')]);
     notify_event('interest-received', $ref, ['phone' => $phone, 'phoneVerified' => $interest['phoneVerified'], 'kind' => 'interest', 'id' => $interest['id']],
         $vars + ['link' => panel_url('/ilan/?id=' . rawurlencode($listingId))]);
-    return ['ok' => true, 'email' => attach_email('interest', $interest['id'], $email, $in['emailProof'] ?? null)];
+    return [
+        'ok' => true,
+        'key' => $key,
+        'interest' => customer_interest_view($interest),
+        'email' => attach_email('interest', $interest['id'], $email, $in['emailProof'] ?? null),
+    ];
 }
 
 function requests_create(): array

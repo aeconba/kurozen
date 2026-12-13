@@ -17,6 +17,9 @@ import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
 import { EmailOptIn, noEmail } from "../email-opt-in";
+import { useMeeting } from "@/lib/server-config";
+import type { VisitTime } from "@/lib/visits";
+import { VisitPicker } from "./visit-picker";
 
 type Errors = Partial<Record<"name" | "phone" | "consent" | "form", string>>;
 
@@ -38,7 +41,12 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState(noEmail);
   const [emailNote, setEmailNote] = useState<string | null>(null);
+  const [visitSent, setVisitSent] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const meeting = useMeeting();
+  const [wantsVisit, setWantsVisit] = useState(false);
+  const [visitOptions, setVisitOptions] = useState<VisitTime[]>([]);
+  const visitError = meeting && wantsVisit && visitOptions.length === 0 ? "En az bir zaman işaretle ya da kutunun işaretini kaldır." : undefined;
 
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
     const next = { ...values, [key]: value };
@@ -63,7 +71,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
     setErrors(found);
     setTouched({ name: true, phone: true, consent: true });
     setAttempted(true);
-    if (Object.keys(found).length > 0 || emailChoiceError(email) || sending) return;
+    if (Object.keys(found).length > 0 || emailChoiceError(email) || visitError || sending) return;
     if (serverMode) {
       setSending(true);
       try {
@@ -75,8 +83,10 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
           name: values.name,
           phone: normalizeTrPhone(values.phone) ?? values.phone,
           message: values.message,
+          ...(meeting && wantsVisit && visitOptions.length > 0 ? { visitOptions } : {}),
           ...extra,
         });
+        setVisitSent(meeting !== null && wantsVisit && visitOptions.length > 0);
         setEmailNote(emailStatusText(result.email?.status ?? "none", extra.email ?? ""));
         setSent(true);
       } catch (error) {
@@ -110,6 +120,9 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
       setSent(false);
       setAttempted(false);
       setEmailNote(null);
+      setWantsVisit(false);
+      setVisitOptions([]);
+      setVisitSent(false);
       setValues((current) => ({ ...current, message: "", consent: false }));
     }
   };
@@ -124,6 +137,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
             <p className="mt-1 text-sm leading-relaxed text-muted">
               Kurozen Gear seninle {values.phone} numarasından iletişime geçecek.
             </p>
+            {visitSent && <p className="mt-2 text-sm leading-relaxed text-fg">Görme zamanını onaylayınca haber vereceğiz.</p>}
             {emailNote && <p className="mt-2 text-sm leading-relaxed text-fg">{emailNote}</p>}
           </div>
           {!serverMode && (
@@ -179,6 +193,15 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
               />
             )}
           </Field>
+          {meeting && (
+            <div className="flex flex-col gap-3">
+              <Checkbox checked={wantsVisit} onChange={setWantsVisit}>
+                Görmeye gelmek istiyorum
+                <span className="block text-xs text-subtle">İsteğe bağlı. Uygun zamanları işaretle, biz onaylayalım.</span>
+              </Checkbox>
+              {wantsVisit && <VisitPicker meeting={meeting} value={visitOptions} onChange={setVisitOptions} error={attempted ? visitError : undefined} />}
+            </div>
+          )}
           <EmailOptIn value={email} onChange={setEmail} attempted={attempted} />
           <Checkbox checked={values.consent} onChange={(checked) => set("consent", checked)} error={touched.consent ? errors.consent : undefined}>
             Bilgilerimin bu talep için kullanılacağına dair{" "}
