@@ -279,6 +279,28 @@ check(
   "var olan kaydı yeni diye yazmak reddedilir",
   (await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } })).status === 409,
 );
+// İlan alanları: kategori şablonuna göre doğrulanır.
+{
+  const laptop = { ...listing, id: "ilan_alan1", category: "dizustu", photos: [], attributes: { cpuBrand: "AMD", ramGb: 16, screenInch: 15.6, touchscreen: false, os: "Windows 11" } };
+  const put = (data, base = null) => ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: data.id, op: "put", base, data }] } });
+  const saved = await put(laptop);
+  check("geçerli ilan alanları kaydedilir", saved.status === 200);
+  const shown = (await outsider.call("data/public")).data.listings.find((item) => item.id === laptop.id);
+  check("ilan alanları herkese açık veride aynen döner", JSON.stringify(shown?.attributes) === JSON.stringify(laptop.attributes));
+  const wrongKey = await put({ ...laptop, id: "ilan_alan2", attributes: { socket: "AM4" } });
+  check("şablonda olmayan alan 422", wrongKey.status === 422);
+  const wrongOption = await put({ ...laptop, id: "ilan_alan3", category: "telefon", attributes: { color: "Turuncu" } });
+  check("seçenek dışı değer 422 ve etiketi söyler", wrongOption.status === 422 && wrongOption.data.error.includes("Renk"));
+  check("sınır dışı sayı 422", (await put({ ...laptop, id: "ilan_alan4", category: "telefon", attributes: { batteryHealth: 140 } })).status === 422);
+  check("yanlış türde değer 422", (await put({ ...laptop, id: "ilan_alan5", attributes: { touchscreen: "evet" } })).status === 422);
+  const old = await put({ ...listing, id: "ilan_alan6", photos: [] });
+  check("alanı olmayan eski biçim ilan kaydedilir", old.status === 200);
+  // Later checks count the public listings, so these test listings go again.
+  const versions = { ...saved.data.versions, ...old.data.versions };
+  await ali.call("admin/sync", {
+    body: { changes: ["ilan_alan1", "ilan_alan6"].map((id) => ({ kind: "listing", id, op: "delete", base: versions[`listing:${id}`] })) },
+  });
+}
 check("ilgi bildirimi gönderilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "5329876543", message: "Hâlâ satılık mı?" } })).status === 200);
 check("taslak ilana ilgi bildirilemez", (await outsider.call("interests/create", { body: { listingId: draft.id, name: "Mehmet", phone: "5329876543" } })).status === 404);
 check("geçersiz telefon reddedilir", (await outsider.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "123" } })).status === 422);

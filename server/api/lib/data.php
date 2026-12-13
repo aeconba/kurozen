@@ -441,6 +441,9 @@ function admin_sync(): array
             if ($kind === 'offer' && $current !== null) {
                 offer_status_event(decode_record($current), $data);
             }
+            if ($kind === 'listing') {
+                $data = clean_listing_attributes($data);
+            }
             audit_record_change($kind, $id, $current === null ? null : decode_record($current), $data);
             $versions["$kind:$id"] = write_record($kind, $id, $data, $current);
             if ($kind === 'listing') {

@@ -1,6 +1,6 @@
 import { changeOfferStatus, createOffer, emptyDb, saveListing, type ListingInput } from "./domain";
 import { emptyOfferFields } from "./validation";
-import type { Db, ListingCategory, OfferFields, Photo } from "./types";
+import type { Db, Listing, ListingCategory, OfferFields, Photo } from "./types";
 
 /**
  * Örnek (demo) veriler. Tamamı "Örnek" etiketiyle gösterilir; gerçek ilan,
@@ -145,6 +145,39 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
     },
   },
   {
+    id: "ornek-dizustu",
+    days: 3,
+    input: {
+      title: "Ryzen 7 5800H + RTX 3060 oyun dizüstü",
+      category: "dizustu",
+      condition: "iyi",
+      price: 27500,
+      summary: "15,6 inç 165 Hz ekranlı, temizlenmiş oyun dizüstü bilgisayarı.",
+      description: "Bu bir örnek ilandır. Gerçek ilanlarda batarya testi, ekran kontrolü ve kullanım geçmişi paylaşılır.",
+      specs: [{ label: "Şarj aleti", value: "Orijinal adaptör" }],
+      photos: [],
+      status: "yayinda",
+      featured: false,
+    },
+  },
+  {
+    id: "ornek-telefon",
+    days: 5,
+    input: {
+      title: "iPhone 13 128 GB",
+      category: "telefon",
+      brand: "Apple",
+      condition: "iyi",
+      price: 21000,
+      summary: "BTK kayıtlı, ekranında hafif çizik olan iPhone 13.",
+      description: "Bu bir örnek ilandır. Gerçek ilanlarda batarya sağlığı ekran görüntüsü ve IMEI bilgisi paylaşılır.",
+      specs: [{ label: "Kutu içeriği", value: "Kutu ve kablo" }],
+      photos: [],
+      status: "yayinda",
+      featured: false,
+    },
+  },
+  {
     id: "ornek-5800x3d-taslak",
     days: 1,
     input: {
@@ -163,13 +196,27 @@ const sampleListings: Array<{ id: string; days: number; input: ListingInput }> =
   },
 ];
 
+/** Category details of the samples, so the detailed filters can be tried in the demo. */
+const sampleAttributes: Record<string, NonNullable<Listing["attributes"]>> = {
+  "ornek-oyun-sistemi": { cpuBrand: "AMD", cpuModel: "Ryzen 5 5600", gpuModel: "RTX 3060 12 GB", ramGb: 16, storageGb: 1024, psuWatt: 650, caseForm: "Mid Tower", monitorIncluded: false },
+  "ornek-rtx-3070": { gpuBrand: "NVIDIA", gpuModel: "RTX 3070", vramGb: 8, vramType: "GDDR6", powerConnector: "2×8 pin", lengthMm: 280 },
+  "ornek-i5-12400f": { cpuBrand: "Intel", cpuModel: "Core i5-12400F", socket: "LGA1700", cores: 6, threads: 12, cpuGeneration: "12. nesil", boxed: "Kutulu", igpu: false },
+  "ornek-ddr4-32gb": { ramGb: 32, modules: 2, memoryType: "DDR4", speedMhz: 3200, casLatency: 16, rgb: false },
+  "ornek-nvme-1tb": { driveType: "NVMe SSD", storageGb: 1024, driveHealth: 97 },
+  "ornek-650w-psu": { psuWatt: 650, psuRating: "80+ Gold", modular: "Tam modüler" },
+  "ornek-5800x3d-taslak": { cpuBrand: "AMD", cpuModel: "Ryzen 7 5800X3D", socket: "AM4", cores: 8, threads: 16, boxed: "Kutulu", igpu: false },
+  "ornek-dizustu": { cpuBrand: "AMD", cpuModel: "Ryzen 7 5800H", ramGb: 16, storageGb: 512, gpuModel: "RTX 3060 Laptop", dedicatedGpu: true, screenInch: 15.6, resolution: "Full HD (1920×1080)", refreshHz: 165, batteryHealth: 88, touchscreen: false, keyboardLayout: "Türkçe Q", os: "Windows 11" },
+  "ornek-telefon": { model: "iPhone 13", storageGb: 128, color: "Siyah", batteryHealth: 86, imeiStatus: "BTK kayıtlı", partsReplaced: false, screenCondition: "Hafif çizik", biometricsOk: true, dualSim: false, has5g: true },
+};
+
 const fields = (overrides: Partial<OfferFields>): OfferFields => ({ ...emptyOfferFields(), ...overrides });
 
 export const seedDb = (now: Date): Db => {
   let db = emptyDb();
 
   for (const listing of [...sampleListings].reverse()) {
-    db = saveListing(db, { id: listing.id, input: listing.input, now: daysAgo(now, listing.days), isSample: true }).db;
+    const input = { ...listing.input, attributes: sampleAttributes[listing.id] };
+    db = saveListing(db, { id: listing.id, input, now: daysAgo(now, listing.days), isSample: true }).db;
   }
 
   const offers = [

@@ -1,0 +1,949 @@
+{
+ "fields": {
+  "model": {
+   "label": "Model",
+   "type": "text"
+  },
+  "color": {
+   "label": "Renk",
+   "type": "select",
+   "options": [
+    "Siyah",
+    "Beyaz",
+    "Gri",
+    "Gümüş",
+    "Altın",
+    "Mavi",
+    "Kırmızı",
+    "Yeşil",
+    "Mor",
+    "Pembe",
+    "Diğer"
+   ]
+  },
+  "storageGb": {
+   "label": "Depolama",
+   "type": "number",
+   "unit": "GB",
+   "min": 1,
+   "max": 65536,
+   "chips": [
+    64,
+    128,
+    256,
+    512,
+    1024
+   ],
+   "chipMode": "exact"
+  },
+  "ramGb": {
+   "label": "RAM",
+   "type": "number",
+   "unit": "GB",
+   "min": 1,
+   "max": 1024,
+   "chips": [
+    4,
+    8,
+    16,
+    32,
+    64
+   ],
+   "chipMode": "exact"
+  },
+  "batteryHealth": {
+   "label": "Batarya sağlığı",
+   "type": "number",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "chips": [
+    80,
+    85,
+    90,
+    95
+   ],
+   "chipMode": "atLeast"
+  },
+  "screenInch": {
+   "label": "Ekran boyutu",
+   "type": "number",
+   "unit": "inç",
+   "min": 1,
+   "max": 100,
+   "step": 0.1
+  },
+  "resolution": {
+   "label": "Çözünürlük",
+   "type": "select",
+   "options": [
+    "HD (1366×768)",
+    "Full HD (1920×1080)",
+    "2K / QHD (2560×1440)",
+    "3K",
+    "4K / UHD (3840×2160)",
+    "5K ve üzeri"
+   ]
+  },
+  "refreshHz": {
+   "label": "Yenileme hızı",
+   "type": "number",
+   "unit": "Hz",
+   "min": 24,
+   "max": 1000,
+   "chips": [
+    60,
+    120,
+    144,
+    165,
+    240
+   ],
+   "chipMode": "exact"
+  },
+  "cellular": {
+   "label": "Hücresel (SIM)",
+   "type": "boolean"
+  },
+  "wireless": {
+   "label": "Kablosuz",
+   "type": "boolean"
+  },
+  "rgb": {
+   "label": "RGB aydınlatma",
+   "type": "boolean"
+  },
+  "keyboardLayout": {
+   "label": "Klavye düzeni",
+   "type": "select",
+   "options": [
+    "Türkçe Q",
+    "Türkçe F",
+    "İngilizce (US)",
+    "Diğer"
+   ]
+  },
+  "cpuBrand": {
+   "label": "İşlemci markası",
+   "type": "select",
+   "options": [
+    "Intel",
+    "AMD",
+    "Apple",
+    "Qualcomm",
+    "MediaTek",
+    "Diğer"
+   ]
+  },
+  "cpuModel": {
+   "label": "İşlemci",
+   "type": "text"
+  },
+  "gpuModel": {
+   "label": "Ekran kartı",
+   "type": "text"
+  },
+  "socket": {
+   "label": "Soket",
+   "type": "select",
+   "options": [
+    "AM4",
+    "AM5",
+    "LGA1700",
+    "LGA1851",
+    "LGA1200",
+    "LGA1151",
+    "Diğer"
+   ]
+  },
+  "memoryType": {
+   "label": "Bellek tipi",
+   "type": "select",
+   "options": [
+    "DDR3",
+    "DDR4",
+    "DDR5"
+   ]
+  },
+  "psuWatt": {
+   "label": "Güç",
+   "type": "number",
+   "unit": "W",
+   "min": 100,
+   "max": 3000,
+   "chips": [
+    550,
+    650,
+    750,
+    850,
+    1000
+   ],
+   "chipMode": "exact"
+  },
+  "caseForm": {
+   "label": "Kasa formu",
+   "type": "select",
+   "options": [
+    "Full Tower",
+    "Mid Tower",
+    "Mini Tower (mATX)",
+    "Mini-ITX"
+   ]
+  },
+  "connection": {
+   "label": "Bağlantı",
+   "type": "select",
+   "options": [
+    "Kablolu (3,5 mm)",
+    "USB",
+    "Bluetooth",
+    "2,4 GHz kablosuz",
+    "Optik"
+   ]
+  },
+  "mic": {
+   "label": "Mikrofon var",
+   "type": "boolean"
+  },
+  "imeiStatus": {
+   "label": "IMEI kaydı",
+   "type": "select",
+   "options": [
+    "BTK kayıtlı",
+    "Kayıtsız",
+    "Bilinmiyor"
+   ]
+  },
+  "partsReplaced": {
+   "label": "Değişen parça var",
+   "type": "boolean"
+  },
+  "screenCondition": {
+   "label": "Ekran durumu",
+   "type": "select",
+   "options": [
+    "Kusursuz",
+    "Hafif çizik",
+    "Belirgin çizik",
+    "Kırık"
+   ]
+  },
+  "biometricsOk": {
+   "label": "Face ID / parmak izi çalışıyor",
+   "type": "boolean"
+  },
+  "dualSim": {
+   "label": "Çift SIM",
+   "type": "boolean"
+  },
+  "has5g": {
+   "label": "5G",
+   "type": "boolean"
+  },
+  "penSupport": {
+   "label": "Kalem desteği",
+   "type": "boolean"
+  },
+  "caseMm": {
+   "label": "Kasa boyutu",
+   "type": "number",
+   "unit": "mm",
+   "min": 20,
+   "max": 60,
+   "chips": [
+    40,
+    41,
+    44,
+    45,
+    46
+   ],
+   "chipMode": "exact"
+  },
+  "strap": {
+   "label": "Kordon",
+   "type": "select",
+   "options": [
+    "Silikon",
+    "Örgü",
+    "Metal",
+    "Deri",
+    "Diğer"
+   ]
+  },
+  "dedicatedGpu": {
+   "label": "Harici ekran kartı",
+   "type": "boolean"
+  },
+  "touchscreen": {
+   "label": "Dokunmatik ekran",
+   "type": "boolean"
+  },
+  "os": {
+   "label": "İşletim sistemi",
+   "type": "select",
+   "options": [
+    "Windows 11",
+    "Windows 10",
+    "macOS",
+    "Linux",
+    "ChromeOS",
+    "Yok"
+   ]
+  },
+  "monitorIncluded": {
+   "label": "Monitör dahil",
+   "type": "boolean"
+  },
+  "panelType": {
+   "label": "Panel",
+   "type": "select",
+   "options": [
+    "IPS",
+    "VA",
+    "TN",
+    "OLED",
+    "Mini-LED"
+   ]
+  },
+  "curved": {
+   "label": "Kavisli",
+   "type": "boolean"
+  },
+  "deadPixel": {
+   "label": "Ölü piksel var",
+   "type": "boolean"
+  },
+  "gpuBrand": {
+   "label": "Yonga",
+   "type": "select",
+   "options": [
+    "NVIDIA",
+    "AMD",
+    "Intel"
+   ]
+  },
+  "vramGb": {
+   "label": "Bellek",
+   "type": "number",
+   "unit": "GB",
+   "min": 1,
+   "max": 128,
+   "chips": [
+    4,
+    6,
+    8,
+    12,
+    16,
+    24
+   ],
+   "chipMode": "exact"
+  },
+  "vramType": {
+   "label": "Bellek tipi",
+   "type": "select",
+   "options": [
+    "GDDR5",
+    "GDDR6",
+    "GDDR6X",
+    "GDDR7",
+    "HBM"
+   ]
+  },
+  "powerConnector": {
+   "label": "Güç bağlantısı",
+   "type": "select",
+   "options": [
+    "Gerekmiyor",
+    "6 pin",
+    "8 pin",
+    "6+8 pin",
+    "2×8 pin",
+    "3×8 pin",
+    "12VHPWR / 12V-2×6"
+   ]
+  },
+  "lengthMm": {
+   "label": "Uzunluk",
+   "type": "number",
+   "unit": "mm",
+   "min": 50,
+   "max": 500
+  },
+  "mined": {
+   "label": "Madencilikte kullanıldı (sahibi bildirir)",
+   "type": "boolean"
+  },
+  "cores": {
+   "label": "Çekirdek",
+   "type": "number",
+   "unit": "",
+   "min": 1,
+   "max": 256,
+   "chips": [
+    4,
+    6,
+    8,
+    12,
+    16
+   ],
+   "chipMode": "exact"
+  },
+  "threads": {
+   "label": "İş parçacığı",
+   "type": "number",
+   "unit": "",
+   "min": 1,
+   "max": 512
+  },
+  "cpuGeneration": {
+   "label": "Nesil",
+   "type": "text"
+  },
+  "boxed": {
+   "label": "Paket",
+   "type": "select",
+   "options": [
+    "Kutulu",
+    "Tray"
+   ]
+  },
+  "igpu": {
+   "label": "Dahili grafik",
+   "type": "boolean"
+  },
+  "chipset": {
+   "label": "Yonga seti",
+   "type": "text"
+  },
+  "formFactor": {
+   "label": "Form faktörü",
+   "type": "select",
+   "options": [
+    "ATX",
+    "Micro-ATX",
+    "Mini-ITX",
+    "E-ATX"
+   ]
+  },
+  "wifi": {
+   "label": "Wi-Fi",
+   "type": "boolean"
+  },
+  "modules": {
+   "label": "Modül sayısı",
+   "type": "number",
+   "unit": "",
+   "min": 1,
+   "max": 16,
+   "chips": [
+    1,
+    2,
+    4
+   ],
+   "chipMode": "exact"
+  },
+  "speedMhz": {
+   "label": "Hız",
+   "type": "number",
+   "unit": "MHz",
+   "min": 400,
+   "max": 12000,
+   "chips": [
+    2666,
+    3200,
+    3600,
+    5600,
+    6000
+   ],
+   "chipMode": "exact"
+  },
+  "casLatency": {
+   "label": "CL",
+   "type": "number",
+   "unit": "",
+   "min": 1,
+   "max": 80
+  },
+  "driveType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "NVMe SSD",
+    "SATA SSD",
+    "HDD",
+    "Harici disk"
+   ]
+  },
+  "driveHealth": {
+   "label": "Sağlık",
+   "type": "number",
+   "unit": "%",
+   "min": 0,
+   "max": 100,
+   "chips": [
+    80,
+    90,
+    95
+   ],
+   "chipMode": "atLeast"
+  },
+  "powerOnHours": {
+   "label": "Çalışma saati",
+   "type": "number",
+   "unit": "saat",
+   "min": 0,
+   "max": 500000
+  },
+  "psuRating": {
+   "label": "Sertifika",
+   "type": "select",
+   "options": [
+    "Yok",
+    "80+",
+    "80+ Bronze",
+    "80+ Silver",
+    "80+ Gold",
+    "80+ Platinum",
+    "80+ Titanium"
+   ]
+  },
+  "modular": {
+   "label": "Modülerlik",
+   "type": "select",
+   "options": [
+    "Tam modüler",
+    "Yarı modüler",
+    "Modüler değil"
+   ]
+  },
+  "sidePanel": {
+   "label": "Yan panel",
+   "type": "select",
+   "options": [
+    "Temperli cam",
+    "Akrilik",
+    "Kapalı",
+    "Mesh"
+   ]
+  },
+  "fanCount": {
+   "label": "Fan sayısı",
+   "type": "number",
+   "unit": "",
+   "min": 0,
+   "max": 20,
+   "chips": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ],
+   "chipMode": "exact"
+  },
+  "coolerType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "Hava",
+    "Sıvı (AIO)",
+    "Özel sıvı"
+   ]
+  },
+  "radiatorMm": {
+   "label": "Radyatör boyutu",
+   "type": "number",
+   "unit": "mm",
+   "min": 80,
+   "max": 560,
+   "chips": [
+    120,
+    240,
+    280,
+    360,
+    420
+   ],
+   "chipMode": "exact"
+  },
+  "amdSupport": {
+   "label": "AMD AM4 / AM5 uyumlu",
+   "type": "boolean"
+  },
+  "intelSupport": {
+   "label": "Intel LGA1700 / 1851 uyumlu",
+   "type": "boolean"
+  },
+  "keyboardType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "Mekanik",
+    "Membran",
+    "Optik",
+    "Manyetik"
+   ]
+  },
+  "switchName": {
+   "label": "Switch",
+   "type": "text"
+  },
+  "keyboardSize": {
+   "label": "Boyut",
+   "type": "select",
+   "options": [
+    "Tam boy",
+    "TKL (%80)",
+    "%75",
+    "%65",
+    "%60"
+   ]
+  },
+  "dpi": {
+   "label": "DPI",
+   "type": "number",
+   "unit": "",
+   "min": 100,
+   "max": 100000,
+   "chips": [
+    8000,
+    16000,
+    26000
+   ],
+   "chipMode": "atLeast"
+  },
+  "weightG": {
+   "label": "Ağırlık",
+   "type": "number",
+   "unit": "g",
+   "min": 10,
+   "max": 500
+  },
+  "headsetType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "Kulak üstü",
+    "Kulak içi"
+   ]
+  },
+  "anc": {
+   "label": "Aktif gürültü engelleme",
+   "type": "boolean"
+  },
+  "micConnection": {
+   "label": "Bağlantı",
+   "type": "select",
+   "options": [
+    "USB",
+    "XLR",
+    "USB + XLR",
+    "3,5 mm",
+    "Kablosuz"
+   ]
+  },
+  "micPattern": {
+   "label": "Kutup deseni",
+   "type": "select",
+   "options": [
+    "Kardioid",
+    "Çok yönlü",
+    "Çift yönlü",
+    "Değiştirilebilir"
+   ]
+  },
+  "micArm": {
+   "label": "Stand / kol dahil",
+   "type": "boolean"
+  },
+  "speakerType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "2.0",
+    "2.1",
+    "5.1",
+    "Soundbar",
+    "Taşınabilir"
+   ]
+  },
+  "powerW": {
+   "label": "Güç",
+   "type": "number",
+   "unit": "W",
+   "min": 1,
+   "max": 5000
+  },
+  "camResolution": {
+   "label": "Çözünürlük",
+   "type": "select",
+   "options": [
+    "720p",
+    "1080p",
+    "1440p",
+    "4K"
+   ]
+  },
+  "fps": {
+   "label": "Kare hızı",
+   "type": "number",
+   "unit": "FPS",
+   "min": 5,
+   "max": 240,
+   "chips": [
+    30,
+    60
+   ],
+   "chipMode": "exact"
+  },
+  "networkType": {
+   "label": "Tip",
+   "type": "select",
+   "options": [
+    "Modem",
+    "Router",
+    "Mesh",
+    "Access point",
+    "Ağ kartı",
+    "Switch"
+   ]
+  },
+  "wifiStandard": {
+   "label": "Wi-Fi standardı",
+   "type": "select",
+   "options": [
+    "Wi-Fi 4",
+    "Wi-Fi 5",
+    "Wi-Fi 6",
+    "Wi-Fi 6E",
+    "Wi-Fi 7",
+    "Yok"
+   ]
+  },
+  "ethernetPorts": {
+   "label": "Ethernet portu",
+   "type": "number",
+   "unit": "",
+   "min": 0,
+   "max": 64
+  },
+  "consoleFamily": {
+   "label": "Platform",
+   "type": "select",
+   "options": [
+    "PlayStation",
+    "Xbox",
+    "Nintendo",
+    "Diğer"
+   ]
+  },
+  "discDrive": {
+   "label": "Disk sürücülü",
+   "type": "boolean"
+  },
+  "controllers": {
+   "label": "Kol sayısı",
+   "type": "number",
+   "unit": "",
+   "min": 0,
+   "max": 8,
+   "chips": [
+    1,
+    2
+   ],
+   "chipMode": "exact"
+  },
+  "padPlatform": {
+   "label": "Uyumluluk",
+   "type": "select",
+   "options": [
+    "PlayStation",
+    "Xbox",
+    "Nintendo Switch",
+    "PC",
+    "Çoklu platform"
+   ]
+  },
+  "stickDrift": {
+   "label": "Analog kayması var",
+   "type": "boolean"
+  }
+ },
+ "categories": {
+  "telefon": [
+   "model",
+   "storageGb",
+   "ramGb",
+   "color",
+   "batteryHealth",
+   "imeiStatus",
+   "partsReplaced",
+   "screenCondition",
+   "biometricsOk",
+   "dualSim",
+   "has5g"
+  ],
+  "tablet": [
+   "model",
+   "storageGb",
+   "screenInch",
+   "cellular",
+   "penSupport",
+   "batteryHealth",
+   "color"
+  ],
+  "akilli-saat": [
+   "model",
+   "caseMm",
+   "cellular",
+   "strap",
+   "batteryHealth"
+  ],
+  "dizustu": [
+   "cpuBrand",
+   "cpuModel",
+   "ramGb",
+   "storageGb",
+   "gpuModel",
+   "dedicatedGpu",
+   "screenInch",
+   "resolution",
+   "refreshHz",
+   "batteryHealth",
+   "touchscreen",
+   "keyboardLayout",
+   "os"
+  ],
+  "hazir-sistem": [
+   "cpuBrand",
+   "cpuModel",
+   "gpuModel",
+   "ramGb",
+   "storageGb",
+   "psuWatt",
+   "caseForm",
+   "monitorIncluded"
+  ],
+  "monitor": [
+   "screenInch",
+   "resolution",
+   "refreshHz",
+   "panelType",
+   "curved",
+   "deadPixel"
+  ],
+  "ekran-karti": [
+   "gpuBrand",
+   "gpuModel",
+   "vramGb",
+   "vramType",
+   "powerConnector",
+   "lengthMm",
+   "mined"
+  ],
+  "islemci": [
+   "cpuBrand",
+   "cpuModel",
+   "socket",
+   "cores",
+   "threads",
+   "cpuGeneration",
+   "boxed",
+   "igpu"
+  ],
+  "anakart": [
+   "socket",
+   "chipset",
+   "formFactor",
+   "memoryType",
+   "wifi"
+  ],
+  "ram": [
+   "ramGb",
+   "modules",
+   "memoryType",
+   "speedMhz",
+   "casLatency",
+   "rgb"
+  ],
+  "depolama": [
+   "driveType",
+   "storageGb",
+   "driveHealth",
+   "powerOnHours"
+  ],
+  "guc-kaynagi": [
+   "psuWatt",
+   "psuRating",
+   "modular"
+  ],
+  "kasa": [
+   "caseForm",
+   "sidePanel",
+   "fanCount"
+  ],
+  "sogutma": [
+   "coolerType",
+   "radiatorMm",
+   "amdSupport",
+   "intelSupport",
+   "rgb"
+  ],
+  "klavye": [
+   "keyboardType",
+   "switchName",
+   "keyboardLayout",
+   "keyboardSize",
+   "wireless",
+   "rgb"
+  ],
+  "mouse": [
+   "wireless",
+   "dpi",
+   "weightG",
+   "rgb"
+  ],
+  "kulaklik": [
+   "headsetType",
+   "connection",
+   "mic",
+   "anc"
+  ],
+  "mikrofon": [
+   "micConnection",
+   "micPattern",
+   "micArm"
+  ],
+  "hoparlor": [
+   "speakerType",
+   "connection",
+   "powerW"
+  ],
+  "web-kamerasi": [
+   "camResolution",
+   "fps",
+   "mic"
+  ],
+  "ag-cihazi": [
+   "networkType",
+   "wifiStandard",
+   "ethernetPorts"
+  ],
+  "konsol": [
+   "consoleFamily",
+   "model",
+   "storageGb",
+   "discDrive",
+   "controllers"
+  ],
+  "oyun-kolu": [
+   "padPlatform",
+   "wireless",
+   "stickDrift"
+  ],
+  "aksesuar": [
+   "model"
+  ],
+  "diger": [
+   "model"
+  ]
+ }
+}

@@ -223,7 +223,7 @@ export type ListingInput = Pick<
   Listing,
   "title" | "category" | "condition" | "price" | "summary" | "description" | "specs" | "photos" | "status" | "featured"
 > &
-  Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty">>;
+  Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty" | "attributes">>;
 
 export const saveListing = (db: Db, args: { id: string; input: ListingInput; now: string; isSample?: boolean }) => {
   const existing = db.listings.find((listing) => listing.id === args.id);

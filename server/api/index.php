@@ -11,6 +11,7 @@ header_remove('X-Powered-By');
 require __DIR__ . '/lib/bootstrap.php';
 require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/listings.php';
 require __DIR__ . '/lib/share.php';
 require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/mailer.php';

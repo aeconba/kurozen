@@ -119,6 +119,8 @@ export type Listing = {
   hasInvoice?: boolean;
   /** The maker's warranty is still running. */
   warranty?: boolean;
+  /** Category details from the template (src/lib/attributes.ts). All optional. */
+  attributes?: Record<string, string | number | boolean>;
   isSample: boolean;
   createdAt: string;
   updatedAt: string;
