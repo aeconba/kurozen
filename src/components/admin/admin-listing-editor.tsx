@@ -21,6 +21,7 @@ import { removePhotos, uploadListingPhotos } from "@/lib/photos";
 import { serverMode } from "@/lib/api";
 import type { Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
+import { attributeErrors, fromAttributeDraft, toAttributeDraft, type AttributeDraft } from "@/lib/attributes";
 import { ListingCard } from "../listings/listing-card";
 import { ShareDialog } from "../listings/share-dialog";
 import { PhotoPicker } from "../offers/photo-picker";
@@ -33,6 +34,7 @@ import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { withBase } from "@/lib/base-path";
 import { Kbd, Panel } from "./admin-ui";
+import { AttributeFields } from "./attribute-fields";
 import { useServerMeta } from "@/lib/server-db";
 import { canNotifyRequest } from "@/lib/part-found";
 import { NotifyButton, usePartFoundSent } from "./admin-part-found";
@@ -52,6 +54,7 @@ type Draft = {
   hasBox: boolean;
   hasInvoice: boolean;
   warranty: boolean;
+  attributes: AttributeDraft;
 };
 
 const toDraft = (listing?: Listing): Draft => ({
@@ -69,6 +72,7 @@ const toDraft = (listing?: Listing): Draft => ({
   hasBox: listing?.hasBox ?? false,
   hasInvoice: listing?.hasInvoice ?? false,
   warranty: listing?.warranty ?? false,
+  attributes: toAttributeDraft(listing?.attributes),
 });
 
 /** Brand as typed, tidied; commas would break the filter link, so they become spaces. */
@@ -201,6 +205,10 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     photoCount: draft.photos.length,
   });
   const shown = attempted ? errors : {};
+  // Details of the chosen category only; fields of a previous category stay in the form but are not saved.
+  const attributes = fromAttributeDraft(draft.category, draft.attributes);
+  const detailErrors = attributeErrors(draft.category, attributes);
+  const hasDetailErrors = Object.keys(detailErrors).length > 0;
 
   useEffect(() => {
     if (!dirty) return;
@@ -231,7 +239,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (Object.keys(errors).length > 0 || saving) return;
+    if (Object.keys(errors).length > 0 || hasDetailErrors || saving) return;
     const id = listing?.id ?? newId("ilan");
     setSaving(true);
     setSaveError(undefined);
@@ -267,6 +275,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               hasBox: draft.hasBox || undefined,
               hasInvoice: draft.hasInvoice || undefined,
               warranty: draft.warranty || undefined,
+              attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
             },
           }).db,
       );
@@ -298,6 +307,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     hasBox: draft.hasBox,
     hasInvoice: draft.hasInvoice,
     warranty: draft.warranty,
+    attributes,
     isSample: listing?.isSample ?? false,
     createdAt: listing?.createdAt ?? "",
     updatedAt: listing?.updatedAt ?? "",
@@ -374,9 +384,9 @@ const Editor = ({ listing }: { listing?: Listing }) => {
           {saveError}
         </Notice>
       )}
-      {attempted && Object.keys(errors).length > 0 && (
+      {attempted && (Object.keys(errors).length > 0 || hasDetailErrors) && (
         <Notice tone="danger" title="Kaydetmeden önce düzelt" live>
-          {Object.values(errors).join(" ")}
+          {[...Object.values(errors), ...(hasDetailErrors ? ["Ayrıntılarda düzeltilecek bilgi var."] : [])].join(" ")}
         </Notice>
       )}
 
@@ -504,6 +514,12 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                   />
                 )}
               </Field>
+              <AttributeFields
+                category={draft.category}
+                value={draft.attributes}
+                onChange={(next) => set("attributes", next)}
+                errors={attempted ? detailErrors : {}}
+              />
             </div>
           </Panel>
 

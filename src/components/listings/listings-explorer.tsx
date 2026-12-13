@@ -2,8 +2,15 @@
 
 import { ChevronDown, LayoutGrid, PackageSearch, Rows3, Search, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import { fieldsFor } from "@/lib/attributes";
 import { useDb } from "@/lib/client-store";
+import {
+  attributeChipLabel,
+  readAttributeFilters,
+  writeAttributeFilters,
+  type AttributeFilters as AttributeFilterMap,
+} from "@/lib/listing-filters";
 import {
   brandKey,
   isPublic,
@@ -26,7 +33,8 @@ import { EmptyState } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { CategoryIcon, GroupIcon } from "./category-tiles";
 import { ListingCard, ListingCardSkeleton } from "./listing-card";
-import { readAttributeFilters } from "../../lib/listing-filters";
+import { AttributeFilters } from "./attribute-filters";
+import { Check, Section } from "./filter-parts";
 
 /* --------------------------------- URL state -------------------------------- */
 
@@ -77,63 +85,13 @@ const activeCount = (query: ListingQuery) =>
   query.extras.length +
   (query.minPrice || query.maxPrice ? 1 : 0) +
   (query.availableOnly ? 1 : 0) +
-  (query.includeSold ? 1 : 0);
+  (query.includeSold ? 1 : 0) +
+  Object.keys(query.attributes).length;
 
 const VIEW_KEY = "kurozen:ilan-gorunum";
 type View = "kompakt" | "genis";
 
 /* ------------------------------- Filter pieces ------------------------------ */
-
-const Section = ({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) => (
-  <fieldset className="min-w-0 border-t border-line pt-5 first:border-t-0 first:pt-0">
-    <div className="flex items-center justify-between gap-3">
-      <legend className="eyebrow float-left">{title}</legend>
-      {action}
-    </div>
-    <div className="clear-both mt-3">{children}</div>
-  </fieldset>
-);
-
-const Check = ({
-  checked,
-  indeterminate = false,
-  onChange,
-  count,
-  children,
-  className,
-}: {
-  checked: boolean;
-  indeterminate?: boolean;
-  onChange: (checked: boolean) => void;
-  count?: number;
-  children: ReactNode;
-  className?: string;
-}) => {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-  const empty = count === 0 && !checked;
-  return (
-    <label
-      className={cn(
-        "flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-md px-1 text-sm transition-colors hover:bg-surface sm:min-h-9",
-        empty ? "text-subtle" : "text-fg",
-        className,
-      )}
-    >
-      <input
-        ref={ref}
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        className="size-[18px] shrink-0 cursor-pointer accent-[var(--fg)]"
-      />
-      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
-      {count !== undefined && <span className="shrink-0 text-xs tabular-nums text-subtle">{count}</span>}
-    </label>
-  );
-};
 
 const CategoryTree = ({
   picked,
@@ -361,14 +319,19 @@ export const ListingsExplorer = () => {
     localStorage.setItem(VIEW_KEY, next);
   };
 
-  const update = (changes: Record<string, string | null>) => {
+  const replace = (next: URLSearchParams) => {
+    const search = next.toString();
+    router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
+  };
+  const update = (changes: Record<string, string | null>, chosen?: ListingCategory[]) => {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    const search = next.toString();
-    router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
+    // A new category choice keeps only the details its fields still have.
+    if (chosen) writeAttributeFilters(next, readAttributeFilters(next, chosen));
+    replace(next);
   };
 
   // Typing searches after a short pause, so the URL is not rewritten on every key.
@@ -385,12 +348,18 @@ export const ListingsExplorer = () => {
 
   const setCategories = (next: ListingCategory[]) => {
     const group = wholeGroup(next);
-    update(group && group.categories.length > 1 ? { grup: group.id, kategori: null } : { grup: null, kategori: next.join(",") || null });
+    update(group && group.categories.length > 1 ? { grup: group.id, kategori: null } : { grup: null, kategori: next.join(",") || null }, next);
   };
   const setConditions = (next: ListingCondition[]) => update({ durum: next.join(",") || null });
   const setBrands = (next: string[]) => update({ marka: next.join(",") || null });
   const setExtras = (next: ListingExtra[]) => update({ ozellik: next.join(",") || null });
   const setPrice = (min: number | null, max: number | null) => update({ min: min ? String(min) : null, max: max ? String(max) : null });
+  const setAttributes = (filters: AttributeFilterMap) => {
+    const next = new URLSearchParams(params.toString());
+    writeAttributeFilters(next, filters);
+    replace(next);
+  };
+  const detailFields = useMemo(() => fieldsFor(query.categories), [query.categories]);
 
   const results = useMemo(() => (db ? queryListings(db.listings, query) : null), [db, query]);
   const facets = useMemo(() => (db ? listingFacets(db.listings, query) : null), [db, query]);
@@ -449,6 +418,12 @@ export const ListingsExplorer = () => {
             : `En çok ${formatPrice(query.maxPrice ?? 0)}`,
       clear: () => setPrice(null, null),
     },
+    ...detailFields.flatMap((field) => {
+      const filter = query.attributes[field.key];
+      if (!filter) return [];
+      const { [field.key]: _removed, ...rest } = query.attributes;
+      return [{ key: `a-${field.key}`, label: attributeChipLabel(field, filter), clear: () => setAttributes(rest) }];
+    }),
     query.availableOnly && { key: "stok", label: "Hemen alınabilir", clear: () => update({ stok: null }) },
     query.includeSold && { key: "satilan", label: "Satılanlar dahil", clear: () => update({ satilanlar: null }) },
   ].filter((chip): chip is { key: string; label: string; clear: () => void } => Boolean(chip));
@@ -462,6 +437,14 @@ export const ListingsExplorer = () => {
       <Section title="Fiyat (₺)">
         <PriceRange min={query.minPrice} max={query.maxPrice} range={facets?.price ?? null} onApply={setPrice} />
       </Section>
+
+      <AttributeFilters
+        fields={detailFields}
+        noCategory={query.categories.length === 0}
+        facets={facets?.attributes ?? null}
+        value={query.attributes}
+        onChange={setAttributes}
+      />
 
       <Section title="Kondisyon">
         <div className="flex flex-col">
@@ -685,6 +668,10 @@ export const ListingsExplorer = () => {
               </button>
             )}
           </div>
+        )}
+
+        {facets && facets.missing > 0 && (
+          <p className="mt-3 text-xs text-subtle">Bilgisi girilmemiş {facets.missing} ilan gösterilmiyor.</p>
         )}
 
         <div className="mt-4">

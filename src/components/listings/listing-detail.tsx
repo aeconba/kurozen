@@ -15,6 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
+import { formatAttribute, templates } from "@/lib/attributes";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { recordView, useDb, useFavorites } from "@/lib/client-store";
@@ -119,6 +120,14 @@ export const ListingDetail = () => {
   const reserved = listing.status === "rezerve";
   const isFavorite = Boolean(favorites?.includes(listing.id));
   const keySpecs = listing.specs.slice(0, 4);
+  // Category details first (in the template's order), then the free-form rows.
+  // A free-form row with the same name as a detail ("Soket") would repeat it, so the detail wins.
+  const details = (templates[listing.category] ?? []).flatMap((field) => {
+    const value = listing.attributes?.[field.key];
+    return value === undefined ? [] : [{ label: field.label, value: formatAttribute(field, value) }];
+  });
+  const named = new Set(details.map((row) => row.label.toLocaleLowerCase("tr")));
+  const rows = [...details, ...listing.specs.filter((spec) => !named.has(spec.label.toLocaleLowerCase("tr")))];
   const paragraphs = listing.description.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
   const whatsapp = whatsappLink(
     contact.whatsapp,
@@ -329,9 +338,9 @@ export const ListingDetail = () => {
 
           <section aria-labelledby="ozellikler">
             <SectionTitle id="ozellikler">Teknik özellikler</SectionTitle>
-            {listing.specs.length > 0 ? (
+            {rows.length > 0 ? (
               <dl className="mt-4 overflow-hidden rounded-xl border border-line">
-                {listing.specs.map((spec, index) => (
+                {rows.map((spec, index) => (
                   <div
                     key={spec.label}
                     className={cn("grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-3 text-sm", index % 2 === 0 ? "bg-surface" : "bg-canvas")}

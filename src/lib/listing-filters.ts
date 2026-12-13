@@ -1,4 +1,4 @@
-import { fieldsFor } from "./attributes";
+import { fieldsFor, formatAttribute, type AttributeField } from "./attributes";
 import type { ListingCategory } from "./types";
 
 /** A filter on one category detail: options (any of them), a range (ends included) or "yes". */
@@ -47,4 +47,14 @@ export const writeAttributeFilters = (params: URLSearchParams, filters: Attribut
       filter.kind === "select" ? filter.values.join(",") : filter.kind === "boolean" ? "1" : `${filter.min ?? ""}-${filter.max ?? ""}`;
     if (value !== "" && value !== "-") params.set(`${PREFIX}${key}`, value);
   }
+};
+
+/** The active-filter chip: "RAM: en az 8 GB", "Renk: Siyah, Beyaz", "Dokunmatik ekran". */
+export const attributeChipLabel = (field: AttributeField, filter: AttributeFilter): string => {
+  if (filter.kind === "boolean") return field.label;
+  if (filter.kind === "select") return `${field.label}: ${filter.values.join(", ")}`;
+  const { min, max } = filter;
+  const text = (value: number) => formatAttribute(field, value);
+  if (min !== null && max !== null) return `${field.label}: ${min === max ? text(min) : `${text(min)} – ${text(max)}`}`;
+  return `${field.label}: ${min !== null ? `en az ${text(min)}` : `en çok ${text(max ?? 0)}`}`;
 };

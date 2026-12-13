@@ -170,6 +170,34 @@ await step("Gelişmiş filtreler: grup, kategori, marka, ürün bilgisi; telefon
   await phone.close();
 });
 
+await step("Ayrıntılı filtre: dizüstüde RAM ve dokunmatik", async () => {
+  await go("/ilanlar/?kategori=dizustu");
+  const filters = page.getByRole("complementary", { name: "Filtreler" });
+  const ram = filters.getByRole("group", { name: "RAM" });
+  await ram.getByRole("button", { name: "16 GB" }).click();
+  await page.waitForURL(/a\.ramGb=16-16/);
+  await expectVisible(page.getByRole("button", { name: "Filtreyi kaldır: RAM: 16 GB" }));
+  await expectVisible(page.getByText("1 ilan", { exact: true }));
+  await filters.getByRole("checkbox", { name: /^Dokunmatik ekran/ }).click();
+  await page.waitForURL(/a\.touchscreen=1/);
+  await expectVisible(page.getByRole("button", { name: "Filtreyi kaldır: Dokunmatik ekran" }));
+  await expectVisible(page.getByText("0 ilan", { exact: true }));
+  // Leaving the category drops the details that no longer apply.
+  await page.getByRole("button", { name: "Filtreyi kaldır: Dizüstü bilgisayar" }).click();
+  await page.waitForURL((url) => !url.search.includes("a."));
+});
+
+await step("Kategori yokken alan filtresi yok", async () => {
+  await go("/ilanlar/");
+  await expectVisible(page.getByRole("complementary", { name: "Filtreler" }).getByText("Ayrıntılı filtreler için önce kategori seç."));
+});
+
+await step("Bozuk adres yok sayılır", async () => {
+  await go("/ilanlar/?kategori=telefon&a.color=Turuncu&a.bilinmeyen=1");
+  await expectVisible(page.getByText("1 ilan", { exact: true }));
+  await expectVisible(page.getByRole("link", { name: /iPhone 13/ }).first());
+});
+
 await step("Telefonla giriş (zorunlu onay olmadan ilerlemez, demo kodu)", async () => {
   await go("/giris/");
   await page.getByLabel("Cep telefonu numaran").fill(SELLER);
@@ -347,6 +375,23 @@ await step("Yönetim: arama paleti, kısayollar ve ilan kopyalama", async () => 
   if ((await page.getByLabel("Başlık").inputValue()) !== `${LISTING} (kopya)`) throw new Error("kopya başlığı yanlış");
   await expectVisible(page.getByRole("radio", { name: "Taslak", exact: true }));
   if (!(await page.getByRole("radio", { name: "Taslak", exact: true }).isChecked())) throw new Error("kopya taslak değil");
+});
+
+await step("Yönetici ilan ayrıntısı girer, detayda görünür", async () => {
+  await go("/yonetim/ilan/?id=ornek-telefon");
+  const details = page.getByRole("group", { name: "Ayrıntılar" });
+  await details.getByLabel("Batarya sağlığı").fill("120");
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await expectVisible(details.getByText("0 ile 100 arasında bir değer yaz."));
+  await details.getByLabel("Batarya sağlığı").fill("91");
+  // Samples have no photos; a published listing needs one.
+  await page.locator('input[type="file"]').setInputFiles(photo);
+  await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await expectVisible(page.getByText("İlan güncellendi"));
+  await go("/ilan/?id=ornek-telefon");
+  const row = page.locator("#ozellikler").locator("..").locator("dl > div", { hasText: "Batarya sağlığı" });
+  await expectVisible(row.getByText("%91", { exact: true }));
 });
 
 await step("Favoriler: karttan eklenir, başlıkta sayılır, favoriler sayfasında görünür", async () => {

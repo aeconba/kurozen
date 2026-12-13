@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { attributeErrors, attributeSearchText, cleanAttributes, fieldsFor, formatAttribute, templates, type AttributeField } from "./attributes";
+import {
+  attributeErrors,
+  attributeSearchText,
+  cleanAttributes,
+  fieldsFor,
+  formatAttribute,
+  fromAttributeDraft,
+  templates,
+  toAttributeDraft,
+  type AttributeField,
+} from "./attributes";
 import { categories } from "./labels";
 import type { Listing } from "./types";
 
@@ -68,4 +78,22 @@ it("puts text and select values into the search text", () => {
   expect(attributeSearchText(listing)).toContain("Ryzen 7 5800H");
   expect(attributeSearchText(listing)).toContain("Windows 11");
   expect(attributeSearchText(listing)).not.toContain("16");
+});
+
+describe("attribute drafts (editor form)", () => {
+  it("turns saved values into form text and back", () => {
+    const draft = toAttributeDraft({ batteryHealth: 86, partsReplaced: false, dualSim: true, color: "Siyah", screenInch: 6.1 });
+    expect(draft).toEqual({ batteryHealth: "86", partsReplaced: "hayir", dualSim: "evet", color: "Siyah", screenInch: "6,1" });
+    expect(fromAttributeDraft("telefon", { ...draft, batteryHealth: " 91 ", model: "", has5g: "" })).toEqual({
+      batteryHealth: 91,
+      partsReplaced: false,
+      dualSim: true,
+      color: "Siyah",
+    });
+  });
+
+  it("keeps a mistyped number so the form can point at it", () => {
+    const attrs = fromAttributeDraft("telefon", { batteryHealth: "çok iyi" });
+    expect(attributeErrors("telefon", attrs)).toEqual({ batteryHealth: "Bir sayı yaz." });
+  });
 });

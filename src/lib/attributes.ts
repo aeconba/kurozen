@@ -111,3 +111,25 @@ export const attributeSearchText = (listing: Listing): string =>
     .map((field) => listing.attributes?.[field.key])
     .filter((value): value is string => typeof value === "string")
     .join(" ");
+
+/** Form text for the editor: numbers as Turkish decimals, yes/no as "evet" / "hayir". */
+export type AttributeDraft = Record<string, string>;
+
+export const toAttributeDraft = (attrs: Attributes | undefined): AttributeDraft =>
+  Object.fromEntries(
+    Object.entries(attrs ?? {}).map(([key, value]) => [
+      key,
+      typeof value === "boolean" ? (value ? "evet" : "hayir") : typeof value === "number" ? numberText(value) : value,
+    ]),
+  );
+
+/** The form back to values: the category's fields only, blanks left out; a mistyped number stays text for attributeErrors. */
+export const fromAttributeDraft = (category: ListingCategory, draft: AttributeDraft): Attributes => {
+  const raw: Record<string, unknown> = {};
+  for (const field of templates[category] ?? []) {
+    const text = draft[field.key];
+    if (text === undefined) continue;
+    raw[field.key] = field.type === "boolean" ? (text === "evet" ? true : text === "hayir" ? false : undefined) : text;
+  }
+  return cleanAttributes(category, raw);
+};

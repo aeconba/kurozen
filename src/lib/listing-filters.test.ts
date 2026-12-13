@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readAttributeFilters, writeAttributeFilters } from "./listing-filters";
+import { fieldsFor } from "./attributes";
+import { attributeChipLabel, readAttributeFilters, writeAttributeFilters } from "./listing-filters";
 
 describe("readAttributeFilters", () => {
   it("keeps only the chosen categories' fields with valid values", () => {
@@ -37,5 +38,18 @@ describe("writeAttributeFilters", () => {
     expect(params.has("a.os")).toBe(false);
     expect(params.get("a.ramGb")).toBe("8-");
     expect(readAttributeFilters(params, ["dizustu"])).toEqual(filters);
+  });
+});
+
+describe("attributeChipLabel", () => {
+  const field = (key: string) => [...fieldsFor(["telefon"]), ...fieldsFor(["dizustu"])].find((item) => item.key === key)!;
+  it("names the field and the chosen values", () => {
+    expect(attributeChipLabel(field("ramGb"), { kind: "number", min: 8, max: null })).toBe("RAM: en az 8 GB");
+    expect(attributeChipLabel(field("ramGb"), { kind: "number", min: null, max: 32 })).toBe("RAM: en çok 32 GB");
+    expect(attributeChipLabel(field("ramGb"), { kind: "number", min: 16, max: 16 })).toBe("RAM: 16 GB");
+    expect(attributeChipLabel(field("ramGb"), { kind: "number", min: 8, max: 32 })).toBe("RAM: 8 GB – 32 GB");
+    expect(attributeChipLabel(field("batteryHealth"), { kind: "number", min: 90, max: null })).toBe("Batarya sağlığı: en az %90");
+    expect(attributeChipLabel(field("color"), { kind: "select", values: ["Siyah", "Beyaz"] })).toBe("Renk: Siyah, Beyaz");
+    expect(attributeChipLabel(field("touchscreen"), { kind: "boolean" })).toBe("Dokunmatik ekran");
   });
 });
