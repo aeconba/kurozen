@@ -45,10 +45,10 @@ const labelClass = (step: ProgressStep) => {
 };
 
 /** What happens next, in the seller's words; closed offers explain themselves in the panel below. */
-const nextStepText = (offer: Offer, smsUpdates: boolean) => {
+const nextStepText = (offer: Offer, mailUpdates: boolean) => {
   if (offer.status === "inceleniyor") {
     return `Bileşenleri ve fotoğrafları inceliyoruz. Fiyat teklifimiz hazır olunca bu sayfada görünür.${
-      smsUpdates ? " Durum değişince numarana SMS ile de haber veririz." : ""
+      mailUpdates ? " Durum değişince e-postayla da haber veririz." : ""
     }`;
   }
   if (offer.status === "bilgi-bekleniyor") {
@@ -62,11 +62,11 @@ const nextStepText = (offer: Offer, smsUpdates: boolean) => {
 
 /**
  * Sent → review → our price → result, with the current step marked and what comes next spelled out.
- * `smsUpdates` is true only when the server really texts this seller about status changes.
+ * `mailUpdates` is true only when the seller is signed in to an account, so the server e-mails status changes.
  */
-export const OfferProgress = ({ offer, smsUpdates = false }: { offer: Offer; smsUpdates?: boolean }) => {
+export const OfferProgress = ({ offer, mailUpdates = false }: { offer: Offer; mailUpdates?: boolean }) => {
   const steps = offerProgress(offer);
-  const next = nextStepText(offer, smsUpdates);
+  const next = nextStepText(offer, mailUpdates);
   return (
     <section aria-labelledby="teklif-adimlari" className="rounded-xl border border-line px-3 py-5 sm:px-6 sm:py-6">
       <h2 id="teklif-adimlari" className="sr-only">

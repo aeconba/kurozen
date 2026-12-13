@@ -9,7 +9,7 @@ import { AccountDashboard } from "./account-dashboard";
 import { RequireSession } from "./require-session";
 
 export const AccountView = () => (
-  <RequireSession title="Hesabını görmek için giriş yap" text="Tekliflerini ve durumlarını görmek için telefon numaranla giriş yap.">
+  <RequireSession title="Hesabını görmek için giriş yap" text="Tekliflerini, taleplerini ve ilgilendiğin ilanları görmek için e-postanla giriş yap.">
     {(session) => <AccountDashboard session={session} />}
   </RequireSession>
 );

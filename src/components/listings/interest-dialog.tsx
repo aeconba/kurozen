@@ -4,13 +4,13 @@ import { CheckCircle2 } from "lucide-react";
 import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { getSession, mutateDb } from "@/lib/client-store";
+import { getSession, mutateDb, useSession } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { addInterest, newId } from "@/lib/domain";
 import type { Interest, Listing } from "@/lib/types";
 import { rememberInterest } from "@/lib/my-records";
 import { customerInterest, updateServerDb } from "@/lib/server-db";
-import { formatTrPhone, normalizeTrPhone } from "@/lib/validation";
+import { formatTrPhone, normalizeContactPhone } from "@/lib/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Checkbox, Field } from "../ui/field";
@@ -28,7 +28,7 @@ type Errors = Partial<Record<"name" | "phone" | "consent" | "form", string>>;
 const validate = (values: { name: string; phone: string; consent: boolean }): Errors => {
   const errors: Errors = {};
   if (values.name.trim().length < 2) errors.name = "Adını yaz.";
-  if (!normalizeTrPhone(values.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67.";
+  if (!normalizeContactPhone(values.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67. Yurt dışı numarası için başına + ve ülke kodunu ekle.";
   if (!values.consent) errors.consent = "Devam etmek için aydınlatma metnini okuduğunu onayla.";
   return errors;
 };
@@ -36,8 +36,10 @@ const validate = (values: { name: string; phone: string; consent: boolean }): Er
 export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; open: boolean; onClose: () => void }) => {
   const [values, setValues] = useState(() => {
     const session = typeof window === "undefined" ? null : getSession();
-    return { name: "", phone: session ? formatTrPhone(session.phone) : "", message: "", consent: false };
+    // Signed in: name and number come from the account and stay editable for this one request.
+    return { name: session?.name ?? "", phone: session ? formatTrPhone(session.phone) : "", message: "", consent: false };
   });
+  const signedIn = useSession().session !== null;
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [sent, setSent] = useState(false);
@@ -83,7 +85,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
           turnstile,
           listingId: listing.id,
           name: values.name,
-          phone: normalizeTrPhone(values.phone) ?? values.phone,
+          phone: normalizeContactPhone(values.phone) ?? values.phone,
           message: values.message,
           ...(meeting && wantsVisit && visitOptions.length > 0 ? { visitOptions } : {}),
           ...extra,
@@ -111,7 +113,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
           id: newId("ilgi"),
           listingId: listing.id,
           name: values.name,
-          phone: normalizeTrPhone(values.phone) ?? values.phone,
+          phone: normalizeContactPhone(values.phone) ?? values.phone,
           message: values.message,
           now: new Date().toISOString(),
         }),
@@ -175,7 +177,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
               />
             )}
           </Field>
-          <Field label="Cep telefonu" hint="Örnek: 0532 123 45 67" error={touched.phone ? errors.phone : undefined}>
+          <Field label="Cep telefonu" hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"} error={touched.phone ? errors.phone : undefined}>
             {(props) => (
               <input
                 {...props}

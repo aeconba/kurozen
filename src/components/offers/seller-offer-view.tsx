@@ -14,7 +14,7 @@ import { ApiError, apiPost, errorText, serverMode } from "@/lib/api";
 import { readMyRecords, rememberOffer } from "@/lib/my-records";
 import { parsePrice } from "@/lib/validation";
 import { keyedOffer, refreshServerDb, updateServerDb } from "@/lib/server-db";
-import { useSmsEnabled } from "@/lib/server-config";
+import { useAccountsEnabled } from "@/lib/server-config";
 import { TrackingLink } from "./tracking-link";
 import type { Offer, Photo } from "@/lib/types";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
@@ -38,12 +38,12 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
-  const sms = useSmsEnabled();
+  const account = useAccountsEnabled() && session !== null;
 
   const sendToServer = async () => {
-    // With SMS sign-in the server checks the verified number instead of a key.
+    // Signed in to an account, the server checks the record's owner instead of a key.
     const key = readMyRecords().offers[offer.id] ?? "";
-    if (!key && !sms) {
+    if (!key && !account) {
       setError("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
       return;
     }
@@ -123,7 +123,7 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }
 /** Our price offer: the seller accepts it or declines it, with an optional note. */
 const PriceOfferPanel = ({ offer, session, message }: { offer: Offer; session: Session | null; message?: string }) => {
   const toast = useToast();
-  const sms = useSmsEnabled();
+  const account = useAccountsEnabled() && session !== null;
   const [declining, setDeclining] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,7 +135,7 @@ const PriceOfferPanel = ({ offer, session, message }: { offer: Offer; session: S
     try {
       if (serverMode) {
         const key = readMyRecords().offers[offer.id] ?? "";
-        if (!key && !sms) throw new Error("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
+        if (!key && !account) throw new Error("Bu teklifin anahtarı bu tarayıcıda yok. Takip bağlantısıyla aç.");
         const result = await apiPost<{ offer: Offer }>("offers/decide", { id: offer.id, key, accept, message: accept ? "" : note });
         const shown = keyedOffer(result.offer, key);
         updateServerDb((db) => ({ ...db, offers: db.offers.map((item) => (item.id === shown.id ? shown : item)) }));
@@ -232,18 +232,19 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
   const db = useDb();
   const id = useSearchParams().get("id") ?? "";
   const loadingLink = useLinkKey(id);
-  const sms = useSmsEnabled();
+  const accounts = useAccountsEnabled();
+  const account = accounts && session !== null;
   if (!db || loadingLink) return <LoadingBlock label="Teklif yükleniyor" />;
   // In the server build only offers this browser holds a key for are loaded, so the key is the access check.
   const offer = db.offers.find((item) => item.id === id && (serverMode || item.ownerPhone === session?.phone));
-  // With SMS sign-in the offer is reachable from any device, so the tracking link is not shown.
-  const ownKey = serverMode && !sms && offer ? readMyRecords().offers[offer.id] : undefined;
+  // Signed in, the offer is reachable from any device, so the tracking link is not shown.
+  const ownKey = serverMode && !account && offer ? readMyRecords().offers[offer.id] : undefined;
 
-  if (!offer && sms && !session) {
+  if (!offer && accounts && !session) {
     const back = `/hesabim/teklif/?id=${encodeURIComponent(id)}`;
     return (
       <EmptyState icon={FileX} title="Teklifini görmek için giriş yap" action={<ButtonLink href={`/giris/?sonra=${encodeURIComponent(back)}`}>Giriş yap</ButtonLink>}>
-        Teklifi gönderdiğin numarayla giriş yap; numarana gelen kodla bir dakikada açılır.
+        Teklifi gönderdiğin hesabın e-postasıyla giriş yap; adresine gelen kodla bir dakikada açılır.
       </EmptyState>
     );
   }
@@ -251,8 +252,8 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
   if (!offer) {
     return (
       <EmptyState icon={FileX} title="Teklif bulunamadı" action={<ButtonLink href="/hesabim/">Tekliflerime dön</ButtonLink>}>
-        {sms
-          ? "Bu teklif giriş yaptığın numaraya ait değil ya da bağlantı hatalı."
+        {account
+          ? "Bu teklif giriş yaptığın hesaba ait değil ya da bağlantı hatalı."
           : serverMode
             ? "Bağlantı hatalı ya da bu teklifin anahtarı bu tarayıcıda yok. Teklifi gönderdiğinde verilen takip bağlantısıyla aç."
             : "Bu teklif bu hesaba ait değil ya da bağlantı hatalı."}
@@ -262,8 +263,8 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
 
   const statusMessage = latestStatusMessage(offer);
   const sellerDecided = closedBySeller(offer);
-  // The server texts status changes only to numbers confirmed by SMS code (see offer_status_sms).
-  const smsUpdates = sms && offer.phoneVerified === true && /^5\d{9}$/.test(offer.ownerPhone);
+  // Signed-in sellers get status changes by e-mail at their account address.
+  const mailUpdates = account;
 
   return (
     <div className="flex flex-col gap-10">
@@ -284,7 +285,7 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
           <OfferStatusBadge status={offer.status} />
         </div>
         <div className="mt-6">
-          <OfferProgress offer={offer} smsUpdates={smsUpdates} />
+          <OfferProgress offer={offer} mailUpdates={mailUpdates} />
         </div>
       </div>
 

@@ -207,6 +207,29 @@ function schema_statements(): array
             KEY by_phone (phone)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
+        // Customer accounts: name, e-mail (verified by a code when the account was made) and a contact number for
+        // the sale. No password: every sign-in is a fresh code sent to the address.
+        "CREATE TABLE IF NOT EXISTS customers (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            email VARCHAR(190) NOT NULL UNIQUE,
+            name VARCHAR(80) NOT NULL,
+            phone VARCHAR(20) NOT NULL,
+            created_at DATETIME NOT NULL,
+            last_login_at DATETIME NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // One pending sign-up or sign-in code per address (10 minutes, 5 tries). Only the code's hash is stored;
+        // a sign-up keeps the name and number it was asked with until the code is confirmed.
+        "CREATE TABLE IF NOT EXISTS email_codes (
+            email VARCHAR(190) NOT NULL PRIMARY KEY,
+            code_hash CHAR(64) NOT NULL,
+            purpose VARCHAR(10) NOT NULL,
+            payload TEXT NULL,
+            attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            sent_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
         "CREATE TABLE IF NOT EXISTS contact_devices (
             token_hash CHAR(64) NOT NULL PRIMARY KEY,
             contact_id INT UNSIGNED NOT NULL,
@@ -233,7 +256,9 @@ function create_schema(PDO $pdo): void
     add_column_if_missing($pdo, 'users', 'totp_last_step', 'BIGINT NULL');
     add_column_if_missing($pdo, 'users', 'backup_codes', 'TEXT NULL');
     add_column_if_missing($pdo, 'users', 'phone', 'VARCHAR(20) NULL');
-    backfill_record_owners($pdo);
+    add_column_if_missing($pdo, 'customer_sessions', 'customer_id', 'INT UNSIGNED NULL, ADD KEY by_customer (customer_id)');
+    add_column_if_missing($pdo, 'price_alerts', 'customer_id', 'INT UNSIGNED NULL, ADD KEY by_customer (customer_id)');
+    use_customer_accounts($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
 
@@ -246,21 +271,17 @@ function add_column_if_missing(PDO $pdo, string $table, string $column, string $
     }
 }
 
-/** Offers and part requests made before owners were tracked get their phone number as owner. */
-function backfill_record_owners(PDO $pdo): void
+/**
+ * Records belong to customer accounts ("c:<id>"). Owners from the old phone sign-in are dropped: with SMS off those
+ * numbers were never verified, so they must not open anyone's records. Old SMS sessions end.
+ */
+function use_customer_accounts(PDO $pdo): void
 {
-    $rows = $pdo->query("SELECT kind, id, data FROM records WHERE owner IS NULL AND kind IN ('offer', 'request')")->fetchAll();
-    $update = $pdo->prepare('UPDATE records SET owner = ? WHERE kind = ? AND id = ?');
-    foreach ($rows as $row) {
-        $data = json_decode((string) $row['data'], true);
-        $phone = $row['kind'] === 'offer' ? ($data['ownerPhone'] ?? null) : ($data['phone'] ?? null);
-        if (is_string($phone) && strlen($phone) <= 20) {
-            $update->execute([$phone, $row['kind'], $row['id']]);
-        }
-    }
+    $pdo->exec("UPDATE records SET owner = NULL WHERE owner IS NOT NULL AND owner NOT LIKE 'c:%'");
+    $pdo->exec('DELETE FROM customer_sessions WHERE customer_id IS NULL');
 }
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

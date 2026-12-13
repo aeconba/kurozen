@@ -153,7 +153,7 @@ function format_try(float $price): string
     return '₺' . number_format($price, 0, ',', '.');
 }
 
-/** The alert row the visitor may manage: its key matches, or it belongs to the signed-in customer's phone. */
+/** The alert row the visitor may manage: its key matches, or it belongs to the signed-in customer's account. */
 function alert_access(mixed $id, mixed $key): ?array
 {
     if (!is_string($id) || preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id) !== 1) {
@@ -166,8 +166,8 @@ function alert_access(mixed $id, mixed $key): ?array
         return null;
     }
     $byKey = is_string($key) && $key !== '' && strlen($key) <= 100 && hash_equals((string) $row['key_hash'], hash('sha256', $key));
-    $phone = current_customer();
-    $byOwner = $phone !== null && $row['phone'] === $phone;
+    $customer = current_customer();
+    $byOwner = $customer !== null && (int) ($row['customer_id'] ?? 0) === (int) $customer['id'];
     return $byKey || $byOwner ? $row : null;
 }
 
@@ -188,8 +188,8 @@ function alert_view(array $row): array
 }
 
 /**
- * POST alerts/create {listingId, email?, emailProof?, turnstile?}: follows a listing's price. A customer signed in
- * by SMS is texted (the address is then ignored); anyone else needs a confirmed e-mail address.
+ * POST alerts/create {listingId, email?, emailProof?, turnstile?}: follows a listing's price. A signed-in customer's
+ * alert goes to their account's address; anyone else needs a confirmed e-mail address.
  */
 function alerts_create(): array
 {
@@ -203,41 +203,38 @@ function alerts_create(): array
     if ($listing === null || $price === null || !in_array($listing['status'] ?? '', ALERT_STATUSES, true)) {
         throw new HttpError(404, 'İlan bulunamadı.');
     }
-    $phone = sms_enabled() ? current_customer() : null;
-    $email = $phone === null ? normalize_email($in['email'] ?? null) : null;
-    if ($phone === null && ($email === null || !customer_mail_enabled())) {
-        throw new HttpError(422, 'Fiyat alarmı için telefonunla giriş yap ya da e-posta adresini yaz.');
+    $customer = current_customer();
+    $email = $customer === null ? normalize_email($in['email'] ?? null) : null;
+    if (!customer_mail_enabled() || ($customer === null && $email === null)) {
+        throw new HttpError(422, 'Fiyat alarmı için giriş yap.');
     }
     $key = random_key();
     $baseline = (int) round($price);
     $existing = null;
-    if ($phone !== null) {
-        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE listing_id = ? AND phone = ?');
-        $stmt->execute([$listingId, $phone]);
+    if ($customer !== null) {
+        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE listing_id = ? AND customer_id = ?');
+        $stmt->execute([$listingId, $customer['id']]);
         $existing = $stmt->fetch() ?: null;
     }
     if ($existing !== null) {
-        // The same phone following the same listing again: one alert, with a fresh key for this device.
+        // The same account following the same listing again: one alert, with a fresh key for this device.
         db()->prepare('UPDATE price_alerts SET key_hash = ? WHERE id = ?')->execute([hash('sha256', $key), $existing['id']]);
         $id = (string) $existing['id'];
         $baseline = (int) $existing['baseline'];
     } else {
         $id = random_id('alarm');
-        db()->prepare('INSERT INTO price_alerts (id, listing_id, phone, key_hash, baseline, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-            ->execute([$id, $listingId, $phone, hash('sha256', $key), $baseline, now_utc()]);
+        db()->prepare('INSERT INTO price_alerts (id, listing_id, phone, customer_id, key_hash, baseline, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)')
+            ->execute([$id, $listingId, $customer['id'] ?? null, hash('sha256', $key), $baseline, now_utc()]);
     }
-    $result = [
+    return [
         'alert' => ['id' => $id, 'listingId' => $listingId, 'baseline' => $baseline],
         'key' => $key,
-        'channel' => $phone === null ? 'mail' : 'sms',
+        'channel' => 'mail',
+        'email' => record_email('alert', $id, $in),
     ];
-    if ($phone === null) {
-        $result['email'] = attach_email('alert', $id, $email, $in['emailProof'] ?? null);
-    }
-    return $result;
 }
 
-/** POST alerts/mine {items: [{id, key}]}: the alerts this browser holds keys for, plus the signed-in phone's. */
+/** POST alerts/mine {items: [{id, key}]}: the alerts this browser holds keys for, plus the signed-in account's. */
 function alerts_mine(): array
 {
     $items = input()['items'] ?? [];
@@ -251,10 +248,10 @@ function alerts_mine(): array
             $rows[(string) $row['id']] = $row;
         }
     }
-    $phone = current_customer();
-    if ($phone !== null) {
-        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE phone = ? ORDER BY created_at DESC LIMIT 100');
-        $stmt->execute([$phone]);
+    $customer = current_customer();
+    if ($customer !== null) {
+        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE customer_id = ? ORDER BY created_at DESC LIMIT 100');
+        $stmt->execute([$customer['id']]);
         foreach ($stmt->fetchAll() as $row) {
             $rows[(string) $row['id']] = $row;
         }
@@ -262,7 +259,7 @@ function alerts_mine(): array
     return ['alerts' => array_values(array_map('alert_view', $rows))];
 }
 
-/** POST alerts/remove {id, key}: needs the alert's key, or the signed-in phone it belongs to. */
+/** POST alerts/remove {id, key}: needs the alert's key, or the signed-in account it belongs to. */
 function alerts_remove(): array
 {
     $in = input();

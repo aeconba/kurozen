@@ -1,66 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { Mail } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { serverMode } from "@/lib/api";
-import { emailChoiceError, readEmailProof, type EmailChoice } from "@/lib/email-proof";
+import { useSession } from "@/lib/client-store";
+import type { EmailChoice } from "@/lib/email-proof";
 import { useServerConfig } from "@/lib/server-config";
-import { Checkbox, Field } from "./ui/field";
-import { inputClass } from "./ui/styles";
 
 export const noEmail: EmailChoice = { wanted: false, email: "" };
 
-/** True when the forms offer the e-mail box: server build, mail configured and switched on in the panel. */
+/** True when the site sends customers e-mail: server build, mail configured and switched on in the panel. */
 export const useCustomerMail = () => {
   const config = useServerConfig();
   return serverMode && config?.mail === true;
 };
 
 /**
- * "Gelişmeleri e-postayla da bildir": optional, never ticked in advance, and absent unless customer e-mail is on.
- * Ticking it opens the address field, filled with the address this browser already confirmed.
+ * E-mail news about a form's record. Signed in, it goes to the account's address (verified at sign-up) without
+ * asking; signed out, the form offers sign-in or sign-up instead of a separate address box.
  */
-export const EmailOptIn = ({
-  value,
-  onChange,
-  attempted = false,
-}: {
-  value: EmailChoice;
-  onChange: (value: EmailChoice) => void;
-  /** The form was submitted once: show the address error without waiting for a blur. */
-  attempted?: boolean;
-}) => {
+export const EmailOptIn = (_props: { value?: EmailChoice; onChange?: (value: EmailChoice) => void; attempted?: boolean }) => {
   const on = useCustomerMail();
-  const [blurred, setBlurred] = useState(false);
+  const { session } = useSession();
+  const pathname = usePathname();
   if (!on) return null;
-  const error = attempted || blurred ? emailChoiceError(value) : undefined;
+  const here = typeof window === "undefined" ? pathname : `${pathname}${window.location.search}`;
   return (
-    <div className="flex flex-col gap-3">
-      <Checkbox
-        checked={value.wanted}
-        onChange={(wanted) => onChange({ wanted, email: wanted && value.email === "" ? (readEmailProof()?.email ?? "") : value.email })}
-      >
-        Gelişmeleri e-postayla da bildir
-        <span className="block text-xs text-subtle">
-          İsteğe bağlı. Yalnızca bu kayıtla ilgili gelişmeler için kullanılır; her e-postada durdurma bağlantısı bulunur.
+    <p className="flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3.5 text-[13px] leading-relaxed text-muted">
+      <Mail className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
+      {session ? (
+        <span>
+          Gelişmeleri <span className="font-semibold text-fg">{session.email}</span> adresine e-postayla bildireceğiz.
         </span>
-      </Checkbox>
-      {value.wanted && (
-        <Field label="E-posta adresin" hint="İlk seferde adresine bir doğrulama bağlantısı gelir." error={error} className="pl-8">
-          {(props) => (
-            <input
-              {...props}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              maxLength={190}
-              value={value.email}
-              onChange={(event) => onChange({ ...value, email: event.target.value })}
-              onBlur={() => setBlurred(true)}
-              className={inputClass(Boolean(error))}
-            />
-          )}
-        </Field>
+      ) : (
+        <span>
+          Gelişmeleri e-postayla almak istersen{" "}
+          <Link href={`/giris/?sonra=${encodeURIComponent(here)}`} className="font-semibold text-fg underline underline-offset-2">
+            giriş yap
+          </Link>{" "}
+          ya da{" "}
+          <Link href={`/kayit/?sonra=${encodeURIComponent(here)}`} className="font-semibold text-fg underline underline-offset-2">
+            kayıt ol
+          </Link>
+          .
+        </span>
       )}
-    </div>
+    </p>
   );
 };

@@ -108,12 +108,16 @@ function encode_record(array $data): string
     return $json;
 }
 
-/** Inserts or updates a record and returns its new version. */
-function write_record(string $kind, string $id, array $data, ?array $current): int
+/**
+ * Inserts or updates a record and returns its new version. $owner ("c:<id>", the customer account a record belongs
+ * to) is set when a signed-in customer makes the record and kept on every later save; it is not part of the data,
+ * so no save from the panel can move a record to another account.
+ */
+function write_record(string $kind, string $id, array $data, ?array $current, ?string $owner = null): int
 {
     $json = encode_record($data);
     $public = $kind === 'listing' && in_array($data['status'] ?? '', ['yayinda', 'rezerve', 'satildi'], true) ? 1 : 0;
-    $owner = record_owner($kind, $data);
+    $owner ??= $current === null ? null : ($current['owner'] ?? null);
     $now = now_utc();
     if ($current === null) {
         db()->prepare('INSERT INTO records (kind, id, data, version, is_public, owner, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)')
@@ -124,19 +128,6 @@ function write_record(string $kind, string $id, array $data, ?array $current): i
     db()->prepare('UPDATE records SET data = ?, version = ?, is_public = ?, owner = ?, updated_at = ? WHERE kind = ? AND id = ?')
         ->execute([$json, $version, $public, $owner, $now, $kind, $id]);
     return $version;
-}
-
-/** The phone number a customer signs in with to see this record. */
-function record_owner(string $kind, array $data): ?string
-{
-    $phone = match ($kind) {
-        'offer' => $data['ownerPhone'] ?? null,
-        'request' => $data['phone'] ?? null,
-        // An interest's number is typed into the form; it joins that number's account only once verified by SMS.
-        'interest', 'build-request' => ($data['phoneVerified'] ?? false) === true ? ($data['phone'] ?? null) : null,
-        default => null,
-    };
-    return is_string($phone) && preg_match('/^(5\d{9}|\+[1-9]\d{6,14})$/', $phone) ? $phone : null;
 }
 
 function decode_record(array $row): array
@@ -515,18 +506,21 @@ function seller_view(array $offer): array
 }
 
 /**
- * The number a new offer or request belongs to, and whether it was confirmed by SMS. With SMS on it is the
- * signed-in number (required). With SMS off it is the number typed in the form; it counts as verified only when
- * it matches an SMS session left from when SMS was on.
+ * The contact number of a new record. Signed in, it is the number typed in the form (filled in from the account,
+ * the customer may change it) or the account's own; $accountNumber takes the account's number whatever the form says.
+ * Without an account the form's number is used, unless $needsAccount and accounts are on.
  */
-function customer_phone(array $in, string $signInMessage): array
+function customer_phone(array $in, string $signInMessage, bool $needsAccount = false, bool $accountNumber = false): string
 {
-    $session = current_customer();
-    if (sms_enabled()) {
-        return $session !== null ? [$session, true] : throw new HttpError(401, $signInMessage);
+    $customer = current_customer();
+    if ($customer !== null) {
+        $typed = $in['phone'] ?? null;
+        return $accountNumber || $typed === null || $typed === '' ? (string) $customer['phone'] : loose_phone($typed);
     }
-    $phone = valid_phone($in['phone'] ?? null);
-    return [$phone, $session !== null && $session === $phone];
+    if ($needsAccount && accounts_enabled()) {
+        throw new HttpError(401, $signInMessage);
+    }
+    return loose_phone($in['phone'] ?? null);
 }
 
 /** The admin panel page of an offer. */
@@ -550,8 +544,8 @@ function offers_create(): array
 {
     rate_limit('offer', 10, 86400);
     $in = input();
-    // With SMS sign-in the number comes from the verified session; without it, from the form (unverified).
-    [$phone, $verified] = customer_phone($in, 'Teklif göndermek için telefonunla giriş yap.');
+    // Offers need an account (when accounts are on); the account's number is the seller's contact number.
+    $phone = customer_phone($in, 'Teklif göndermek için giriş yap.', true, true);
     $email = normalize_email($in['email'] ?? null);
     turnstile_check();
     $rawFields = is_array($in['fields'] ?? null) ? $in['fields'] : throw new HttpError(400, 'Geçersiz teklif.');
@@ -588,12 +582,12 @@ function offers_create(): array
             'quotedPrice' => null,
             'events' => [['id' => $id . '_e0', 'at' => $now, 'kind' => 'olusturuldu', 'status' => 'inceleniyor']],
             'isSample' => false,
-            'phoneVerified' => $verified,
+            'phoneVerified' => false,
         ];
         if ($trade !== null) {
             $offer['trade'] = $trade;
         }
-        write_record('offer', $id, $offer, null);
+        write_record('offer', $id, $offer, null, current_owner());
         $key = store_key('offer', $id);
         $pdo->commit();
     } catch (Throwable $error) {
@@ -602,7 +596,7 @@ function offers_create(): array
     }
     notify_event('admin-new-offer', "offer:$id", [], ['number' => $offer['number'], 'title' => $fields['title'], 'link' => admin_offer_link($id)]);
     notify_event('offer-received', "offer:$id", offer_target($offer), offer_vars($offer));
-    return ['offer' => seller_view($offer), 'key' => $key, 'email' => attach_email('offer', $id, $email, $in['emailProof'] ?? null)];
+    return ['offer' => seller_view($offer), 'key' => $key, 'email' => record_email('offer', $id, $in)];
 }
 
 /**
@@ -750,7 +744,7 @@ function interests_create(): array
     if (mb_strlen($name) < 2) {
         throw new HttpError(422, 'Adını yaz.');
     }
-    $phone = valid_phone($in['phone'] ?? null);
+    $phone = customer_phone($in, '');
     $options = clean_visit_options($in['visitOptions'] ?? null, meeting_settings(), new DateTimeImmutable('now'));
     $listingData = decode_record($listing);
     $interest = [
@@ -762,7 +756,7 @@ function interests_create(): array
         'message' => text_field($in, 'message', 1000),
         'createdAt' => iso_now(),
         'handled' => false,
-        'phoneVerified' => current_customer() === $phone,
+        'phoneVerified' => false,
         // Left while the listing was reserved: this visitor is waiting in line for it.
         'queued' => ($listingData['status'] ?? '') === 'rezerve',
     ];
@@ -772,7 +766,7 @@ function interests_create(): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        write_record('interest', $interest['id'], $interest, null);
+        write_record('interest', $interest['id'], $interest, null, current_owner());
         $key = store_key('interest', $interest['id']);
         $pdo->commit();
     } catch (Throwable $error) {
@@ -788,7 +782,7 @@ function interests_create(): array
         'ok' => true,
         'key' => $key,
         'interest' => customer_interest_view($interest),
-        'email' => attach_email('interest', $interest['id'], $email, $in['emailProof'] ?? null),
+        'email' => record_email('interest', $interest['id'], $in),
     ];
 }
 
@@ -796,8 +790,7 @@ function requests_create(): array
 {
     rate_limit('request', 20, 86400);
     $in = input();
-    // With SMS on, a request is tied to a verified number so "part found" texts only reach people who asked.
-    [$phone, $verified] = customer_phone($in, 'Talep bırakmak için telefonunla giriş yap.');
+    $phone = customer_phone($in, '');
     $email = normalize_email($in['email'] ?? null);
     turnstile_check();
     $category = $in['category'] ?? null;
@@ -823,14 +816,14 @@ function requests_create(): array
         'phone' => $phone,
         'createdAt' => iso_now(),
         'handled' => false,
-        'phoneVerified' => $verified,
+        'phoneVerified' => false,
     ];
-    write_record('request', $request['id'], $request, null);
+    write_record('request', $request['id'], $request, null, current_owner());
     $key = store_key('request', $request['id']);
     $ref = 'request:' . $request['id'];
     notify_event('admin-new-request', $ref, [], ['part' => $part, 'link' => panel_url('/yonetim/talepler/')]);
     notify_event('request-received', $ref, request_target($request), ['part' => $part, 'link' => panel_url('/hesabim/')]);
-    return ['request' => customer_request_view($request), 'key' => $key, 'email' => attach_email('request', $request['id'], $email, $in['emailProof'] ?? null)];
+    return ['request' => customer_request_view($request), 'key' => $key, 'email' => record_email('request', $request['id'], $in)];
 }
 
 function requests_withdraw(): array

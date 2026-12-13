@@ -59,6 +59,7 @@ page.on("pageerror", (error) => consoleErrors.push(`${page.url()} → ${error.me
 
 const go = (pathname) => page.goto(`${BASE}${pathname}`, { waitUntil: "networkidle" });
 const SELLER = "0532 111 22 33";
+const EMAIL = "deneme.satici@example.com";
 const TITLE = "E2E Test Sistemi i5 RTX";
 let offerNumber = "";
 
@@ -92,11 +93,24 @@ await step("Slogan ana sayfada, girişte ve footer'da; sürüm footer'da", async
   if ((await page.getByText("Rule the dark.", { exact: true }).count()) < 2) throw new Error("girişte slogan eksik");
 });
 
-await step("Giriş: ülke kodu varsayılan +90, değiştirilebilir, adım göstergesi", async () => {
-  await go("/giris/");
+await step("Başlıkta ayrı Giriş yap / Kayıt ol; giriş yalnızca e-posta ister", async () => {
+  await go("/");
+  const header = page.locator("header");
+  await header.getByRole("link", { name: "Giriş yap" }).first().click();
+  await page.waitForURL(/\/giris\//);
+  await expectVisible(page.locator('[aria-current="step"]', { hasText: "E-posta" }));
+  if (await page.getByLabel("Cep telefonu numaran").count()) throw new Error("giriş sayfası telefon istiyor");
+  await go("/");
+  await header.getByRole("link", { name: "Kayıt ol" }).first().click();
+  await page.waitForURL(/\/kayit\//);
+});
+
+await step("Kayıt: ad, e-posta, telefon; telefon için reklam/kod gitmez notu; ülke kodu", async () => {
+  await go("/kayit/");
+  await expectVisible(page.locator('[aria-current="step"]', { hasText: "Bilgiler" }));
+  await expectVisible(page.getByText(/kod, reklam ya da kampanya mesajı gönderilmez/));
   const dial = page.getByLabel("Ülke kodu");
   if ((await dial.inputValue()) !== "90") throw new Error("varsayılan ülke kodu +90 değil");
-  await expectVisible(page.locator('[aria-current="step"]', { hasText: "Telefon" }));
   await dial.selectOption("49");
   await page.getByLabel("Cep telefonu numaran").fill("12");
   await page.getByLabel("Cep telefonu numaran").blur();
@@ -214,19 +228,42 @@ await step("Bozuk adres yok sayılır", async () => {
   await expectVisible(page.getByRole("link", { name: /iPhone 13/ }).first());
 });
 
-await step("Telefonla giriş (zorunlu onay olmadan ilerlemez, demo kodu)", async () => {
+await step("Kayıt ol (zorunlu onay olmadan ilerlemez, demo kodu), Hesabım'da e-posta doğrulama yok", async () => {
   await go("/giris/");
+  await page.getByLabel("E-posta adresin").fill(EMAIL);
+  await page.getByRole("button", { name: "Giriş kodu gönder" }).click();
+  await expectVisible(page.getByText(/kayıtlı bir hesap yok/));
+  await go("/kayit/");
+  await page.getByLabel("Ad soyad").fill("Deneme Satıcı");
+  await page.getByLabel("E-posta adresin").fill(EMAIL);
   await page.getByLabel("Cep telefonu numaran").fill(SELLER);
   await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
   await expectVisible(page.getByText(/kullanım koşullarını kabul/i));
-  const marketing = page.getByRole("checkbox", { name: /Kampanya ve duyurulardan/ });
-  if (await marketing.isChecked()) throw new Error("isteğe bağlı izin önceden işaretli");
+  const boxes = page.getByRole("checkbox");
+  for (let index = 0; index < (await boxes.count()); index += 1) {
+    if (await boxes.nth(index).isChecked()) throw new Error("bir onay kutusu önceden işaretli");
+  }
   await page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
   await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
-  await expectVisible(page.getByText("Demo modu: SMS gönderilmedi"));
+  await expectVisible(page.getByText("Demo modu: e-posta gönderilmedi"));
   await page.getByLabel("Doğrulama kodu").fill("000000");
-  await page.getByRole("button", { name: "Doğrula ve giriş yap" }).click();
+  await page.getByRole("button", { name: "Doğrula ve hesabı aç" }).click();
   await expectVisible(page.getByText(/Kod hatalı/i));
+  await page.getByRole("button", { name: "Kodu otomatik doldur" }).click();
+  await page.getByRole("button", { name: "Doğrula ve hesabı aç" }).click();
+  await page.waitForURL(/\/hesabim\//);
+  await expectVisible(page.getByText(EMAIL).first());
+  if (await page.getByText(/E-postanı doğrula|Doğrulama bağlantısı/).count()) throw new Error("Hesabım'da e-posta doğrulama bölümü duruyor");
+  await expectVisible(page.locator("header").getByRole("link", { name: /Hesabım/ }).first());
+});
+
+await step("Çıkış sonrası yalnızca e-posta + kodla giriş", async () => {
+  await page.getByRole("button", { name: /Çıkış yap/ }).click();
+  await page.waitForURL(`${BASE}/`);
+  await go("/giris/");
+  await page.getByLabel("E-posta adresin").fill(EMAIL);
+  await page.getByRole("button", { name: "Giriş kodu gönder" }).click();
+  await expectVisible(page.getByText("Demo modu: e-posta gönderilmedi"));
   await page.getByRole("button", { name: "Kodu otomatik doldur" }).click();
   await page.getByRole("button", { name: "Doğrula ve giriş yap" }).click();
   await page.waitForURL(/\/hesabim\//);
@@ -434,10 +471,13 @@ await step("Hesabım'da ilgilendiğim ilan görünür", async () => {
   const title = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
   await page.getByRole("button", { name: "İlgileniyorum" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Adın").fill("Hesap Sahibi");
-  if ((await dialog.getByLabel("Cep telefonu").inputValue()).replace(/\D/g, "").slice(-10) !== SELLER.replace(/\D/g, "").slice(-10)) {
-    throw new Error("ilgi formunda oturumdaki numara dolu gelmedi");
+  if ((await dialog.getByLabel("Adın").inputValue()) !== "Deneme Satıcı") throw new Error("ilgi formunda hesaptaki ad dolu gelmedi");
+  const phoneBox = dialog.getByLabel("Cep telefonu");
+  if ((await phoneBox.inputValue()).replace(/\D/g, "").slice(-10) !== SELLER.replace(/\D/g, "").slice(-10)) {
+    throw new Error("ilgi formunda hesaptaki numara dolu gelmedi");
   }
+  if (!(await phoneBox.isEditable())) throw new Error("ilgi formundaki numara değiştirilemiyor");
+  await dialog.getByLabel("Adın").fill("Hesap Sahibi");
   await dialog.getByRole("checkbox", { name: /aydınlatma metnini/i }).check();
   await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
   await dialog.getByRole("button", { name: "Tamam" }).click();
@@ -588,6 +628,8 @@ await step("Parça talebi: boş aramadan forma, doğrulama, gönderim", async ()
   const part = page.getByLabel("Ne arıyorsun?");
   if ((await part.inputValue()) !== "RX 7900") throw new Error("arama metni forma taşınmadı");
   if ((await page.getByLabel("Cep telefonu").inputValue()) !== SELLER) throw new Error("telefon doldurulmadı");
+  if ((await page.getByLabel("Adın").inputValue()) !== "Deneme Satıcı") throw new Error("ad hesaptan dolmadı");
+  await page.getByLabel("Adın").fill("");
   await page.getByRole("button", { name: "Talebi gönder" }).click();
   await expectVisible(page.getByText("Adını yaz."));
   await page.getByLabel("Adın").fill("Talep Sahibi");
@@ -719,7 +761,8 @@ await step("Çıkış: oturum ve taslak silinir, ana sayfaya döner, bildirim g�
   const left = await page.evaluate(() => [localStorage.getItem("kurozen:session"), localStorage.getItem("kurozen:offer-draft"), sessionStorage.getItem("kurozen:otp")]);
   if (left.some((value) => value !== null && value !== "null")) throw new Error(`temizlenmeyen veri: ${left}`);
   await go("/hesabim/");
-  await expectVisible(page.getByRole("link", { name: /Telefonla giriş yap/ }));
+  await expectVisible(page.getByRole("main").getByRole("link", { name: /Giriş yap/ }));
+  await expectVisible(page.getByRole("main").getByRole("link", { name: /Kayıt ol/ }));
 });
 
 await step("Site verilerini silme (çerez tercihleri)", async () => {

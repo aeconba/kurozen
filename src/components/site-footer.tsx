@@ -43,6 +43,7 @@ const columns = [
     title: "Hesap",
     links: [
       { href: "/giris/", label: "Giriş Yap" },
+      { href: "/kayit/", label: "Kayıt Ol" },
       { href: "/hesabim/", label: "Tekliflerim" },
       { href: "/hesabim/#parca-taleplerim", label: "Parça Taleplerim" },
       { href: "/hesabim/#sistem-taleplerim", label: "Sistem Taleplerim" },

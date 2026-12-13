@@ -11,7 +11,7 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 export const RequireSession = ({
   children,
   title = "Devam etmek için giriş yap",
-  text = "Telefon numaranla birkaç saniyede giriş yapabilirsin.",
+  text = "E-posta adresine gelen kodla birkaç saniyede giriş yapabilirsin. Hesabın yoksa kayıt olman bir dakika sürer.",
 }: {
   children: (session: Session) => ReactNode;
   title?: string;
@@ -26,7 +26,14 @@ export const RequireSession = ({
       <EmptyState
         icon={LogIn}
         title={title}
-        action={<ButtonLink href={`/giris/?sonra=${encodeURIComponent(here)}`}>Telefonla giriş yap</ButtonLink>}
+        action={
+          <div className="flex flex-wrap justify-center gap-3">
+            <ButtonLink href={`/giris/?sonra=${encodeURIComponent(here)}`}>Giriş yap</ButtonLink>
+            <ButtonLink href={`/kayit/?sonra=${encodeURIComponent(here)}`} variant="secondary">
+              Kayıt ol
+            </ButtonLink>
+          </div>
+        }
       >
         {text}
       </EmptyState>

@@ -2,119 +2,252 @@
 declare(strict_types=1);
 
 /*
- * Customer sign-in by SMS code (only when SMS is configured). A verified customer gets a 30-day cookie and
- * sees their offers and part requests from any device; without SMS the site keeps working with per-record
- * keys and tracking links, as before.
+ * Customer accounts. Sign-up asks for a name, an e-mail address and a contact number; a 6-digit code goes to the
+ * address and the account exists once the code is confirmed. Every later sign-in is a fresh code to the same
+ * address (no passwords). The number is only for reaching the customer about a sale: it is never texted a code.
+ *
+ * The answers never tell a visitor whether an address has an account: sign-up with a known address sends a
+ * sign-in code, and sign-in with an unknown address sends a mail that points to sign-up.
  */
 
-const OTP_TTL_SECONDS = 300;
-const OTP_RESEND_SECONDS = 60;
-const OTP_MAX_ATTEMPTS = 5;
+const ACCOUNT_CODE_TTL = 600;
+const ACCOUNT_CODE_RESEND = 60;
+const ACCOUNT_CODE_ATTEMPTS = 5;
+const ACCOUNT_CODES_PER_HOUR = 5;
 const CUSTOMER_SESSION_DAYS = 30;
 const CUSTOMER_COOKIE = 'kz_customer';
 
-function otp_hash(string $phone, string $code): string
+/** Accounts need e-mail: the codes travel by mail. */
+function accounts_enabled(): bool
 {
-    return private_hash('otp', $phone, $code);
+    return mail_configured();
 }
 
-/** POST customer/otp/send {phone}: texts a 6-digit code. Limited per number, per visitor and per day. */
-function customer_otp_send(): array
+function require_accounts(): void
 {
-    if (!sms_enabled()) {
-        throw new HttpError(503, 'SMS ile giriş şu an kullanılamıyor.');
+    if (!accounts_enabled()) {
+        throw new HttpError(503, 'Hesap sistemi şu an kullanılamıyor.');
     }
-    $phone = valid_phone(input()['phone'] ?? null);
-    if (!sms_reachable($phone)) {
-        throw new HttpError(422, 'SMS ile giriş şimdilik yalnızca Türkiye cep telefonu numaralarında çalışıyor.');
-    }
-    turnstile_check();
+}
 
-    $pdo = db();
-    $stmt = $pdo->prepare('SELECT sent_at FROM otp_codes WHERE phone = ?');
-    $stmt->execute([$phone]);
-    $sentAt = $stmt->fetchColumn();
-    if (is_string($sentAt) && strtotime($sentAt . ' UTC') > time() - OTP_RESEND_SECONDS) {
-        throw new HttpError(429, 'Yeni kodu bir dakika sonra isteyebilirsin.');
+/** A Turkish mobile number as typed ("0532 111 22 33", "+90 532…") or an international one ("+49…"), normalised. */
+function loose_phone(mixed $value): string
+{
+    $raw = is_string($value) ? preg_replace('/[\s().-]/', '', $value) : '';
+    if (preg_match('/^(?:\+90|0090|90)?0?(5\d{9})$/', (string) $raw, $match) === 1) {
+        return $match[1];
     }
-    // Per number: 5 codes an hour. Per visitor: 10 an hour (rate_limit counts the visitor's IP).
-    $count = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE channel = 'sms' AND purpose = 'login' AND target_hash = ? AND created_at > ?");
-    $count->execute([private_hash('notify', $phone), gmdate('Y-m-d H:i:s', time() - 3600)]);
-    if ((int) $count->fetchColumn() >= 5) {
-        throw new HttpError(429, 'Bu numaraya çok fazla kod gönderildi. Bir saat sonra tekrar dene.');
-    }
-    rate_limit('otp', 10, 3600);
+    return valid_phone($raw);
+}
 
-    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    $now = time();
-    $pdo->prepare('REPLACE INTO otp_codes (phone, code_hash, attempts, sent_at, expires_at) VALUES (?, ?, 0, ?, ?)')
-        ->execute([$phone, otp_hash($phone, $code), gmdate('Y-m-d H:i:s', $now), gmdate('Y-m-d H:i:s', $now + OTP_TTL_SECONDS)]);
-    $sent = send_sms($phone, "Kurozen Gear giriş kodun: $code. Kodu kimseyle paylaşma; ekibimiz kodunu asla sormaz.", 'login');
-    if (!$sent) {
-        $pdo->prepare('DELETE FROM otp_codes WHERE phone = ?')->execute([$phone]);
-        throw new HttpError(502, 'Kod gönderilemedi. Biraz sonra tekrar dene.');
+function account_name(mixed $value): string
+{
+    $name = text_field(['name' => $value], 'name', 80, true, 'Ad soyad');
+    if (mb_strlen($name) < 3 || !str_contains($name, ' ')) {
+        throw new HttpError(422, 'Adını ve soyadını yaz.');
     }
-    return ['expiresIn' => OTP_TTL_SECONDS, 'resendIn' => OTP_RESEND_SECONDS, 'attempts' => OTP_MAX_ATTEMPTS];
+    return $name;
+}
+
+function account_code_hash(string $email, string $code): string
+{
+    return private_hash('account-code', $email, $code);
+}
+
+function customer_by_email(string $email): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM customers WHERE email = ?');
+    $stmt->execute([$email]);
+    return $stmt->fetch() ?: null;
 }
 
 /**
- * POST customer/otp/verify {phone, code}. Five wrong tries cancel the code. A correct code is used up at once,
- * so it cannot be replayed, and signs the customer in.
+ * Stores a new code for the address and mails it (or, for sign-in without an account, the sign-up pointer).
+ * Limited to one code a minute and 5 an hour per address, and 20 an hour per visitor.
  */
-function customer_otp_verify(): array
+function issue_account_code(string $email, string $purpose, ?array $payload): array
 {
+    $pdo = db();
+    $stmt = $pdo->prepare('SELECT sent_at, purpose FROM email_codes WHERE email = ?');
+    $stmt->execute([$email]);
+    $last = $stmt->fetch() ?: null;
+    // The "no account" mail points to sign-up, so it does not hold back the sign-up code that follows it; the hourly
+    // limits below still apply.
+    $paused = $last !== null && !($last['purpose'] === 'none' && $purpose !== 'none');
+    if ($paused && strtotime($last['sent_at'] . ' UTC') > time() - ACCOUNT_CODE_RESEND) {
+        throw new HttpError(429, 'Yeni kodu bir dakika sonra isteyebilirsin.');
+    }
+    $target = private_hash('notify', $email);
+    $count = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE channel = 'mail' AND purpose IN ('account-code', 'account-none') AND target_hash = ? AND created_at > ?");
+    $count->execute([$target, gmdate('Y-m-d H:i:s', time() - 3600)]);
+    if ((int) $count->fetchColumn() >= ACCOUNT_CODES_PER_HOUR) {
+        throw new HttpError(429, 'Bu adrese çok fazla kod gönderildi. Bir saat sonra tekrar dene.');
+    }
+    rate_limit('account-code', 20, 3600);
+
+    $now = time();
+    if ($purpose === 'none') {
+        // No account: nothing to confirm. A placeholder row keeps the one-a-minute pause for this address.
+        $pdo->prepare('REPLACE INTO email_codes (email, code_hash, purpose, payload, attempts, sent_at, expires_at) VALUES (?, ?, ?, NULL, ?, ?, ?)')
+            ->execute([$email, str_repeat('0', 64), 'none', ACCOUNT_CODE_ATTEMPTS, gmdate('Y-m-d H:i:s', $now), gmdate('Y-m-d H:i:s', $now)]);
+        $message = account_missing_message(panel_url('/kayit/'));
+        $sent = send_email('account-none', null, $email, $message['subject'], $message['text'], mail_html($message['mail']));
+    } else {
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $pdo->prepare('REPLACE INTO email_codes (email, code_hash, purpose, payload, attempts, sent_at, expires_at) VALUES (?, ?, ?, ?, 0, ?, ?)')
+            ->execute([
+                $email, account_code_hash($email, $code), $purpose, $payload === null ? null : json_encode($payload, JSON_UNESCAPED_UNICODE),
+                gmdate('Y-m-d H:i:s', $now), gmdate('Y-m-d H:i:s', $now + ACCOUNT_CODE_TTL),
+            ]);
+        $message = account_code_message($code, $purpose === 'register', intdiv(ACCOUNT_CODE_TTL, 60));
+        $sent = send_email('account-code', null, $email, $message['subject'], $message['text'], mail_html($message['mail']));
+    }
+    if (!$sent) {
+        $pdo->prepare('DELETE FROM email_codes WHERE email = ?')->execute([$email]);
+        throw new HttpError(502, 'E-posta gönderilemedi. Biraz sonra tekrar dene.');
+    }
+    return ['status' => 'sent', 'expiresIn' => ACCOUNT_CODE_TTL, 'resendIn' => ACCOUNT_CODE_RESEND, 'attempts' => ACCOUNT_CODE_ATTEMPTS];
+}
+
+/** POST customer/register {name, email, phone, terms, turnstile?} */
+function customer_register(): array
+{
+    require_accounts();
     $in = input();
-    $phone = valid_phone($in['phone'] ?? null);
+    $name = account_name($in['name'] ?? null);
+    $email = normalize_email($in['email'] ?? null) ?? throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
+    $phone = loose_phone($in['phone'] ?? null);
+    if (($in['terms'] ?? false) !== true) {
+        throw new HttpError(422, 'Devam etmek için kullanım koşullarını kabul etmelisin.');
+    }
+    turnstile_check();
+    // A known address gets a sign-in code; its name and number stay as they are.
+    if (customer_by_email($email) !== null) {
+        return issue_account_code($email, 'login', null);
+    }
+    return issue_account_code($email, 'register', ['name' => $name, 'phone' => $phone]);
+}
+
+/** POST customer/login {email, turnstile?} */
+function customer_login(): array
+{
+    require_accounts();
+    $email = normalize_email(input()['email'] ?? null) ?? throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
+    turnstile_check();
+    return issue_account_code($email, customer_by_email($email) === null ? 'none' : 'login', null);
+}
+
+/**
+ * POST customer/verify {email, code}. Five wrong tries cancel the code; a correct one is used up at once and
+ * signs the customer in (creating the account after a sign-up).
+ */
+function customer_verify(): array
+{
+    require_accounts();
+    $in = input();
+    $email = normalize_email($in['email'] ?? null) ?? throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
     $code = is_string($in['code'] ?? null) ? $in['code'] : '';
     if (!preg_match('/^\d{6}$/', $code)) {
         throw new HttpError(422, 'Kod 6 haneli olmalı.');
     }
+    rate_limit('account-verify', 60, 3600);
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT * FROM otp_codes WHERE phone = ? FOR UPDATE');
-        $stmt->execute([$phone]);
+        $stmt = $pdo->prepare('SELECT * FROM email_codes WHERE email = ? FOR UPDATE');
+        $stmt->execute([$email]);
         $row = $stmt->fetch();
-        if (!$row) {
+        $delete = $pdo->prepare('DELETE FROM email_codes WHERE email = ?');
+        if (!$row || $row['purpose'] === 'none') {
             $pdo->commit();
             return ['result' => 'none'];
         }
         if (strtotime($row['expires_at'] . ' UTC') < time()) {
-            $pdo->prepare('DELETE FROM otp_codes WHERE phone = ?')->execute([$phone]);
+            $delete->execute([$email]);
             $pdo->commit();
             return ['result' => 'expired'];
         }
-        if (!hash_equals($row['code_hash'], otp_hash($phone, $code))) {
+        if (!hash_equals($row['code_hash'], account_code_hash($email, $code))) {
             $attempts = (int) $row['attempts'] + 1;
-            if ($attempts >= OTP_MAX_ATTEMPTS) {
-                $pdo->prepare('DELETE FROM otp_codes WHERE phone = ?')->execute([$phone]);
+            if ($attempts >= ACCOUNT_CODE_ATTEMPTS) {
+                $delete->execute([$email]);
                 $pdo->commit();
                 return ['result' => 'locked'];
             }
-            $pdo->prepare('UPDATE otp_codes SET attempts = ? WHERE phone = ?')->execute([$attempts, $phone]);
+            $pdo->prepare('UPDATE email_codes SET attempts = ? WHERE email = ?')->execute([$attempts, $email]);
             $pdo->commit();
-            return ['result' => 'wrong', 'attemptsLeft' => OTP_MAX_ATTEMPTS - $attempts];
+            return ['result' => 'wrong', 'attemptsLeft' => ACCOUNT_CODE_ATTEMPTS - $attempts];
         }
-        $pdo->prepare('DELETE FROM otp_codes WHERE phone = ?')->execute([$phone]);
+        $delete->execute([$email]);
+        $customer = customer_by_email($email);
+        if ($customer === null && $row['purpose'] === 'register') {
+            $payload = json_decode((string) $row['payload'], true);
+            $pdo->prepare('INSERT INTO customers (email, name, phone, created_at) VALUES (?, ?, ?, ?)')
+                ->execute([$email, (string) ($payload['name'] ?? ''), (string) ($payload['phone'] ?? ''), now_utc()]);
+            $customer = customer_by_email($email);
+            adopt_confirmed_records($customer);
+        }
+        if ($customer === null) {
+            $pdo->commit();
+            return ['result' => 'none'];
+        }
+        $pdo->prepare('UPDATE customers SET last_login_at = ? WHERE id = ?')->execute([now_utc(), $customer['id']]);
         $pdo->commit();
     } catch (Throwable $error) {
         $pdo->rollBack();
         throw $error;
     }
-    start_customer_session($phone);
-    return ['result' => 'ok', 'phone' => $phone];
+    start_customer_session((int) $customer['id']);
+    return ['result' => 'ok', 'customer' => customer_out($customer)];
 }
 
-function start_customer_session(string $phone): void
+/**
+ * The account's address as a verified contact, so notifications reach it. The code proved the address, so no
+ * extra verification link is needed.
+ */
+function account_contact(array $customer): int
+{
+    $contactId = contact_id_for((string) $customer['email']);
+    db()->prepare('UPDATE contacts SET verified_at = COALESCE(verified_at, ?) WHERE id = ?')->execute([now_utc(), $contactId]);
+    return $contactId;
+}
+
+/** Records left before the account, whose news the same address confirmed by the old link, join the account. */
+function adopt_confirmed_records(array $customer): void
+{
+    $contactId = account_contact($customer);
+    db()->prepare("UPDATE records r JOIN record_contacts rc ON rc.kind = r.kind AND rc.record_id = r.id
+        SET r.owner = ? WHERE rc.contact_id = ? AND rc.confirmed_at IS NOT NULL AND r.owner IS NULL AND r.kind IN ('offer', 'request', 'interest', 'build-request')")
+        ->execute(['c:' . $customer['id'], $contactId]);
+    db()->prepare("UPDATE price_alerts a JOIN record_contacts rc ON rc.kind = 'alert' AND rc.record_id = a.id
+        SET a.customer_id = ? WHERE rc.contact_id = ? AND rc.confirmed_at IS NOT NULL AND a.customer_id IS NULL")
+        ->execute([$customer['id'], $contactId]);
+}
+
+/** What the customer sees of their account. notify is false after they stopped e-mails. */
+function customer_out(array $customer): array
+{
+    $stmt = db()->prepare('SELECT unsubscribed_at FROM contacts WHERE email = ?');
+    $stmt->execute([$customer['email']]);
+    $unsubscribed = $stmt->fetchColumn();
+    return [
+        'email' => (string) $customer['email'],
+        'name' => (string) $customer['name'],
+        'phone' => (string) $customer['phone'],
+        'notify' => !is_string($unsubscribed),
+    ];
+}
+
+function start_customer_session(int $customerId): void
 {
     $token = random_key();
     $expires = time() + CUSTOMER_SESSION_DAYS * 86400;
     $pdo = db();
-    $pdo->prepare('INSERT INTO customer_sessions (token_hash, phone, created_at, expires_at) VALUES (?, ?, ?, ?)')
-        ->execute([hash('sha256', $token), $phone, now_utc(), gmdate('Y-m-d H:i:s', $expires)]);
+    $pdo->prepare('INSERT INTO customer_sessions (token_hash, phone, customer_id, created_at, expires_at) VALUES (?, \'\', ?, ?, ?)')
+        ->execute([hash('sha256', $token), $customerId, now_utc(), gmdate('Y-m-d H:i:s', $expires)]);
     if (random_int(1, 20) === 1) {
         $pdo->prepare('DELETE FROM customer_sessions WHERE expires_at < ?')->execute([now_utc()]);
-        $pdo->prepare('DELETE FROM otp_codes WHERE expires_at < ?')->execute([now_utc()]);
+        $pdo->prepare('DELETE FROM email_codes WHERE expires_at < ?')->execute([gmdate('Y-m-d H:i:s', time() - 3600)]);
     }
     set_customer_cookie($token, $expires);
 }
@@ -126,27 +259,33 @@ function set_customer_cookie(string $value, int $expires): void
         'path' => '/',
         'secure' => (bool) (config()['secure_cookies'] ?? true),
         'httponly' => true,
-        // Lax so the session is there when the customer opens the link in an SMS.
+        // Lax so the session is there when the customer opens a link from a notification mail.
         'samesite' => 'Lax',
     ]);
 }
 
-/** The signed-in customer's phone, or null. */
-function current_customer(): ?string
+/** The signed-in customer's account row, or null. */
+function current_customer(): ?array
 {
-    static $phone = false;
-    if ($phone !== false) {
-        return $phone;
+    static $customer = false;
+    if ($customer !== false) {
+        return $customer;
     }
     $token = $_COOKIE[CUSTOMER_COOKIE] ?? null;
-    $phone = null;
+    $customer = null;
     if (is_string($token) && $token !== '' && strlen($token) <= 100) {
-        $stmt = db()->prepare('SELECT phone FROM customer_sessions WHERE token_hash = ? AND expires_at > ?');
+        $stmt = db()->prepare('SELECT c.* FROM customer_sessions s JOIN customers c ON c.id = s.customer_id WHERE s.token_hash = ? AND s.expires_at > ?');
         $stmt->execute([hash('sha256', $token), now_utc()]);
-        $found = $stmt->fetchColumn();
-        $phone = is_string($found) ? $found : null;
+        $customer = $stmt->fetch() ?: null;
     }
-    return $phone;
+    return $customer;
+}
+
+/** The owner value of the signed-in customer's records ("c:<id>"), or null. */
+function current_owner(): ?string
+{
+    $customer = current_customer();
+    return $customer === null ? null : 'c:' . $customer['id'];
 }
 
 function customer_logout(): array
@@ -159,11 +298,48 @@ function customer_logout(): array
     return ['ok' => true];
 }
 
-/** GET auth/config: what this install offers (sign-in, contact links, customer e-mail), for the public site. */
+/** GET customer/me */
+function customer_me(): array
+{
+    $customer = current_customer();
+    return ['customer' => $customer === null ? null : customer_out($customer)];
+}
+
+/** POST customer/profile {name, phone, notify?}: the signed-in customer's name, contact number and (when sent) e-mail switch. */
+function customer_profile(): array
+{
+    $customer = current_customer() ?? throw new HttpError(401, 'Giriş yapmalısın.');
+    $in = input();
+    $name = account_name($in['name'] ?? null);
+    $phone = loose_phone($in['phone'] ?? null);
+    db()->prepare('UPDATE customers SET name = ?, phone = ? WHERE id = ?')->execute([$name, $phone, $customer['id']]);
+    if (is_bool($in['notify'] ?? null)) {
+        db()->prepare('UPDATE contacts SET unsubscribed_at = ? WHERE id = ?')
+            ->execute([$in['notify'] ? null : now_utc(), account_contact($customer)]);
+    }
+    return ['customer' => customer_out(['name' => $name, 'phone' => $phone] + $customer)];
+}
+
+/**
+ * Adds the record's e-mail: the signed-in customer's own address (no verification needed), otherwise the address
+ * typed into the form through the verification link, as before accounts.
+ */
+function record_email(string $kind, string $id, array $in): array
+{
+    $customer = current_customer();
+    if ($customer === null) {
+        return attach_email($kind, $id, $in['email'] ?? null, $in['emailProof'] ?? null);
+    }
+    link_record($kind, $id, account_contact($customer), true);
+    return ['status' => 'account'];
+}
+
+/** GET auth/config: what this install offers (accounts, contact links, customer e-mail), for the public site. */
 function site_config(): array
 {
     return [
         'sms' => sms_enabled(),
+        'accounts' => accounts_enabled(),
         'turnstile' => turnstile_site_key(),
         'whatsapp' => setting('contact_whatsapp'),
         'googleReview' => setting('contact_google_review'),
@@ -172,24 +348,20 @@ function site_config(): array
     ];
 }
 
-/** True when the signed-in customer owns the record (by the number they verified). */
+/** True when the record belongs to the signed-in customer's account. */
 function customer_owns(array $row): bool
 {
-    $phone = current_customer();
-    return $phone !== null && isset($row['owner']) && hash_equals((string) $row['owner'], $phone);
+    $owner = current_owner();
+    return $owner !== null && isset($row['owner']) && hash_equals((string) $row['owner'], $owner);
 }
 
 /** A customer's record by key or, when signed in, by ownership. */
 function customer_record_access(string $kind, mixed $id, mixed $key, bool $lock = false): array
 {
     $id = record_id($id);
-    if (key_matches($kind, $id, $key)) {
-        $row = fetch_record($kind, $id, $lock);
-    } else {
-        $row = fetch_record($kind, $id, $lock);
-        if ($row !== null && !customer_owns($row)) {
-            $row = null;
-        }
+    $row = fetch_record($kind, $id, $lock);
+    if ($row !== null && !key_matches($kind, $id, $key) && !customer_owns($row)) {
+        $row = null;
     }
     if ($row === null) {
         throw new HttpError(404, 'Kayıt bulunamadı ya da bağlantı geçersiz.');
@@ -204,14 +376,15 @@ function customer_request_view(array $request): array
 }
 
 /**
- * POST customer/records {offers, requests, interests, builds: [{id, key}]}: everything this
- * customer may see — records whose keys this browser holds, plus, when signed in, every record of their verified number.
+ * POST customer/records {offers, requests, interests, builds: [{id, key}]}: everything this customer may see —
+ * records whose keys this browser holds, plus, when signed in, every record of their account.
  */
 function customer_records(): array
 {
     $in = input();
-    $phone = current_customer();
-    $result = ['customer' => $phone];
+    $customer = current_customer();
+    $owner = current_owner();
+    $result = ['customer' => $customer === null ? null : customer_out($customer)];
     $kinds = [
         'offer' => ['offers', 'missingOffers', 'seller_view'],
         'request' => ['requests', 'missingRequests', 'customer_request_view'],
@@ -236,9 +409,9 @@ function customer_records(): array
                 $result[$missing][] = $id;
             }
         }
-        if ($phone !== null) {
+        if ($owner !== null) {
             $stmt = db()->prepare('SELECT * FROM records WHERE kind = ? AND owner = ? ORDER BY created_at DESC LIMIT 100');
-            $stmt->execute([$kind, $phone]);
+            $stmt->execute([$kind, $owner]);
             foreach ($stmt as $row) {
                 if (!isset($seen[$row['id']])) {
                     $result[$plural][] = $view(decode_record($row));

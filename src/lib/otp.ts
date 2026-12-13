@@ -1,7 +1,7 @@
 /**
- * DEMO doğrulama kodu. Gerçek SMS gönderilmez; kod ekranda gösterilir.
- * Canlıda kod sunucuda üretilmeli, SMS sağlayıcısıyla gönderilmeli ve
- * tarayıcıya asla geri dönmemelidir (README → Canlıya geçiş).
+ * DEMO doğrulama kodu. Gerçek e-posta gönderilmez; kod ekranda gösterilir.
+ * Canlıda kod sunucuda üretilir, e-postayla gönderilir ve
+ * tarayıcıya asla geri dönmez (server/api/lib/customer.php).
  */
 
 const OTP_KEY = "kurozen:otp";
@@ -31,6 +31,7 @@ const randomCode = () => {
   return String((values[0] ?? 0) % 1_000_000).padStart(6, "0");
 };
 
+/** `phone` is the address (or number) the code was asked for; the demo accounts use the e-mail address. */
 export const requestDemoCode = (phone: string, now = Date.now()) => {
   const pending: PendingCode = { phone, code: randomCode(), issuedAt: now, attempts: 0 };
   writePending(pending);

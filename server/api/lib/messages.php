@@ -12,6 +12,8 @@ declare(strict_types=1);
  *   rows       [label, value] pairs, e.g. the visit time or the record number
  *   cards      listings: title, price, oldPrice, image, badge, url (see mail_listing_card)
  *   button     [label, url], drawn as a button with the address under it for mail apps that hide buttons
+ *   code       a sign-up / sign-in code, drawn large in a box
+ *   notes      small paragraphs after everything else (how long a code lasts, what to do if it was not you)
  * Every value is escaped; nothing here is personal data.
  */
 
@@ -123,6 +125,15 @@ function mail_html(array $mail, string $footer = '', ?string $unsubscribe = null
             . '</td></tr></table>'
             . '<p style="margin:14px 0 0;font-size:12px;line-height:1.5;color:#a1a1aa">Düğme açılmazsa: <a href="' . $e($url) . '" style="color:#71717a;word-break:break-all">' . $e($url) . '</a></p>';
     }
+    if (($mail['code'] ?? '') !== '') {
+        $body .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 22px"><tr>'
+            . '<td align="center" style="background:#f4f4f5;border:1px solid #e4e4e7;border-radius:14px;padding:22px 12px">'
+            . '<span style="font-family:' . MAIL_DISPLAY_FONT . ';font-size:34px;font-weight:800;letter-spacing:10px;color:#0a0a0b">' . $e((string) $mail['code']) . '</span>'
+            . '</td></tr></table>';
+    }
+    foreach ($mail['notes'] ?? [] as $note) {
+        $body .= '<p style="margin:0 0 10px;font-size:13px;line-height:1.6;color:#71717a">' . $e((string) $note) . '</p>';
+    }
     $foot = $e($footer);
     if ($unsubscribe !== null) {
         $foot .= ($foot === '' ? '' : '<br>') . 'Bu bildirimleri almak istemiyorsan <a href="' . $e($unsubscribe) . '" style="color:#71717a;text-decoration:underline">bildirimleri durdur</a>.';
@@ -168,6 +179,12 @@ function mail_text(array $mail): string
     if (isset($mail['button'])) {
         $parts[] = $mail['button'][0] . ":\n" . $mail['button'][1];
     }
+    if (($mail['code'] ?? '') !== '') {
+        $parts[] = 'Kodun: ' . $mail['code'];
+    }
+    foreach ($mail['notes'] ?? [] as $note) {
+        $parts[] = (string) $note;
+    }
     return implode("\n\n", $parts);
 }
 
@@ -185,6 +202,39 @@ function verification_message(string $url): array
         'button' => ['Adresimi doğrula', $url],
     ];
     return ['subject' => 'E-posta adresini doğrula', 'text' => mail_text($mail), 'mail' => $mail];
+}
+
+/** A sign-up or sign-in code. It names nothing but the code, so a mistyped address learns nothing about anyone. */
+function account_code_message(string $code, bool $register, int $minutes): array
+{
+    $mail = [
+        'preheader' => ($register ? 'Kayıt kodun: ' : 'Giriş kodun: ') . $code,
+        'eyebrow' => $register ? 'Kayıt' : 'Giriş',
+        'title' => $register ? 'Kayıt kodun' : 'Giriş kodun',
+        'paragraphs' => [$register
+            ? "Kurozen Gear hesabını açmak için bu kodu kayıt sayfasına yaz."
+            : "Kurozen Gear hesabına giriş yapmak için bu kodu giriş sayfasına yaz."],
+        'code' => $code,
+        'notes' => [
+            "Kod $minutes dakika geçerli ve yalnızca bir kez kullanılabilir. Kodu kimseyle paylaşma; ekibimiz kodunu asla sormaz.",
+            'İstemediysen bu e-postayı yok say.',
+        ],
+    ];
+    return ['subject' => $register ? 'Kurozen Gear kayıt kodun' : 'Kurozen Gear giriş kodun', 'text' => mail_text($mail), 'mail' => $mail];
+}
+
+/** Sign-in was asked for an address without an account: point to sign-up instead of saying so on the site. */
+function account_missing_message(string $registerUrl): array
+{
+    $mail = [
+        'preheader' => 'Bu adresle bir Kurozen Gear hesabı yok.',
+        'eyebrow' => 'Giriş',
+        'title' => 'Bu adresle bir hesap yok',
+        'paragraphs' => ['Bu e-posta adresiyle giriş yapılmak istendi, ama bu adresle açılmış bir Kurozen Gear hesabı yok. Hesap açmak istersen kayıt sayfasından birkaç saniyede açabilirsin.'],
+        'button' => ['Kayıt ol', $registerUrl],
+        'notes' => ['İstemediysen bu e-postayı yok say.'],
+    ];
+    return ['subject' => 'Kurozen Gear hesabı bulunamadı', 'text' => mail_text($mail), 'mail' => $mail];
 }
 
 /** The admin's test mail. */

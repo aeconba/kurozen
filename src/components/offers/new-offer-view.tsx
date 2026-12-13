@@ -6,7 +6,7 @@ import { OfferForm } from "./offer-form";
 export const NewOfferView = () => (
   <RequireSession
     title="Teklif oluşturmak için giriş yap"
-    text="Teklifini hesabından takip edebilmen için telefon numaranla giriş yapman gerekiyor."
+    text="Teklifini hesabından takip edebilmen için giriş yapman gerekiyor. Hesabın yoksa bir dakikada kayıt olabilirsin."
   >
     {(session) => <OfferForm session={session} />}
   </RequireSession>

@@ -15,7 +15,8 @@ import { Button, ButtonLink } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyState } from "../ui/states";
 import { useToast } from "../ui/toast";
-import { useSmsEnabled } from "@/lib/server-config";
+import { useSession } from "@/lib/client-store";
+import { useAccountsEnabled } from "@/lib/server-config";
 
 /** The signed-in visitor's own "Bu parçayı arıyorum" requests, with matching listings and a way to withdraw. */
 export const MyPartRequests = ({ phone }: { phone: string }) => {
@@ -24,7 +25,9 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
   const [toWithdraw, setToWithdraw] = useState<PartRequest | null>(null);
   const requests = useMemo(() => (db ? (serverMode ? db.requests : partRequestsOf(db, phone)) : null), [db, phone]);
 
-  const sms = useSmsEnabled();
+  const accounts = useAccountsEnabled();
+  const { session } = useSession();
+  const account = accounts && session !== null;
   const withdraw = async (request: PartRequest) => {
     if (!serverMode) {
       mutateDb((current) => deletePartRequest(current, request.id));
@@ -34,8 +37,8 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
     const key = readMyRecords().requests.find((item) => item.request.id === request.id)?.key;
     try {
       // A request the server no longer has (already removed) is simply forgotten here.
-      // With SMS sign-in the server checks the session's number, so no key is needed.
-      if (key || sms) await apiPost("requests/withdraw", { id: request.id, key: key ?? "" }).catch((error) => {
+      // Signed in to an account, the server checks the record's owner, so no key is needed.
+      if (key || account) await apiPost("requests/withdraw", { id: request.id, key: key ?? "" }).catch((error) => {
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       });
       forgetRequest(request.id);

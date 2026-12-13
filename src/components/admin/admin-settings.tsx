@@ -382,8 +382,8 @@ const MailPanel = ({ settings, save, reload }: { settings: SettingsResponse; sav
           label="Müşterilere e-posta gönder"
           description={
             mail.customersOn
-              ? "Açık. Formlarda isteğe bağlı e-posta alanı var; bildirimler yalnızca doğrulanan adreslere gidiyor."
-              : "Kapalı. Müşteri formlarında e-posta alanı görünmüyor; yalnızca yöneticilere e-posta gidiyor."
+              ? "Açık. Müşteri hesaplarına teklif, talep, ilgi ve fiyat alarmı bildirimleri e-postayla gidiyor."
+              : "Kapalı. Müşterilere yalnızca giriş ve kayıt kodları gidiyor; bildirimler yalnızca yöneticilere."
           }
           on={mail.configured && mail.customersOn}
           configured={mail.configured}
@@ -392,9 +392,9 @@ const MailPanel = ({ settings, save, reload }: { settings: SettingsResponse; sav
           changedAt={mail.changedAt}
           confirmOnText={
             <ul className="flex list-disc flex-col gap-1.5 pl-5">
-              <li>Teklif, parça talebi ve ilgi formlarında isteğe bağlı bir e-posta alanı görünecek.</li>
-              <li>Yazılan adrese önce bir doğrulama bağlantısı gidecek; bildirimler yalnızca onaylanan adreslere gider.</li>
-              <li>Her e-postada bildirimleri durdurma bağlantısı bulunur.</li>
+              <li>Hesabıyla giriş yapan müşterilere tekliflerinin, taleplerinin ve ilgilendiği ilanların gelişmeleri e-postayla gider.</li>
+              <li>Adresler kayıtta kodla doğrulandığı için ayrıca doğrulama bağlantısı gerekmez.</li>
+              <li>Müşteri bildirimleri Hesabım sayfasından ya da her e-postadaki bağlantıdan kapatabilir.</li>
             </ul>
           }
           onChange={async (next) => {

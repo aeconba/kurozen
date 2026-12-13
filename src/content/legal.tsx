@@ -42,8 +42,10 @@ const kvkk = (
     <h2>2. İşlenen kişisel veriler</h2>
     <ul>
       <li>
-        <strong>Kimlik ve iletişim:</strong> cep telefonu numarası; ilgi bildirimi formunda paylaşırsan adın; formlarda ya da
-        fiyat alarmında isteğe bağlı olarak yazarsan e-posta adresin.
+        <strong>Kimlik ve iletişim:</strong> hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran; hesap
+        açmadan form gönderirsen o formda yazdığın ad ve telefon numarası. Telefon numaran yalnızca ilanlar, teklifler ve
+        talepler için seninle telefonla ya da WhatsApp&rsquo;tan iletişime geçmek için kullanılır; numarana kod, reklam ya da
+        kampanya mesajı gönderilmez.
       </li>
       <li>
         <strong>Müşteri işlem bilgileri:</strong> teklif formunda girdiğin cihaz bilgileri, kullanım durumu, beklediğin fiyat,
@@ -58,8 +60,9 @@ const kvkk = (
         fatura üzerindeki kişisel bilgilerin görünmemesine dikkat etmeni rica ederiz.
       </li>
       <li>
-        <strong>İşlem güvenliği:</strong> giriş ve doğrulama kodu kayıtları (doğrulama kodunun kendisi değil, tek yönlü özeti
-        saklanır), gönderilen bildirimlerin kaydı (mesaj metni değil; amaç, tarih, sonuç ve numaranın özeti), <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
+        <strong>İşlem güvenliği:</strong> e-postana gönderilen kayıt ve giriş kodlarının kayıtları (kodun kendisi değil, tek
+        yönlü özeti saklanır ve en geç 10 dakikada geçersiz olur), gönderilen bildirimlerin kaydı (mesaj metni değil; amaç,
+        tarih, sonuç ve adresin özeti), <Placeholder value={null} label="canlıda tutulacak log ve IP kayıtları" />.
       </li>
       <li>
         <strong>İlan sayaçları:</strong> ilanların görüntülenme ve favori sayılarını tutmak için IP adresin, gizli bir
@@ -74,14 +77,14 @@ const kvkk = (
 
     <h2>3. İşleme amaçları</h2>
     <ul>
-      <li>Hesabının oluşturulması ve telefon numarası doğrulamasıyla giriş yapılması,</li>
-      <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (SMS bildirimi açıksa teklifinin durumu değiştiğinde doğrulanmış numarana kısa bir bilgilendirme mesajı gönderilmesi),</li>
+      <li>Hesabının oluşturulması ve e-posta adresine gönderilen kodla kayıt olman ve giriş yapman,</li>
+      <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (e-posta bildirimleri açıksa teklifinin durumu değiştiğinde hesabındaki e-posta adresine bilgilendirme gönderilmesi),</li>
       <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
-      <li>Parça taleplerinde aradığın ürün bulunduğunda seninle telefonla ya da SMS ile iletişime geçilmesi,</li>
+      <li>Parça taleplerinde aradığın ürün bulunduğunda seninle telefonla ya da WhatsApp&rsquo;tan iletişime geçilmesi ve hesabın varsa e-postayla haber verilmesi,</li>
       <li>Görmeye gelmek istediğin ilan için zamanın planlanması ve onaylanan ya da önerilen zamanın sana bildirilmesi; rezerve bir ilan yeniden satışa çıktığında sana haber verilmesi,</li>
       <li>&ldquo;Bana sistem topla&rdquo; talebine uygun bir sistem önerisi hazırlanması ve önerinin sana iletilmesi,</li>
       <li>Takaslı tekliflerde seçtiğin ilanla aradaki farkın hesaplanması,</li>
-      <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde ya da ilan satıldığında doğrulanmış numarana ya da e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında ya da ilan satılınca bu kayıt silinir),</li>
+      <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde ya da ilan satıldığında hesabındaki e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında ya da ilan satılınca bu kayıt silinir),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
@@ -96,14 +99,14 @@ const kvkk = (
       <li>temel hak ve özgürlüklerine zarar vermemek kaydıyla veri sorumlusunun meşru menfaati (işlem güvenliği).</li>
     </ul>
     <p>
-      Ticari elektronik ileti gönderimi ise yalnızca açık rızana ve ileti onayına dayanır. Giriş kodu, teklif durumu ve
-      talep ettiğin parçanın bulunduğuna dair mesajlar, başlattığın bir işlemle ilgili bilgilendirme amacı taşır; kampanya
+      Ticari elektronik ileti gönderimi ise yalnızca açık rızana ve ileti onayına dayanır. Kayıt ve giriş kodu, teklif durumu ve
+      talep ettiğin parçanın bulunduğuna dair e-postalar, başlattığın bir işlemle ilgili bilgilendirme amacı taşır; kampanya
       veya duyuru içermez.
     </p>
 
     <h2>5. Aktarım</h2>
     <p>
-      Kişisel verilerin, yukarıdaki amaçlarla sınırlı olarak; hizmet aldığımız barındırma ve SMS sağlayıcılarına (
+      Kişisel verilerin, yukarıdaki amaçlarla sınırlı olarak; hizmet aldığımız barındırma ve e-posta sağlayıcılarına (
       <Placeholder value={null} label="sağlayıcı adları ve ülkeleri" />) ve talep hâlinde yetkili kamu kurum ve kuruluşlarına
       aktarılabilir. Sağlayıcılardan biri yurt dışında ise aktarım KVKK madde 9 kapsamında ayrıca değerlendirilmelidir.
     </p>
@@ -157,7 +160,7 @@ const privacy = (
     <DemoNote />
     <h2>Topladığımız bilgiler</h2>
     <ul>
-      <li>Giriş için cep telefonu numaran,</li>
+      <li>Hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran (numarana kod ya da reklam gönderilmez; yalnızca seninle iletişim için kullanılır),</li>
       <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
       <li>İlan sayfasında ilgi bildirirken paylaştığın ad, telefon ve mesaj,</li>
       <li>Parça talebi formunda paylaştığın ad, telefon, aradığın parça, bütçe ve notlar,</li>
@@ -172,7 +175,7 @@ const privacy = (
     <h2>Paylaşım</h2>
     <p>
       Bilgilerini satmayız. Yalnızca hizmeti sunmak için gereken sağlayıcılarla (
-      <Placeholder value={null} label="barındırma, SMS ve depolama sağlayıcıları" />) ve yasal zorunluluk hâlinde yetkili
+      <Placeholder value={null} label="barındırma, e-posta ve depolama sağlayıcıları" />) ve yasal zorunluluk hâlinde yetkili
       kurumlarla paylaşırız.
     </p>
     <h2>Güvenlik</h2>
@@ -197,8 +200,9 @@ const privacy = (
 
 const storageRows: Array<[string, string, string, string]> = [
   ["kurozen:theme", "Tarayıcı depolaması (yerel)", "Açık / koyu tema tercihini hatırlar.", "Sen silene kadar"],
-  ["kurozen:session", "Tarayıcı depolaması (yerel)", "Telefonla giriş yaptığında oturumunu açık tutar.", "Çıkış yapana kadar"],
-  ["kurozen:otp", "Tarayıcı depolaması (oturum)", "Demo doğrulama kodunu kısa süre tutar.", "En fazla 3 dakika / sekme kapanana kadar"],
+  ["kurozen:session", "Tarayıcı depolaması (yerel)", "Giriş yaptığında hesabının adını, e-postasını ve telefonunu tutar; formlar bunlarla dolar.", "Çıkış yapana kadar"],
+  ["kurozen:otp", "Tarayıcı depolaması (oturum)", "Demo sürümde kayıt ve giriş kodunu kısa süre tutar.", "En fazla 3 dakika / sekme kapanana kadar"],
+  ["kurozen:demo-accounts", "Tarayıcı depolaması (yerel)", "Demo sürümde açtığın deneme hesaplarını tutar.", "Sen silene kadar"],
   ["kurozen:offer-draft", "Tarayıcı depolaması (yerel)", "Yarım kalan teklif formunu taslak olarak saklar.", "Gönderene ya da silene kadar"],
   ["kurozen:db:v1", "Tarayıcı depolaması (yerel)", "Demo sürümde ilan, teklif ve ilgi bildirimlerini tutar.", "Sen silene kadar"],
   ["kurozen-demo (IndexedDB)", "Tarayıcı veritabanı", "Demo sürümde yüklediğin fotoğrafları tutar.", "Sen silene kadar"],
@@ -215,7 +219,7 @@ const storageRows: Array<[string, string, string, string]> = [
   [
     "kz_customer",
     "Çerez (zorunlu)",
-    "Canlı sitede SMS koduyla telefon numaranı doğruladığında oturumunu tutar; tekliflerini ve taleplerini başka cihazdan da görebilmen bunu sağlar. Yalnızca giriş yaptığında konur.",
+    "Canlı sitede e-postana gelen kodla giriş yaptığında oturumunu tutar; tekliflerini ve taleplerini başka cihazdan da görebilmen bunu sağlar. Yalnızca giriş yaptığında konur.",
     "Çıkış yapana ya da en geç 30 gün",
   ],
   [
@@ -424,8 +428,8 @@ const commercial = (
       <li>Bu izin isteğe bağlıdır; vermemen hesap açmana veya teklif göndermene engel değildir.</li>
       <li>İzin kutusu hiçbir zaman önceden işaretli gelmez ve zorunlu onaylardan ayrı tutulur.</li>
       <li>
-        İznini istediğin zaman <Link href="/hesabim/">Hesabım</Link> sayfasından ya da iletilerdeki ret yöntemiyle ücretsiz
-        olarak geri alabilirsin.
+        İznini istediğin zaman iletilerdeki ret yöntemiyle ya da bizimle iletişime geçerek ücretsiz olarak geri
+        alabilirsin.
       </li>
       <li>Teklifinle ilgili bilgilendirmeler (ör. durum değişikliği) ticari ileti sayılmaz ve bu izinden bağımsızdır.</li>
       <li>

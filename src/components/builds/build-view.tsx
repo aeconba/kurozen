@@ -10,7 +10,7 @@ import { serverMode } from "@/lib/api";
 import { buildUsageLabels, formatDate, formatPrice } from "@/lib/labels";
 import { readMyRecords, rememberBuild } from "@/lib/my-records";
 import { refreshServerDb } from "@/lib/server-db";
-import { useSmsEnabled } from "@/lib/server-config";
+import { useAccountsEnabled } from "@/lib/server-config";
 import type { BuildRequest } from "@/lib/types";
 import { TrackingLink } from "../offers/tracking-link";
 import { Badge } from "../ui/badge";
@@ -57,17 +57,17 @@ export const BuildView = ({ session }: { session: Session | null }) => {
   const db = useDb();
   const id = useSearchParams().get("id") ?? "";
   const loading = useLinkKey(id);
-  const sms = useSmsEnabled();
+  const account = useAccountsEnabled() && session !== null;
   if (!db || loading) return <LoadingBlock label="Talep yükleniyor" />;
-  // Server build: only requests this browser holds a key for (or the signed-in number's) are loaded.
+  // Server build: only requests this browser holds a key for (or the signed-in account's) are loaded.
   const build = db.builds.find((item) => item.id === id && (serverMode || item.phone === session?.phone));
-  const ownKey = serverMode && !sms && build ? readMyRecords().builds[build.id] : undefined;
+  const ownKey = serverMode && !account && build ? readMyRecords().builds[build.id] : undefined;
 
   if (!build) {
     return (
       <EmptyState icon={FileX} title="Talep bulunamadı" action={<ButtonLink href="/hesabim/">Hesabıma dön</ButtonLink>}>
-        {sms
-          ? "Bu talep giriş yaptığın numaraya ait değil ya da bağlantı hatalı."
+        {account
+          ? "Bu talep giriş yaptığın hesaba ait değil ya da bağlantı hatalı."
           : serverMode
             ? "Bağlantı hatalı ya da bu talebin anahtarı bu tarayıcıda yok. Talebi gönderdiğinde verilen takip bağlantısıyla aç."
             : "Bu talep bu hesaba ait değil ya da bağlantı hatalı."}

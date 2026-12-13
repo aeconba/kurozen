@@ -1,8 +1,8 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { useSession } from "@/lib/client-store";
-import { maskPhone } from "@/lib/validation";
 import { ButtonLink } from "../ui/button";
 
 /** Primary action on the sell page: straight to the form when signed in, otherwise login first. */
@@ -16,17 +16,23 @@ export const SellCta = () => {
           Teklif oluştur
           <ArrowRight className="size-4" aria-hidden />
         </ButtonLink>
-        <p className="text-xs text-subtle">{maskPhone(session.phone)} ile giriş yapıldı</p>
+        <p className="text-xs text-subtle">{session.email} ile giriş yapıldı</p>
       </div>
     );
   }
   return (
     <div className="flex flex-col items-start gap-2">
       <ButtonLink href={`/giris/?sonra=${encodeURIComponent("/teklif-olustur/")}`} size="lg">
-        Telefonla giriş yap ve başla
+        Giriş yap ve başla
         <ArrowRight className="size-4" aria-hidden />
       </ButtonLink>
-      <p className="text-xs text-subtle">Giriş birkaç saniye sürer, şifre gerekmez.</p>
+      <p className="text-xs text-subtle">
+        Hesabın yok mu?{" "}
+        <Link href={`/kayit/?sonra=${encodeURIComponent("/teklif-olustur/")}`} className="font-semibold text-muted underline underline-offset-2 hover:text-fg">
+          Kayıt ol
+        </Link>
+        . Şifre gerekmez, e-postana gelen kodla girersin.
+      </p>
     </div>
   );
 };

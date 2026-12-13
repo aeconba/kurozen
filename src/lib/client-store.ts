@@ -72,9 +72,19 @@ export const resetDb = () => dbValue.write(null);
 
 /* --------------------------------- Session -------------------------------- */
 
-export type Session = { phone: string; since: string };
+/** The signed-in customer: account e-mail, name and the contact number for the sale. */
+export type Account = { email: string; name: string; phone: string };
+export type Session = Account & { since: string };
 
-const sessionValue = createStoredValue<Session | null>("kurozen:session", "local", (raw) => parseJson<Session>(raw));
+/** A session stored before e-mail accounts (phone only) is not a session any more. */
+const readSession = (raw: string | null): Session | null => {
+  const value = parseJson<Partial<Session>>(raw);
+  return value && typeof value.email === "string" && typeof value.name === "string" && typeof value.phone === "string" && typeof value.since === "string"
+    ? { email: value.email, name: value.name, phone: value.phone, since: value.since }
+    : null;
+};
+
+const sessionValue = createStoredValue<Session | null>("kurozen:session", "local", readSession);
 
 const noopSubscribe = () => () => {};
 
@@ -94,7 +104,12 @@ export const useSession = () => {
 };
 
 export const getSession = () => sessionValue.read();
-export const signIn = (phone: string) => sessionValue.write({ phone, since: new Date().toISOString() });
+/** Signs in, or refreshes the stored account (a changed name or number) while keeping when the session began. */
+export const signIn = (account: Account) => {
+  const current = getSession();
+  const since = current?.email === account.email ? current.since : new Date().toISOString();
+  sessionValue.write({ email: account.email, name: account.name, phone: account.phone, since });
+};
 export const signOut = () => sessionValue.write(null);
 
 /* ------------------------------- Admin (demo) ------------------------------ */

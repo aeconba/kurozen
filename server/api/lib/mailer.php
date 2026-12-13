@@ -235,7 +235,8 @@ function send_email(string $purpose, ?string $recordRef, string $to, string $sub
     if (!mail_configured()) {
         return false;
     }
-    if (notifications_since('mail', 3600, null) >= mail_hourly_limit()) {
+    // Sign-up and sign-in codes have their own limits (customer.php): a busy hour must not lock customers out.
+    if (!in_array($purpose, ['account-code', 'account-none'], true) && notifications_since('mail', 3600, null) >= mail_hourly_limit()) {
         log_notification('mail', $purpose, $recordRef, $to, 'skipped', 'Saatlik e-posta sınırı doldu');
         return false;
     }

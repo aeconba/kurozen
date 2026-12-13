@@ -20,7 +20,7 @@ function builds_create(): array
 {
     rate_limit('build', 10, 86400);
     $in = input();
-    [$phone, $verified] = customer_phone($in, 'Sistem talebi bırakmak için telefonunla giriş yap.');
+    $phone = customer_phone($in, '');
     $email = normalize_email($in['email'] ?? null);
     turnstile_check();
     $budget = $in['budget'] ?? null;
@@ -47,12 +47,12 @@ function builds_create(): array
         'phone' => $phone,
         'createdAt' => iso_now(),
         'handled' => false,
-        'phoneVerified' => $verified,
+        'phoneVerified' => false,
     ];
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        write_record('build-request', $build['id'], $build, null);
+        write_record('build-request', $build['id'], $build, null, current_owner());
         $key = store_key('build-request', $build['id']);
         $pdo->commit();
     } catch (Throwable $error) {
@@ -62,7 +62,7 @@ function builds_create(): array
     $ref = 'build-request:' . $build['id'];
     notify_event('admin-new-build', $ref, [], ['budget' => format_try((float) $budget), 'link' => panel_url('/yonetim/sistem/')]);
     notify_event('build-received', $ref, build_target($build), ['budget' => format_try((float) $budget), 'link' => panel_url('/hesabim/sistem/?id=' . rawurlencode($build['id']))]);
-    return ['build' => customer_build_view($build), 'key' => $key, 'email' => attach_email('build-request', $build['id'], $email, $in['emailProof'] ?? null)];
+    return ['build' => customer_build_view($build), 'key' => $key, 'email' => record_email('build-request', $build['id'], $in)];
 }
 
 function build_target(array $build): array

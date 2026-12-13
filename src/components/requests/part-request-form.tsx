@@ -5,7 +5,7 @@ import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { getSession, mutateDb } from "@/lib/client-store";
+import { getSession, mutateDb, useSession } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberRequest } from "@/lib/my-records";
 import { updateServerDb } from "@/lib/server-db";
@@ -14,7 +14,7 @@ import { categories, categoryGroups, categoryLabel } from "@/lib/labels";
 import type { ListingCategory, PartRequest } from "@/lib/types";
 import {
   formatTrPhone,
-  normalizeTrPhone,
+  normalizeContactPhone,
   OFFER_LONG_TEXT_LIMIT,
   OFFER_TEXT_LIMIT,
   parsePrice,
@@ -26,7 +26,6 @@ import { Checkbox, Field } from "../ui/field";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
-import { useSmsEnabled } from "@/lib/server-config";
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
 import { EmailOptIn, noEmail } from "../email-opt-in";
 
@@ -51,7 +50,7 @@ const initialValues = (params: URLSearchParams): Values => {
     category: isCategory(category) ? category : "ekran-karti",
     maxBudget: "",
     note: "",
-    name: "",
+    name: session?.name ?? "",
     phone: session ? formatTrPhone(session.phone) : "",
     consent: false,
   };
@@ -65,9 +64,8 @@ export const PartRequestForm = () => {
   const [sent, setSent] = useState<{ phone: string; email: string | null } | null>(null);
   const [email, setEmail] = useState(noEmail);
   const [attempted, setAttempted] = useState(false);
-  // With SMS sign-in the request is tied to the verified number of the session.
-  const sms = useSmsEnabled();
-  const verifiedPhone = sms && typeof window !== "undefined" ? getSession()?.phone : undefined;
+  // Signed in, the record joins the account (the server knows it from the session) and its news go to the account's e-mail.
+  const signedIn = useSession().session !== null;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     const next = { ...values, [key]: value };
@@ -90,13 +88,13 @@ export const PartRequestForm = () => {
   const current = values;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const values = verifiedPhone ? { ...current, phone: formatTrPhone(verifiedPhone) } : current;
+    const values = current;
     const found = validatePartRequest(values);
     setErrors(found);
     setTouched({ part: true, maxBudget: true, name: true, phone: true, consent: true });
     setAttempted(true);
     if (Object.keys(found).length > 0 || emailChoiceError(email) || sending) return;
-    const phone = normalizeTrPhone(values.phone) ?? values.phone;
+    const phone = normalizeContactPhone(values.phone) ?? values.phone;
     if (serverMode) {
       setSending(true);
       try {
@@ -144,20 +142,6 @@ export const PartRequestForm = () => {
     }
   };
 
-  if (sms && !verifiedPhone) {
-    const back = `/parca-talebi/${typeof window === "undefined" ? "" : window.location.search}`;
-    return (
-      <div className="flex max-w-xl flex-col items-start gap-4 rounded-2xl border border-line p-6 sm:p-8">
-        <h2 className="font-display text-xl font-bold">Önce telefonunla giriş yap</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          Parça bulunduğunda sana SMS ile haber verebilmemiz için talebi doğrulanmış bir numarayla bırakman gerekiyor.
-          Numarana gelen kodla bir dakikada giriş yaparsın.
-        </p>
-        <ButtonLink href={`/giris/?sonra=${encodeURIComponent(back)}`}>Giriş yap</ButtonLink>
-      </div>
-    );
-  }
-
   if (sent) {
     return (
       <div className="flex max-w-xl flex-col items-start gap-5 rounded-2xl border border-line p-6 sm:p-8" role="status">
@@ -165,12 +149,8 @@ export const PartRequestForm = () => {
         <div>
           <h2 className="font-display text-xl font-bold">Talebin alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Aradığın parça elimize geçtiğinde {sent.phone} numarasına {sms ? "SMS ile haber vereceğiz" : "ulaşacağız"}. Vazgeçersen bu{" "}
-            {sms
-              ? "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."
-              : serverMode
-              ? "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."
-              : "numarayla giriş yapıp Hesabım sayfasından talebini geri çekebilirsin."}
+            Aradığın parça elimize geçtiğinde {sent.phone} numarasından sana ulaşacağız. Vazgeçersen bu{" "}
+            {signedIn ? "hesabınla Hesabım sayfasından talebini geri çekebilirsin." : "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."}
           </p>
           {sent.email && <p className="mt-2 text-sm leading-relaxed text-fg">{sent.email}</p>}
         </div>
@@ -278,7 +258,7 @@ export const PartRequestForm = () => {
         </Field>
         <Field
           label="Cep telefonu"
-          hint={verifiedPhone ? "Giriş yaptığın, doğrulanmış numara. Değiştirmek için çıkış yapıp diğer numarayla gir." : "Örnek: 0532 123 45 67"}
+          hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"}
           error={shown("phone")}
         >
           {(props) => (
@@ -287,8 +267,7 @@ export const PartRequestForm = () => {
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              value={verifiedPhone ? formatTrPhone(verifiedPhone) : values.phone}
-              readOnly={Boolean(verifiedPhone)}
+              value={values.phone}
               onChange={(event) => set("phone", event.target.value)}
               onBlur={() => blur("phone")}
               className={inputClass(Boolean(shown("phone")))}

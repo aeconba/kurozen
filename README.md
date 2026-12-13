@@ -3,7 +3,7 @@
 Kurozen Gear için hazırlanmış, tıklanabilir ve çalışan bir **demo** site. Antalya içinde ikinci el bilgisayar sistemi ve
 parça alım satımı için: ilanlar, "Sistemini sat" teklif akışı, telefonla giriş, teklif takibi ve yönetim paneli.
 
-> **Bu bir demodur.** Veriler yalnızca ziyaretçinin tarayıcısında tutulur, SMS gönderilmez, yönetim paneli korumasızdır.
+> **Bu bir demodur.** Veriler yalnızca ziyaretçinin tarayıcısında tutulur, e-posta ya da SMS gönderilmez, yönetim paneli korumasızdır.
 > Canlıya almadan önce aşağıdaki "Canlıya geçmeden önce" bölümüne bakın.
 
 ## Çalıştırma
@@ -22,8 +22,9 @@ Diğer komutlar:
 | `npm run build` | Statik siteyi `out/` klasörüne üretir (sunucusuz demo; GitHub Pages bunu kullanır). |
 | `npm run build:cpanel` | kurozen.tr için: siteyi PHP API'ye bağlı derler ve `server/api` klasörünü `out/api` içine kopyalar (`config.php` hariç). |
 | `npm run test:api` | `DB_PASS` ortam değişkeniyle, PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
+| `npm run test:api:account` | `DB_PASS` ile, e-posta ayarlı test sunucusunda müşteri hesabını (kayıt, giriş, kod sınırları, kayıtların hesaba bağlanması) ve **her müşteri bildirim senaryosunun** e-postasını sahte SMTP'ye karşı dener. Yalnızca test veritabanında. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
-| `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo OTP, örnek veri). |
+| `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo doğrulama kodu, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
 | `npm run e2e` | Tarayıcıda uçtan uca test. Önce `npm run build` ve `npm run preview` çalışıyor olmalı; Playwright gerekir (`npm i -D playwright && npx playwright install chromium`). |
 
@@ -65,23 +66,30 @@ anında gönderilir; başlıkta "Kaydediliyor…" / "Kaydedilemedi" görünür. 
 sonra gelen reddedilir ve sayfa güncel hâliyle yenilenir. Fotoğraflar sunucuda yeniden kodlanır (WebP, uzun kenar en
 fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese açık değildir.
 
-**SMS anahtarı:** SMS, `config.php`'de NetGSM bilgileri olsa bile yönetim **Genel bakış** sayfasındaki **SMS ile giriş
-ve bildirim** anahtarı açılana kadar kapalıdır (varsayılan kapalı). Bilgiler girilmeden anahtar açılmaz. NetGSM'de bir
-sorun olursa anahtar kapatılınca site hemen numarayla girişe döner; kim, ne zaman değiştirdi panelde görünür.
+**Müşteri hesapları (v0.13.0):** müşteri hesabı e-postayla çalışır ve isteğe bağlıdır; şifre yoktur.
+- **Kayıt ol** (`/kayit/`): ad soyad, e-posta ve cep telefonu, zorunlu kullanım koşulları onayı (önceden işaretli
+  değil). Telefonun altında "numarana kod, reklam ya da kampanya mesajı gönderilmez, yalnızca ilanlar ve teklifler
+  için seninle iletişime geçmek için kullanılır" notu yazar. Adrese 6 haneli kod gider; kod doğrulanınca hesap açılır.
+- **Giriş yap** (`/giris/`): yalnızca e-posta; adrese giriş kodu gider. Kayıtlı olmayan adrese kod yerine "hesap
+  bulunamadı, kayıt ol" e-postası gider (yanıt aynıdır, böylece hangi adresin kayıtlı olduğu anlaşılmaz).
+- Başlıkta giriş yapmamış ziyaretçiye ayrı **Giriş yap** ve **Kayıt ol** düğmeleri, giriş yapmışa **Hesabım** görünür.
+- Kurallar: kod 10 dakika geçerli, 5 yanlış denemede geçersiz olur, yeni kod 60 saniyede bir istenir; adres başına saatte
+  5, IP başına saatte 20 kod. Veritabanında kodun kendisi değil özeti tutulur. Oturum `kz_customer` çereziyle 30 gün
+  sürer (HttpOnly). Hesap, `config.php`'de `mail` bölümü varsa açıktır; yoksa giriş / kayıt sayfaları "şu an kapalı" der.
+- **Teklif göndermek için hesap şarttır** (teklif başka cihazdan hesapla açılır). İlgi bildirimi, parça talebi, sistem
+  talebi hesapsız da bırakılabilir; hesapla girilmişse ad ve telefon formda hazır gelir ve değiştirilebilir, gelişmeler
+  hesabın e-postasına gider. Fiyat alarmı için giriş gerekir (tek dokunuşla kurulur).
+- Hesap açılınca, bu adresle daha önce doğrulanmış hesapsız kayıtlar hesaba bağlanır.
+- **Hesabım → profil:** ad, e-posta, telefon; ad ve telefon düzenlenebilir. E-posta bildirimleri tek kutuyla kapatılıp
+  açılır (giriş kodları her zaman gelir). Ayrı bir e-posta doğrulama bölümü yoktur, çünkü adres kayıtta doğrulanır.
+- v0.12 ve öncesinin telefonla açılmış oturumları geçersizdir; müşteriler bir kez e-postayla kayıt olur.
+- Hesapsız bırakılan kayıtlar için önceki gibi o kayda özel gizli bir anahtar üretilir ve **takip bağlantısı**
+  (`/hesabim/teklif/?id=…&k=…`, `/hesabim/sistem/?id=…&k=…`) gösterilir. Satıcı yönetici dahili notlarını görmez.
+  Formlar IP başına günlük sınırlıdır.
 
-**Müşteriler, SMS kapalıyken (varsayılan):** SMS kapalıyken telefonla giriş kod sormaz ve
-numara **doğrulanmaz**; numara yalnızca iletişim için teklife yazılır. Teklif ya da parça talebi gönderildiğinde sunucu
-o kayda özel gizli bir anahtar üretir ve tarayıcı bunu saklar. Satıcıya bir **takip bağlantısı** gösterilir
-(`/hesabim/teklif/?id=…&k=…`); başka cihazdan teklifi bu bağlantıyla açar. Bağlantıyı bilen herkes teklifi görebilir,
-bu yüzden ekranda paylaşmaması söylenir. Satıcı yönetici dahili notlarını görmez. Formlar IP başına günlük sınırlıdır.
-Ticari elektronik ileti izni sunucuda saklanmadığı için bu derlemede sorulmaz.
-
-**Müşteriler, SMS açıkken:** `sms` bölümü doldurulup anahtar açılınca giriş NetGSM üzerinden gelen 6 haneli kodla yapılır ve teklif /
-parça talebi bırakmak için giriş şart olur. Kayıtlar doğrulanmış numaraya bağlanır, takip bağlantısına gerek kalmaz;
-müşteri hangi cihazdan girerse girsin kendi kayıtlarını görür. Kurallar: kod 5 dakika geçerli, 5 yanlış denemede
-kilitlenir, yeni kod 60 saniyede bir istenir; numara başına saatte 5, IP başına saatte 10 kod. Veritabanında kodun
-kendisi değil özeti tutulur. Oturum `kz_customer` çereziyle 30 gün sürer (HttpOnly). Yalnızca Türkiye cep numaraları
-(5xx) kabul edilir.
+**SMS (yalnızca yöneticiler):** v0.13.0'dan beri müşterilere SMS gönderilmez; müşteri telefonu yalnızca iletişim içindir.
+NetGSM bilgileri `config.php`'de varsa ve **SMS** anahtarı açıksa yalnızca yönetici bildirimleri (yeni teklif, yeni ilgi
+vb.) SMS ile gidebilir. Anahtar varsayılan kapalıdır; kim, ne zaman değiştirdi panelde görünür.
 
 ### Bildirimler (SMS ve e-posta)
 
@@ -115,20 +123,22 @@ yalnızca `config.php`'ye yazılır; panelde görünmez, kimseyle paylaşılmama
 | Yeni teklif / yeni ilgi / yeni parça talebi / yeni sistem talebi | Yöneticiler | kapalı | açık |
 | Satıcı bilgi isteğini yanıtladı / fiyat teklifine karar verdi | Yöneticiler | kapalı | açık |
 
-Giriş kodu SMS'i bu tablonun dışındadır; SMS açıksa her zaman gider. "Aranan parça bulundu" kendiliğinden gitmez:
+Tablodaki müşteri satırlarının SMS sütunu v0.13.0'dan beri etkisizdir: müşterilere yalnızca e-posta gider (hesabın
+adresine ya da doğrulanmış adrese). Kayıt ve giriş kodu e-postaları bu tablonun dışındadır; e-posta ayarlıysa her
+zaman gider, "Müşterilere e-posta gönder" anahtarından ve saatlik üst sınırdan etkilenmez. "Aranan parça bulundu" kendiliğinden gitmez:
 yönetici **Parça talepleri** sayfasında eşleşen ilanın yanındaki **Haber ver**'e basar (aynı talep–ilan için bir kez;
-SMS ve e-postadan hangisi ulaşabiliyorsa). Yönetici SMS'leri, **Kullanıcılar** sayfasında cep telefonunu yazan ve
+e-postayla). Yönetici SMS'leri, **Kullanıcılar** sayfasında cep telefonunu yazan ve
 "Yeni kayıtlar için bana bildirim gönder" kutusunu işaretleyen yöneticilere gider.
 
 "Fiyat alarmı: fiyat düştü", yönetici yayındaki ya da rezerve bir ilanın fiyatını düşürüp kaydedince gider: alarmın
-kurulduğu fiyatın altına inen her alarma bir kez (SMS koduyla doğrulanmış numaraya ya da doğrulanmış e-posta
+kurulduğu fiyatın altına inen her alarma bir kez (hesabın e-posta adresine ya da doğrulanmış e-posta
 adresine). Satılan, gizlenen ya da taslaktaki ilan için gönderilmez. Alarmlar `price_alerts` tablosunda durur; numara
 ve e-posta kişisel veridir, yalnızca bu bildirim için kullanılır ve alarm kaldırılınca silinir.
 İlan satılınca, gizlenince ya da silinince o ilanın alarmları kapanır; satıldıysa alarm sahibine (doğrulanmış e-posta
 adresi varsa) "ilan satıldı" iletisi gider.
 
 "Görme zamanı önerildi / onaylandı", yönetici **İlgi bildirimleri** sayfasında bir zamanı onaylayınca ya da başka bir
-zaman önerince gider (yalnızca SMS koduyla doğrulanmış numaraya ya da doğrulanmış adrese; buluşma yeri **Ayarlar →
+zaman önerince gider (hesabın ya da doğrulanmış adresin e-postasına; buluşma yeri **Ayarlar →
 Buluşma**'da yazılıysa iletide yer alır). "Rezerve ilan yeniden satışta", rezerve bir ilan yeniden yayına alınınca,
 ilan rezerveyken ilgi bildirmiş olanlara bir kez gider. "Sistem topla: öneri hazır", yönetici **Sistem
 talepleri** sayfasında öneriyi gönderince (ya da değiştirip yeniden gönderince) gider.
@@ -147,11 +157,9 @@ talepleri** sayfasında öneriyi gönderince (ya da değiştirip yeniden gönder
 ],
 ```
 
-SMS'ler yalnızca SMS koduyla doğrulanmış numaralara gider; SMS açılmadan önce bırakılmış kayıtlara durum SMS'i
-gönderilmez. Mesaj metni veritabanına yazılmaz; **Genel bakış** ve teklif sayfası yalnızca gönderim sonucunu gösterir.
-Bu mesajlar bilgilendirme amaçlıdır, kampanya içermez. NetGSM API'si canlı hesapla denenmeden yazıldı: ayarı yaptıktan
-sonra kendi numaranızla giriş yapıp kodun geldiğini mutlaka deneyin; gelmezse panelde "SMS gönderilemedi" ve hata
-kodu görünür.
+SMS'ler yalnızca yöneticilere gider. Mesaj metni veritabanına yazılmaz; **Genel bakış** yalnızca gönderim sonucunu
+gösterir. NetGSM API'si canlı hesapla denenmeden yazıldı: ayarı yaptıktan sonra **Kullanıcılar**'da kendi numaranızı
+yazıp bir yönetici olayını açarak deneyin; gelmezse panelde "SMS gönderilemedi" ve hata kodu görünür.
 
 **E-posta:** iki yol var; gönderen adres sitenin alan adında olmalı.
 
@@ -188,15 +196,12 @@ listelenir. Fotoğraflar `/api/?r=photos/card&id=…` adresinden 640x480 JPEG ol
 (GD yoksa özgün fotoğraf gönderilir); bu adres yalnızca herkese açık ilan fotoğraflarını verir, satıcı fotoğrafları
 404 döner. Her e-postanın düz metin sürümü de gönderilir.
 
-**Müşteri e-postası:** **Ayarlar → Müşterilere e-posta gönder** açılınca teklif (gözden geçirme adımı), parça talebi ve
-ilgi formlarında işaretsiz gelen "Gelişmeleri e-postayla da bildir" kutusu çıkar. Adres yazılınca:
-1. Adrese tek kullanımlık bir doğrulama bağlantısı gider (24 saat geçerli; bir adrese saatte en fazla 3).
-2. Bağlantı `/e-posta/` sayfasını açar; müşteri **Adresimi doğrula**'ya basınca adres o kayda bağlanır. (Basmadan
-   doğrulanmaz, çünkü e-posta tarayıcıları bağlantıları kendiliğinden açabilir.)
-3. Aynı tarayıcıdan bırakılan sonraki formlarda adres hazır gelir ve yeniden doğrulama gerekmez.
-4. Bildirimler yalnızca doğrulanmış ve o kayıt için onaylanmış adreslere gider. Her müşteri e-postasında bildirimleri
-   durdurma bağlantısı vardır; **Hesabım → E-posta bildirimleri**'nden de durdurulabilir ya da adres bütün kayıtlara
-   bağlanabilir.
+**Müşteri e-postası:** **Ayarlar → Müşterilere e-posta gönder** açılınca hesabıyla giriş yapmış müşterilere
+tekliflerinin, taleplerinin, ilgilendiği ilanların ve fiyat alarmlarının gelişmeleri e-postayla gider (adres kayıtta
+kodla doğrulandığı için ayrıca doğrulama bağlantısı gerekmez). Formlarda ayrı bir e-posta kutusu yoktur: girişliyse
+"Gelişmeleri … adresine e-postayla bildireceğiz" yazar, değilse giriş / kayıt bağlantıları çıkar. Her müşteri
+e-postasında bildirimleri durdurma bağlantısı vardır; **Hesabım → E-posta bildirimleri**'nden de kapatılabilir.
+v0.12'den kalan `/e-posta/?t=…` doğrulama bağlantıları çalışmaya devam eder.
 
 Başkasının adresini yazan biri o adrese bildirim gönderemez: adres sahibi bağlantıya basmadıkça hiçbir şey gitmez.
 
@@ -239,14 +244,15 @@ Yönetimde **Ekip → Güvenlik** sayfası (kısayol `G V`):
 
 **Bot koruması (Cloudflare Turnstile, isteğe bağlı):** Cloudflare panelinde **Turnstile → Add widget** ile `kurozen.tr`
 için site anahtarı ve gizli anahtar alın, `config.php`'ye `'turnstile' => ['site_key' => '…', 'secret' => '…']` yazın.
-Teklif, ilgi bildirimi, parça talebi ve SMS kodu formları doğrulama ister; Cloudflare çoğu ziyaretçiye hiçbir şey
+Teklif, ilgi bildirimi, parça talebi, kayıt ve giriş formları doğrulama ister; Cloudflare çoğu ziyaretçiye hiçbir şey
 göstermez, şüphelendiğinde tek tıklık kutu çıkar. Anahtar yokken formlar yalnızca IP sınırlarıyla korunur. Cloudflare'in
 doğrulama sunucusuyla canlı olarak denenmedi: anahtarları girdikten sonra bir parça talebi gönderip deneyin.
 
 **Güncelleme:** yeni paketi yüklerken `api/config.php` dosyasının üzerine yazmayın (pakette zaten yok). Tablolar ilk
 istekte kendiliğinden güncellenir.
 
-**Testler:** `DB_PASS=… npm run test:api` (API), `DB_PASS=… SMS_LOG=… npm run test:api:sms` (SMS açık
+**Testler:** `DB_PASS=… npm run test:api` (API), `DB_PASS=… npm run test:api:account` (hesap ve bütün müşteri
+bildirimleri; `config.php`'de sahte SMTP'ye bakan `mail` bölümü), `DB_PASS=… SMS_LOG=… npm run test:api:sms` (SMS açık
 sunucu; `config.php`'de `'sms' => ['provider' => 'log', 'file' => SMS_LOG]`, yalnızca PHP'nin yerel test sunucusunda çalışır) ve `DB_PASS=… npm run e2e:server` (tarayıcıda baştan sona; önce
 `npm run build:cpanel`, test `config.php`'sini `out/api/` içine kopyalayıp `php -S 127.0.0.1:8090 -t out`). İkisi de
 **yalnızca boş bir test veritabanında** çalıştırılır.
@@ -259,9 +265,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 
 ## Demoyu denemek
 
-- **Giriş:** `/giris/` sayfasında herhangi bir 05xx numarası ya da örnek tekliflerin olduğu demo numarası
-  **0555 000 11 22**. Kod ekranda "Demo modu: SMS gönderilmedi" kutusunda gösterilir. Ülke kodu varsayılan +90
-  Türkiye'dir, listeden değiştirilebilir.
+- **Kayıt / giriş:** `/kayit/` sayfasında herhangi bir adla, e-postayla ve 05xx numarasıyla deneme hesabı açılır
+  (yalnızca bu tarayıcıda tutulur). `/giris/` sayfasında örnek tekliflerin olduğu demo hesabı **demo@example.com**
+  kullanılabilir. Kod ekranda "Demo modu: e-posta gönderilmedi" kutusunda gösterilir. Telefonda ülke kodu varsayılan
+  +90 Türkiye'dir, listeden değiştirilebilir.
 - **Yönetim paneli:** `/yonetim/` → "Demo yönetici olarak devam et" (yalnızca sunucusuz demo derlemesinde; cPanel
   derlemesinde gerçek kullanıcı adı ve şifre istenir).
 - **Sıfırlama:** Yönetim paneli genel bakış sayfasındaki "Demo verilerini sıfırla" ya da `/yasal/cerez/` sayfasındaki
@@ -275,9 +282,9 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   okuyucuya "Sayfa yükleniyor" / "Giriş yapılıyor" / "Çıkış yapılıyor" bildirilir. Kod: `src/components/splash.tsx`,
   `src/lib/splash.ts`.
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
-  renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
-  notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.12.0". Tek kaynak `package.json` içindeki `version` alanıdır
+  renkle), duruma göre süzme, parça talepleri, profil (ad, e-posta, telefon; ad ve telefon
+  düzenlenebilir), e-posta bildirimleri anahtarı (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
+- **Sürüm:** footer'da "Sürüm v0.13.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -314,9 +321,9 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - **Karşılaştırma:** kartta ve ilan sayfasında "Karşılaştır" ile en fazla 3 ilan seçilir; altta çıkan çubuktan
     `/karsilastir/` sayfasına gidilir. Tabloda fiyat, kondisyon, marka, kategori ve ayrıntı alanları yan yana; farklı
     satırlar vurgulu.
-  - **Fiyat alarmı (sunucu sürümü):** ilan sayfasında fiyatın altında "Fiyat düşerse haber ver". SMS açıksa ve
-    giriş yapılmışsa tek dokunuşla SMS alarmı kurulur; müşteri e-postası açıksa e-posta adresiyle kurulur (ilk seferde
-    doğrulama bağlantısı gider). İkisi de kapalıysa ve demo sürümde düğme görünmez. Alarmlar Hesabım'da "Fiyat
+  - **Fiyat alarmı (sunucu sürümü):** ilan sayfasında fiyatın altında "Fiyat düşerse haber ver". Müşteri e-postası
+    açıksa ve giriş yapılmışsa tek dokunuşla kurulur, bildirim hesabın e-postasına gider; giriş yapılmamışsa "Fiyat
+    alarmı için giriş yap" bağlantısı çıkar. Müşteri e-postası kapalıysa ve demo sürümde görünmez. Alarmlar Hesabım'da "Fiyat
     alarmlarım" altında listelenir ve kaldırılabilir. Son baktıkların, karşılaştırma ve favori fiyatları yalnızca
     tarayıcıda tutulur.
 - **Görmeye gelme (v0.11.0):** **Ayarlar → Buluşma**'da günler ve saat aralıkları (Sabah / Öğle / Akşam) seçilirse
@@ -330,7 +337,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Fotoğraf rehberi:** teklif formunun fotoğraf bölümünde hangi açılardan fotoğraf çekileceğini anlatan kısa liste.
 - **Bana sistem topla:** `/sistem-topla/` formu (bütçe, kullanım amacı, oyunlar / programlar, monitör ve çevre
   birimleri işaretsiz, not). Yönetim → **Sistem talepleri** (kısayol G Y)'nde yönetici kısa bir öneri metni yazar ve en
-  fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de ya da (SMS kapalıyken) takip bağlantısıyla
+  fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de ya da (hesapsız gönderildiyse) takip bağlantısıyla
   `/hesabim/sistem/` sayfasında görür. Sonradan satılan ilan "Satıldı" etiketiyle kalır, kaldırılan ilan görünmez.
   Forma ana sayfadaki "Ne alacağını bilmiyor musun?" kutusundan, ilanlar listesinin altındaki kutudan, mobil menüden
   ve footer'dan (Satış → Bana Sistem Topla) gidilir.
@@ -341,7 +348,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - Filtreler ve diyaloglar alttan açılan panel olarak gelir; ilanlar telefonda iki sütun.
   - Galeride kaydırarak geçiş yapılır.
   - Yönetim panelinde altta sekme çubuğu var: Genel bakış, Teklifler, İlanlar, Yeni ilan, Menü.
-- **Sistemini sat:** telefonla giriş → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
+- **Sistemini sat:** e-postayla giriş (hesap yoksa kayıt) → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
   1-10 fotoğraf, JPG/PNG/WebP, dosya başına 10 MB) → özet → onay. Form taslağı otomatik kaydedilir.
 - **Teklif takibi:** İnceleniyor / Bilgi bekleniyor / Fiyat teklifi verildi / Kabul edildi / Reddedildi; zaman çizelgesi,
   ek bilgi isteğine yanıt ve ek fotoğraf.
@@ -349,7 +356,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     işaretlidir; bilgi beklenirken sarı yanar, sıra satıcıdaysa "Sıra sende" yazar. Altta "Sırada ne var?" satırı bir
     sonraki adımı anlatır.
   - İnceleme sırasında reddedilen ya da tutar yazılmadan kabul edilen teklifte "Fiyat teklifi" adımı kesik çizgiyle atlanmış görünür.
-  - "SMS ile de haber veririz" cümlesi yalnızca SMS açıkken ve numara kodla doğrulanmışken çıkar.
+  - "E-postayla da haber veririz" cümlesi yalnızca hesapla giriş yapılmışken çıkar.
   - Hesabım'daki teklif kartlarında aynı ilerleme dört ince çizgiyle görünür.
   - Kod: `src/lib/offer-progress.ts` (adımlar), `src/components/offers/offer-progress.tsx` (görünüm).
 - **Yönetim paneli (demo):**
@@ -420,7 +427,8 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
    kaydedilmeli.
 2. **E-posta.** Gönderici adresi ve SPF / DKIM kayıtları; e-posta bilgileri `config.php`'ye girilmeli; **Ayarlar → Test
    e-postası gönder** denenmeli; sonra **Müşterilere e-posta gönder** açılmalı. Her yönetici kendi bildirim adresini girmeli.
-3. **SMS.** NetGSM bilgileri `config.php`'ye girilip kendi numaranızla giriş denenmeli (bkz. Bildirimler).
+3. **Hesaplar.** E-posta ayarlıysa kendi adresinizle `/kayit/`'tan bir müşteri hesabı açıp kodun geldiğini deneyin
+   (spam klasörüne de bakın). SMS isteğe bağlıdır ve yalnızca yöneticiler içindir (bkz. Bildirimler).
 4. **Cloudflare.** Hostinge Cloudflare Origin sertifikası kurulup SSL/TLS modu **Full (strict)** yapılmalı,
    **Always Use HTTPS** açılmalı.
 5. **Yedek.** cPanel yedeklemesi (veritabanı dahil) açık olmalı; panelden ara ara **Güvenlik → Yedeği indir**.

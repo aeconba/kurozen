@@ -10,7 +10,6 @@ import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberOffer } from "@/lib/my-records";
 import { keyedOffer, updateServerDb } from "@/lib/server-db";
 import { TrackingLink } from "./tracking-link";
-import { useSmsEnabled } from "@/lib/server-config";
 import type { Offer, OfferFields, OfferTrade, Photo } from "@/lib/types";
 import { formatPrice } from "@/lib/labels";
 import {
@@ -97,7 +96,6 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const [email, setEmail] = useState(noEmail);
   const [emailNote, setEmailNote] = useState<string | null>(null);
   const [emailAttempted, setEmailAttempted] = useState(false);
-  const sms = useSmsEnabled();
   const [submitError, setSubmitError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const captcha = useTurnstile();
@@ -275,9 +273,9 @@ export const OfferForm = ({ session }: { session: Session }) => {
           </p>
           {emailNote && <p className="mt-2 text-sm leading-relaxed text-fg">{emailNote}</p>}
         </div>
-        {serverMode && sms ? (
-          <Notice tone="ok" title="Durum değişince SMS ile haber vereceğiz">
-            Teklifini istediğin cihazdan {maskPhone(session.phone)} numarasıyla giriş yaparak görebilirsin.
+        {serverMode ? (
+          <Notice tone="ok" title="Durum değişince e-postayla haber vereceğiz">
+            Teklifini istediğin cihazdan {session.email} adresiyle giriş yaparak görebilirsin.
           </Notice>
         ) : serverMode && createdKey ? (
           <TrackingLink id={created.id} secret={createdKey} />

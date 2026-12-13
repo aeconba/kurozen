@@ -1,29 +1,23 @@
 "use client";
 
-import { ArrowRight, ChevronRight, LogOut, Phone, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { setMarketingConsent, useDb, useMarketingConsents, type Session } from "@/lib/client-store";
+import { useDb, type Session } from "@/lib/client-store";
 import { buildsOf, interestsOf, offersOf } from "@/lib/domain";
 import { serverMode } from "@/lib/api";
-import { formatDate, formatDateTime, formatPrice, offerStatuses, offerStatusLabel } from "@/lib/labels";
-import { signOutWithTransition } from "@/lib/sign-out";
+import { formatDate, formatPrice, offerStatuses, offerStatusLabel } from "@/lib/labels";
 import type { Offer, OfferStatus } from "@/lib/types";
-import { formatPhoneIntl } from "@/lib/validation";
 import { expectedPriceText } from "../offers/offer-summary";
 import { OfferProgressBar } from "../offers/offer-progress";
 import { offerStatusStyle } from "../offers/offer-status-style";
 import { PhotoView } from "../photo";
 import { MyPartRequests } from "../requests/my-part-requests";
 import { OfferStatusBadge, SampleBadge } from "../ui/badge";
-import { Button, ButtonLink } from "../ui/button";
+import { ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
-import { Checkbox } from "../ui/field";
 import { LoadingBlock, Notice } from "../ui/states";
-import { useToast } from "../ui/toast";
-import { useSmsEnabled } from "@/lib/server-config";
-import { EmailPanel } from "./email-panel";
+import { AccountProfile } from "./account-profile";
 import { MyAlerts } from "./my-alerts";
 import { MyInterests } from "./my-interests";
 import { MyBuilds } from "../builds/my-builds";
@@ -150,95 +144,6 @@ const NoOffers = () => (
   </div>
 );
 
-const ProfilePanel = ({ session }: { session: Session }) => {
-  const router = useRouter();
-  const sms = useSmsEnabled();
-  const toast = useToast();
-  const consents = useMarketingConsents();
-  const consent = consents?.[session.phone];
-  const [leaving, setLeaving] = useState(false);
-
-  return (
-    <aside id="profil" aria-labelledby="profil-baslik" className="flex scroll-mt-32 flex-col gap-6 lg:sticky lg:top-24">
-      <section className="rounded-2xl border border-line p-5 sm:p-6">
-        <h2 id="profil-baslik" className="eyebrow">
-          Profil
-        </h2>
-        <div className="mt-4 flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-fg">
-            <Phone className="size-4" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs text-subtle">Telefon numaran</p>
-            <p className="font-display text-lg font-bold tabular-nums">{formatPhoneIntl(session.phone)}</p>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-subtle">Bu cihazda oturum açıldı: {formatDateTime(session.since)}</p>
-        <div className="mt-5 flex gap-3 rounded-lg bg-surface p-3.5 text-[13px] leading-relaxed text-muted">
-          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
-          {sms ? (
-            <p>
-              Numaran SMS ile gelen kodla doğrulandı. Tekliflerin ve parça taleplerin bu numaraya bağlıdır; hangi cihazdan
-              giriş yaparsan yap burada görünür. Durum değişikliklerini bu numaraya SMS ile bildiririz.
-            </p>
-          ) : serverMode ? (
-            <p>
-              Numaran yalnızca seninle iletişim kurmak için tekliflerine eklenir; doğrulama kodu gönderilmez. Tekliflerin bu
-              tarayıcıda saklanan takip anahtarlarıyla görünür. Çıkış yapınca anahtarlar bu tarayıcıdan silinir; kaydettiğin
-              takip bağlantıları çalışmaya devam eder.
-            </p>
-          ) : (
-            <p>
-              Numaran hesabının kimliğidir. Numara değişikliği, hem eski hem yeni numaraya gönderilen kodlarla güvenli
-              doğrulama gerektirir; bu demo sürümde numara değiştirilemez.
-            </p>
-          )}
-        </div>
-        <Button
-          variant="secondary"
-          className="mt-5 w-full"
-          disabled={leaving}
-          onClick={() => {
-            setLeaving(true);
-            void signOutWithTransition((href) => router.push(href), toast);
-          }}
-        >
-          <LogOut className="size-4" aria-hidden />
-          Çıkış yap
-        </Button>
-      </section>
-
-      <EmailPanel />
-
-      {/* The consent is only kept in this browser, so the server build does not offer it until it is stored server-side. */}
-      {!serverMode && (
-      <section aria-labelledby="izinler" className="rounded-2xl border border-line p-5 sm:p-6">
-        <h2 id="izinler" className="eyebrow">
-          İzinler
-        </h2>
-        <div className="mt-4">
-          <Checkbox
-            checked={Boolean(consent?.granted)}
-            onChange={(granted) => {
-              setMarketingConsent(session.phone, granted);
-              toast(granted ? "Ticari ileti izni verildi" : "Ticari ileti izni geri alındı");
-            }}
-          >
-            Kampanya ve duyurulardan SMS ile haberdar olmak istiyorum.{" "}
-            <Link href="/yasal/ticari-ileti/" className="underline underline-offset-2">
-              Ticari ileti izni
-            </Link>
-          </Checkbox>
-          <p className="mt-3 pl-8 text-xs text-subtle">
-            İsteğe bağlıdır, istediğin zaman buradan geri alabilirsin.
-            {consent && ` Son değişiklik: ${formatDateTime(consent.updatedAt)}.`}
-          </p>
-        </div>
-      </section>
-      )}
-    </aside>
-  );
-};
 
 export const AccountDashboard = ({ session }: { session: Session }) => {
   const db = useDb();
@@ -376,7 +281,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
           <MyAlerts phone={session.phone} />
         </div>
 
-        <ProfilePanel session={session} />
+        <AccountProfile session={session} />
       </div>
     </div>
   );

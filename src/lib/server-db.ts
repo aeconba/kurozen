@@ -2,7 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost, errorText } from "./api";
-import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo } from "./client-store";
+import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo, type Account } from "./client-store";
 import { emptyDb } from "./domain";
 import { forgetBuilds, forgetInterests, forgetOffers, forgetRequest, readMyRecords } from "./my-records";
 import { loadServerConfig } from "./server-config";
@@ -92,7 +92,7 @@ export const keyedOffer = (offer: Offer, key: string): Offer => ({
 });
 
 type CustomerRecords = {
-  customer: string | null;
+  customer: (Account & { notify: boolean }) | null;
   offers: Offer[];
   requests: PartRequest[];
   /** The customer's view of an interest: no name, number or note. */
@@ -124,9 +124,8 @@ export const customerBuild = ({ proposal, ...view }: CustomerBuild): BuildReques
 export const customerInterest = (view: CustomerRecords["interests"][number]): Interest => ({ name: "", phone: "", message: "", handled: false, ...view });
 
 /**
- * The visitor's own offers and part requests: those this browser holds keys for and, after an SMS sign-in,
- * every record of their verified number (from any device). Also keeps the local sign-in in step with the
- * server session when SMS sign-in is on.
+ * The visitor's own offers and part requests: those this browser holds keys for and, when signed in, every
+ * record of their account (from any device). Also keeps the local sign-in in step with the server session.
  */
 const loadCustomerRecords = async (): Promise<CustomerData> => {
   const mine = readMyRecords();
@@ -136,7 +135,7 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
   const requests = mine.requests.map(({ request, key }) => ({ id: request.id, key }));
   const interests = Object.entries(mine.interests).map(([id, key]) => ({ id, key }));
   const builds = Object.entries(mine.builds).map(([id, key]) => ({ id, key }));
-  if (!offers.length && !requests.length && !interests.length && !builds.length && !(config.sms && getSession())) {
+  if (!offers.length && !requests.length && !interests.length && !builds.length && !(config.accounts && getSession())) {
     return { offers: [], requests: [], interests: [], builds: [] };
   }
   try {
@@ -146,10 +145,12 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
     result.missingRequests.forEach(forgetRequest);
     if (result.missingInterests?.length) forgetInterests(result.missingInterests);
     if (result.missingBuilds?.length) forgetBuilds(result.missingBuilds);
-    if (config.sms) {
+    if (config.accounts) {
+      // The server session decides: a changed name or number is picked up, an expired session signs out here too.
       const session = getSession();
-      if (result.customer && session?.phone !== result.customer) signIn(result.customer);
-      if (!result.customer && session) signOut();
+      if (result.customer) {
+        if (session?.email !== result.customer.email || session.name !== result.customer.name || session.phone !== result.customer.phone) signIn(result.customer);
+      } else if (session) signOut();
     }
     return {
       offers: result.offers.map((offer) => keyedOffer(offer, offerKeys[offer.id] ?? "")),

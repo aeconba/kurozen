@@ -3,15 +3,14 @@
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { getSession, mutateDb } from "@/lib/client-store";
+import { getSession, mutateDb, useSession } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberBuild } from "@/lib/my-records";
 import { customerBuild, updateServerDb } from "@/lib/server-db";
 import { addBuildRequest, BUILD_MAX_BUDGET, BUILD_MIN_BUDGET, newId } from "@/lib/domain";
 import { buildUsageLabels } from "@/lib/labels";
 import type { BuildRequest, BuildUsage } from "@/lib/types";
-import { formatTrPhone, normalizeTrPhone, OFFER_LONG_TEXT_LIMIT, parsePrice } from "@/lib/validation";
-import { useSmsEnabled } from "@/lib/server-config";
+import { formatTrPhone, normalizeContactPhone, OFFER_LONG_TEXT_LIMIT, parsePrice } from "@/lib/validation";
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
 import { EmailOptIn, noEmail } from "../email-opt-in";
 import { GoogleReviewLink } from "../google-review-link";
@@ -44,7 +43,7 @@ const validate = (values: Values): Errors => {
   if (!budget || budget < BUILD_MIN_BUDGET || budget > BUILD_MAX_BUDGET) errors.budget = "Bütçeyi rakamla yaz, en az ₺1.000.";
   if (!values.usage) errors.usage = "Kullanım amacını seç.";
   if (values.name.trim().length < 2) errors.name = "Adını yaz.";
-  if (!normalizeTrPhone(values.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67.";
+  if (!normalizeContactPhone(values.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67. Yurt dışı numarası için başına + ve ülke kodunu ekle.";
   if (!values.consent) errors.consent = "Devam etmek için aydınlatma metnini okuduğunu onayla.";
   return errors;
 };
@@ -58,7 +57,7 @@ const initialValues = (): Values => {
     includeMonitor: false,
     includePeripherals: false,
     note: "",
-    name: "",
+    name: session?.name ?? "",
     phone: session ? formatTrPhone(session.phone) : "",
     consent: false,
   };
@@ -73,9 +72,8 @@ export const BuildRequestForm = () => {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<{ phone: string; email: string | null; build: BuildRequest; key: string | null } | null>(null);
   const captcha = useTurnstile();
-  // With SMS sign-in the request is tied to the verified number of the session.
-  const sms = useSmsEnabled();
-  const verifiedPhone = sms && typeof window !== "undefined" ? getSession()?.phone : undefined;
+  // Signed in, the record joins the account (the server knows it from the session) and its news go to the account's e-mail.
+  const signedIn = useSession().session !== null;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     const next = { ...values, [key]: value };
@@ -85,12 +83,12 @@ export const BuildRequestForm = () => {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const current = verifiedPhone ? { ...values, phone: formatTrPhone(verifiedPhone) } : values;
+    const current = values;
     const found = validate(current);
     setErrors(found);
     setAttempted(true);
     if (Object.keys(found).length > 0 || emailChoiceError(email) || sending || !current.usage) return;
-    const phone = normalizeTrPhone(current.phone) ?? current.phone;
+    const phone = normalizeContactPhone(current.phone) ?? current.phone;
     const body = {
       budget: parsePrice(current.budget) ?? 0,
       usage: current.usage,
@@ -135,19 +133,6 @@ export const BuildRequestForm = () => {
     }
   };
 
-  if (sms && !verifiedPhone) {
-    return (
-      <div className="flex max-w-xl flex-col items-start gap-4 rounded-2xl border border-line p-6 sm:p-8">
-        <h2 className="font-display text-xl font-bold">Önce telefonunla giriş yap</h2>
-        <p className="text-sm leading-relaxed text-muted">
-          Önerimiz hazır olduğunda sana SMS ile haber verebilmemiz için talebi doğrulanmış bir numarayla bırakman gerekiyor.
-          Numarana gelen kodla bir dakikada giriş yaparsın.
-        </p>
-        <ButtonLink href={`/giris/?sonra=${encodeURIComponent("/sistem-topla/")}`}>Giriş yap</ButtonLink>
-      </div>
-    );
-  }
-
   if (sent) {
     return (
       <div className="flex max-w-xl flex-col items-start gap-5 rounded-2xl border border-line p-6 sm:p-8" role="status">
@@ -155,12 +140,12 @@ export const BuildRequestForm = () => {
         <div>
           <h2 className="font-display text-xl font-bold">Talebin alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Bütçene ve kullanımına göre bir öneri hazırlayıp {sent.phone} numarasına {sms ? "SMS ile haber vereceğiz" : "ulaşacağız"}. Önerimizi
+            Bütçene ve kullanımına göre bir öneri hazırlayıp {sent.phone} numarasından sana ulaşacağız. Önerimizi
             Hesabım sayfasındaki &ldquo;Sistem taleplerim&rdquo; bölümünde de görebilirsin.
           </p>
           {sent.email && <p className="mt-2 text-sm leading-relaxed text-fg">{sent.email}</p>}
         </div>
-        {serverMode && !sms && sent.key && <TrackingLink id={sent.build.id} secret={sent.key} kind="build" />}
+        {serverMode && !signedIn && sent.key && <TrackingLink id={sent.build.id} secret={sent.key} kind="build" />}
         {!serverMode && (
           <Notice tone="warn" title="Demo sürüm">
             Bu talep hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
@@ -260,7 +245,7 @@ export const BuildRequestForm = () => {
         </Field>
         <Field
           label="Cep telefonu"
-          hint={verifiedPhone ? "Giriş yaptığın, doğrulanmış numara. Değiştirmek için çıkış yapıp diğer numarayla gir." : "Örnek: 0532 123 45 67"}
+          hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"}
           error={shown("phone")}
         >
           {(props) => (
@@ -269,8 +254,7 @@ export const BuildRequestForm = () => {
               type="tel"
               inputMode="tel"
               autoComplete="tel-national"
-              value={verifiedPhone ? formatTrPhone(verifiedPhone) : values.phone}
-              readOnly={Boolean(verifiedPhone)}
+              value={values.phone}
               onChange={(event) => set("phone", event.target.value)}
               className={inputClass(Boolean(shown("phone")))}
             />

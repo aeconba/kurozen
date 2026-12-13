@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Menu, User, X } from "lucide-react";
+import { Heart, LogIn, Menu, User, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -36,19 +36,29 @@ const FavoritesLink = () => {
   );
 };
 
-const AccountLink = ({ className, prominent }: { className?: string; prominent?: boolean }) => {
+/** Signed in: "Hesabım". Signed out: separate "Giriş yap" and "Kayıt ol", since sign-in needs only the e-mail. */
+const AccountLinks = ({ className, prominent }: { className?: string; prominent?: boolean }) => {
   const { ready, session } = useSession();
-  if (!ready) return <span aria-hidden className={cn("inline-block h-9 w-24", className)} />;
+  if (!ready) return <span aria-hidden className={cn("inline-block h-9 w-40", className)} />;
+  if (session) {
+    return (
+      <ButtonLink href="/hesabim/" variant={prominent ? "secondary" : "ghost"} size={prominent ? "md" : "sm"} className={className}>
+        <User className="size-4" aria-hidden />
+        Hesabım
+      </ButtonLink>
+    );
+  }
   return (
-    <ButtonLink
-      href={session ? "/hesabim/" : "/giris/"}
-      variant={prominent ? "secondary" : "ghost"}
-      size={prominent ? "md" : "sm"}
-      className={className}
-    >
-      <User className="size-4" aria-hidden />
-      {session ? "Hesabım" : "Giriş yap"}
-    </ButtonLink>
+    <>
+      <ButtonLink href="/giris/" variant={prominent ? "secondary" : "ghost"} size={prominent ? "md" : "sm"} className={className}>
+        <LogIn className="size-4" aria-hidden />
+        Giriş yap
+      </ButtonLink>
+      <ButtonLink href="/kayit/" variant="secondary" size={prominent ? "md" : "sm"} className={className}>
+        <UserPlus className="size-4" aria-hidden />
+        Kayıt ol
+      </ButtonLink>
+    </>
   );
 };
 
@@ -100,7 +110,7 @@ export const SiteHeader = () => {
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
           <FavoritesLink />
-          <AccountLink className="hidden sm:inline-flex" />
+          <AccountLinks className="hidden sm:inline-flex" />
           <ButtonLink href="/sistemini-sat/" size="sm" className="hidden md:inline-flex">
             Sistemini sat
           </ButtonLink>
@@ -147,10 +157,10 @@ export const SiteHeader = () => {
             </li>
           </ul>
           <div className="flex flex-wrap gap-2 py-4">
-            <ButtonLink href="/sistemini-sat/" className="flex-1">
+            <ButtonLink href="/sistemini-sat/" className="w-full">
               Sistemini sat
             </ButtonLink>
-            <AccountLink prominent className="flex-1" />
+            <AccountLinks prominent className="flex-1" />
           </div>
         </nav>
       </div>

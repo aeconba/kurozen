@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  normalizeContactPhone,
   validatePartRequest,
   emptyOfferFields,
   formatTrPhone,
@@ -135,5 +136,20 @@ describe("international phone numbers", () => {
     expect(formatPhoneIntl("5321234567")).toBe("+90 532 123 45 67");
     expect(phoneHref("5321234567")).toBe("tel:+905321234567");
     expect(phoneHref("+4915123456789")).toBe("tel:+4915123456789");
+  });
+});
+
+describe("normalizeContactPhone", () => {
+  it("accepts Turkish mobiles in any common spelling", () => {
+    expect(normalizeContactPhone("0532 123 45 67")).toBe("5321234567");
+    expect(normalizeContactPhone("+90 532 123 45 67")).toBe("5321234567");
+  });
+  it("keeps an international account number", () => {
+    expect(normalizeContactPhone("+44 7911 123456")).toBe("+447911123456");
+  });
+  it("rejects anything else", () => {
+    expect(normalizeContactPhone("12345")).toBeNull();
+    expect(normalizeContactPhone("+12")).toBeNull();
+    expect(normalizeContactPhone("abc")).toBeNull();
   });
 });

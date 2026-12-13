@@ -4,8 +4,7 @@ import { ClearSiteData } from "@/components/legal/clear-site-data";
 import { Container, PageHeader } from "@/components/section";
 import { Notice } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
-import { DEMO_SELLER_PHONE } from "@/lib/seed";
-import { formatTrPhone } from "@/lib/validation";
+import { DEMO_ACCOUNT } from "@/lib/demo-accounts";
 import { APP_VERSION } from "@/lib/version";
 
 export const metadata: Metadata = pageMeta({
@@ -20,8 +19,8 @@ const limits = [
     text: "Teklifler, ilanlar, ilgi bildirimleri ve fotoğraflar sunucuya gönderilmez; bu tarayıcının yerel depolamasında tutulur. Başka bir cihazdan ya da tarayıcıdan bakan biri bunları göremez.",
   },
   {
-    title: "SMS gönderilmez",
-    text: "Telefonla girişte doğrulama kodu ekranda gösterilir. Gerçek bir SMS gönderilmez ve numaranın sana ait olduğu doğrulanmaz.",
+    title: "E-posta gönderilmez",
+    text: "Kayıtta ve girişte doğrulama kodu ekranda gösterilir. Gerçek bir e-posta gönderilmez ve adresin sana ait olduğu doğrulanmaz.",
   },
   {
     title: "Oturum yalnızca tarayıcıda",
@@ -78,8 +77,11 @@ export default function DemoAboutPage() {
                 <Link href="/giris/" className="font-semibold text-fg underline underline-offset-4">
                   Giriş sayfasında
                 </Link>{" "}
-                demo numarasını ({formatTrPhone(DEMO_SELLER_PHONE)}) kullan; hazır örnek teklifleri görürsün. İstersen
-                başka bir numarayla da girebilirsin.
+                demo hesabını ({DEMO_ACCOUNT.email}) kullan; hazır örnek teklifleri görürsün. İstersen{" "}
+                <Link href="/kayit/" className="font-semibold text-fg underline underline-offset-4">
+                  kendi deneme hesabını aç
+                </Link>
+                .
               </li>
               <li>
                 <Link href="/teklif-olustur/" className="font-semibold text-fg underline underline-offset-4">

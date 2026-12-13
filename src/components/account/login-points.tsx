@@ -1,31 +1,24 @@
 "use client";
 
 import { serverMode } from "@/lib/api";
-import { useServerConfig } from "@/lib/server-config";
 
 const points = {
-  sms: [
-    "Numarana SMS ile 6 haneli bir kod gelir; şifre yok.",
-    "Tekliflerin ve parça taleplerin numarana bağlıdır; hangi cihazdan girersen gir görürsün.",
-    "Teklifinin durumu değişince ya da aradığın parça gelince SMS ile haber veririz.",
+  login: [
+    "Şifre yok: kayıtlı e-posta adresine 6 haneli bir giriş kodu gelir.",
+    "Tekliflerin, taleplerin ve ilgilendiğin ilanlar hesabına bağlıdır; hangi cihazdan girersen gir görürsün.",
+    "Teklifinin durumu değişince ya da aradığın parça gelince e-postayla haber veririz.",
   ],
-  server: [
-    "Numaran tekliflerine eklenir; seninle bu numaradan iletişime geçeriz.",
-    "Teklif gönderince sana özel bir takip bağlantısı verilir; tekliflerini bu tarayıcıda ve o bağlantıyla görürsün.",
-    "Şifre ya da doğrulama kodu yok.",
+  register: [
+    "Adın, e-posta adresin ve telefon numaran yeterli; şifre yok.",
+    "E-posta adresine gelen kodu yazınca hesabın açılır. Sonraki girişlerde yalnızca e-posta adresin ve kod yeter.",
+    "Telefon numaran yalnızca ilan ve teklifler için seninle iletişime geçmek içindir; numarana reklam ya da kod gönderilmez.",
   ],
-  demo: [
-    "Numaran hesabının kimliğidir; aynı numarayla her girişte tekliflerini görürsün.",
-    "Teklif göndermek ve durumunu takip etmek için giriş yeterli.",
-    "Demo sürümde SMS gönderilmez, kod ekranda gösterilir.",
-  ],
+  demo: "Demo sürümde e-posta gönderilmez, kod ekranda gösterilir.",
 };
 
-/** The login page's side notes; on the live site they depend on whether SMS sign-in is set up. */
-export const LoginPoints = () => {
-  const config = useServerConfig();
-  // Until the live site says whether SMS is on, nothing is shown rather than the wrong promise.
-  const list = !serverMode ? points.demo : config === null ? [] : config.sms ? points.sms : points.server;
+/** The side notes of the sign-in and sign-up pages. */
+export const LoginPoints = ({ mode }: { mode: "login" | "register" }) => {
+  const list = serverMode ? points[mode] : [...points[mode], points.demo];
   return (
     <ul className="mt-6 hidden max-w-sm flex-col gap-3 text-sm leading-relaxed text-muted sm:flex">
       {list.map((point) => (

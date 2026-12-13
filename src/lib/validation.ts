@@ -38,6 +38,17 @@ export const normalizePhone = (input: string, dialCode: string = DEFAULT_DIAL_CO
   return /^\d{6,12}$/.test(digits) ? `+${dialCode}${digits}` : null;
 };
 
+/**
+ * A contact number on a form: a Turkish mobile (5xxxxxxxxx) or an international one ("+<7–15 digits>", as the server takes it), so an
+ * account registered with a foreign number can use it as is.
+ */
+export const normalizeContactPhone = (input: string): string | null => {
+  const tr = normalizeTrPhone(input);
+  if (tr) return tr;
+  const compact = input.replace(/[\s()\-.]/g, "");
+  return /^\+[1-9]\d{6,14}$/.test(compact) ? compact : null;
+};
+
 const splitInternational = (phone: string) => {
   const match = [...dialCodes]
     .sort((a, b) => b.code.length - a.code.length)
@@ -165,7 +176,7 @@ export const validatePartRequest = (draft: PartRequestDraft): PartRequestErrors 
     errors.maxBudget = "Bütçeyi rakamla yaz, örneğin 9.000. Bütçen yoksa boş bırak.";
   }
   if (draft.name.trim().length < 2) errors.name = "Adını yaz.";
-  if (!normalizeTrPhone(draft.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67.";
+  if (!normalizeContactPhone(draft.phone)) errors.phone = "Geçerli bir cep telefonu numarası yaz, örneğin 0532 123 45 67. Yurt dışı numarası için başına + ve ülke kodunu ekle.";
   if (!draft.consent) errors.consent = "Devam etmek için aydınlatma metnini okuduğunu onayla.";
   return errors;
 };

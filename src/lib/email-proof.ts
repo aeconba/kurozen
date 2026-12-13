@@ -8,7 +8,8 @@ const KEY = "kurozen:email";
 
 export type EmailProof = { email: string; proof: string };
 export type EmailChoice = { wanted: boolean; email: string };
-export type EmailStatus = "none" | "off" | "confirmed" | "pending";
+/** "account": the record went to the signed-in customer's own, already verified address. */
+export type EmailStatus = "none" | "off" | "confirmed" | "pending" | "account";
 
 export const readEmailProof = (): EmailProof | null => {
   try {
@@ -49,6 +50,7 @@ export const emailPayload = (value: EmailChoice): { email?: string; emailProof?:
 export const emailStatusText = (status: EmailStatus, email: string): string | null => {
   if (status === "pending") return "E-postana doğrulama bağlantısı gönderdik. Onaylayınca bildirimler oraya da gelecek.";
   if (status === "confirmed") return `Bildirimler ${email} adresine de gelecek.`;
+  if (status === "account") return "Gelişmeleri hesabındaki e-posta adresine de bildireceğiz.";
   return null;
 };
 
