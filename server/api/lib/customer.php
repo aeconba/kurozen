@@ -238,6 +238,7 @@ function customer_register(): array
     if (($in['terms'] ?? false) !== true) {
         throw new HttpError(422, 'Devam etmek için kullanım koşullarını kabul etmelisin.');
     }
+    refuse_banned($email, $phone);
     turnstile_check();
     // A known address gets a sign-in code; its name and number stay as they are.
     if (customer_by_email($email) !== null) {
@@ -251,6 +252,7 @@ function customer_login(): array
 {
     require_accounts();
     $email = normalize_email(input()['email'] ?? null) ?? throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
+    refuse_banned($email, null);
     turnstile_check();
     return issue_account_code($email, customer_by_email($email) === null ? 'none' : 'login', null);
 }
@@ -264,6 +266,7 @@ function customer_verify(): array
     require_accounts();
     $in = input();
     $email = normalize_email($in['email'] ?? null) ?? throw new HttpError(422, 'Geçerli bir e-posta adresi yaz.');
+    refuse_banned($email, null);
     $code = is_string($in['code'] ?? null) ? $in['code'] : '';
     if (!preg_match('/^\d{6}$/', $code)) {
         throw new HttpError(422, 'Kod 6 haneli olmalı.');
@@ -290,7 +293,7 @@ function customer_verify(): array
             $pdo->commit();
             return ['result' => 'none'];
         }
-        $pdo->prepare('UPDATE customers SET last_login_at = ? WHERE id = ?')->execute([now_utc(), $customer['id']]);
+        $pdo->prepare('UPDATE customers SET last_login_at = ?, last_seen_at = ?, last_ip_hash = ? WHERE id = ?')->execute([now_utc(), now_utc(), private_hash('form', client_ip()), $customer['id']]);
         $pdo->commit();
     } catch (Throwable $error) {
         $pdo->rollBack();
@@ -377,7 +380,28 @@ function current_customer(): ?array
         $stmt->execute([hash('sha256', $token), now_utc()]);
         $customer = $stmt->fetch() ?: null;
     }
+    if ($customer !== null) {
+        note_customer_seen($customer);
+    }
     return $customer;
+}
+
+/** Keeps "last seen" and the hash of the last connection current, at most once a minute. */
+function note_customer_seen(array $customer): void
+{
+    $seen = $customer['last_seen_at'] ?? null;
+    $ipHash = private_hash('form', client_ip());
+    if ($seen !== null && strtotime($seen . ' UTC') > time() - 60 && ($customer['last_ip_hash'] ?? null) === $ipHash) {
+        return;
+    }
+    db()->prepare('UPDATE customers SET last_seen_at = ?, last_ip_hash = ? WHERE id = ?')->execute([now_utc(), $ipHash, $customer['id']]);
+}
+
+function refuse_banned(?string $email, ?string $phone): void
+{
+    if (is_banned($email, $phone)) {
+        throw new HttpError(403, 'Bu bilgilerle kayıt ya da giriş yapılamıyor.');
+    }
 }
 
 /** The owner value of the signed-in customer's records ("c:<id>"), or null. */

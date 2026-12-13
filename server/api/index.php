@@ -21,11 +21,14 @@ require __DIR__ . '/lib/messages.php';
 require __DIR__ . '/lib/contacts.php';
 require __DIR__ . '/lib/events.php';
 require __DIR__ . '/lib/customer.php';
+require __DIR__ . '/lib/customers-admin.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
     'GET' => [
         'auth/me' => 'auth_me',
+        'admin/customers' => 'admin_customers',
+        'admin/customer' => 'admin_customer',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
         'messages/thread' => 'messages_thread',
@@ -79,6 +82,10 @@ $routes = [
         'customer/profile' => 'customer_profile',
         'customer/delete-code' => 'customer_delete_code',
         'customer/delete' => 'customer_delete',
+        'admin/customer-ban' => 'admin_customer_ban',
+        'admin/customer-unban' => 'admin_customer_unban',
+        'admin/ip-block' => 'admin_ip_block',
+        'admin/ip-unblock' => 'admin_ip_unblock',
         'customer/logout' => 'customer_logout',
         'customer/records' => 'customer_records',
         'auth/profile' => 'auth_profile',
@@ -107,6 +114,7 @@ try {
     } catch (PDOException) {
         // Not set up yet (no settings table): the handler reports it.
     }
+    customer_gate($route);
     respond(200, $handler());
 } catch (HttpError $error) {
     respond($error->status, ['error' => $error->getMessage()]);

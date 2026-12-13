@@ -163,6 +163,53 @@ const GONE = "silinecek@ornek.com";
   check("silinen adres artık kayıtlı değil", decodeParts(lastTo(GONE).data).text.includes("/kayit/") && !codeIn(lastTo(GONE)));
 }
 
+// ---- Admin: the Customers tab
+{
+  check("yöneticisiz müşteri listesi açılmaz", (await browser().call("admin/customers")).status === 401);
+  const BUYER = "alici@ornek.com";
+  const buyer = await signUp(BUYER, "Alıcı Kişi", "0534 111 22 33");
+  await buyer.call("interests/create", { body: { listingId: listing.id, name: "Alıcı Kişi", phone: "05341112233", message: "" } });
+  await buyer.call("alerts/create", { body: { listingId: listing.id } });
+  const list = (await ali.call("admin/customers")).data;
+  const row = list?.customers?.find((c) => c.email === BUYER);
+  check("kayıtlı müşteri listede, online ve bilgileriyle", row?.online === true && row?.status === "active" && row?.phone === "5341112233" && row?.name === "Alıcı Kişi", JSON.stringify(row));
+  const gone = list?.customers?.filter((c) => c.status === "deleted") ?? [];
+  check("silinen hesap listede adsız, adressiz", gone.length === 1 && gone[0].email === null && gone[0].name === "" && gone[0].online === false, JSON.stringify(gone));
+  check("silinen adres başka bir satırda kalmadı", !list?.customers?.some((c) => c.email === GONE));
+  check("sayaçlar doğru", list?.counts?.total === 1 && list?.counts?.deleted === 1 && list?.counts?.online === 1 && list?.counts?.banned === 0, JSON.stringify(list?.counts));
+
+  const detail = (await ali.call(`admin/customer&id=${row?.id}`)).data;
+  const kinds = (detail?.records ?? []).map((r) => r.kind).sort();
+  check("detayda ilgi ve alarm geçmişi", JSON.stringify(kinds) === JSON.stringify(["alert", "interest"]) && detail.records.every((r) => r.title === listing.title), JSON.stringify(detail?.records));
+  check("bilinmeyen müşteri 404", (await ali.call("admin/customer&id=99999")).status === 404);
+
+  const banned = await ali.call("admin/customer-ban", { body: { id: row?.id } });
+  check("yasaklanan müşteri 'banned' olur", banned.data?.customer?.status === "banned", JSON.stringify(banned.data));
+  check("yasaklananın açık oturumu biter", (await buyer.call("customer/me")).data?.customer === null);
+  check("yasaklı adresle giriş istenemez", (await browser().call("customer/login", { body: { email: BUYER } })).status === 403);
+  const sameNumber = await browser().call("customer/register", { body: { name: "Başka Ad", email: "baska@ornek.com", phone: "+90 534 111 22 33", terms: true } });
+  check("yasaklı numarayla başka adresle kayıt olunamaz", sameNumber.status === 403, JSON.stringify(sameNumber));
+  check("sayaçta yasaklı 1", (await ali.call("admin/customers")).data?.counts?.banned === 1);
+  const unbanned = await ali.call("admin/customer-unban", { body: { id: row?.id } });
+  check("yasak kalkınca durum 'active'", unbanned.data?.customer?.status === "active");
+  const login = await browser().call("customer/login", { body: { email: BUYER } });
+  check("yasak kalkınca giriş kodu istenebilir", login.status === 200 || login.status === 429, JSON.stringify(login));
+
+  const again = await signUp("ip@ornek.com", "Ip Kişi", "0535 222 33 44");
+  const ipRow = (await ali.call("admin/customers")).data?.customers?.find((c) => c.email === "ip@ornek.com");
+  check("geçersiz engel süresi reddedilir", (await ali.call("admin/ip-block", { body: { id: ipRow?.id, days: 5 } })).status === 422);
+  const blocked = await ali.call("admin/ip-block", { body: { id: ipRow?.id, days: 7 } });
+  check("IP engeli kurulur", blocked.data?.customer?.ipBlocked === true, JSON.stringify(blocked.data));
+  check("engelli IP'den müşteri isteği 403", (await again.call("customer/me")).status === 403);
+  check("engelli IP'den herkese açık veri 403", (await browser().call("data/public")).status === 403);
+  check("yönetici engelden etkilenmez", (await ali.call("admin/customers")).status === 200 && (await ali.call("data/public")).status === 200);
+  const unblocked = await ali.call("admin/ip-unblock", { body: { id: ipRow?.id } });
+  check("IP engeli kaldırılır", unblocked.data?.customer?.ipBlocked === false && (await again.call("customer/me")).status === 200);
+
+  const audit = JSON.stringify((await ali.call("admin/audit")).data ?? {});
+  check("işlem geçmişinde yasak ve IP engeli", ["customer-ban", "customer-unban", "ip-block", "ip-unblock", "customer-delete"].every((a) => audit.includes(a)));
+}
+
 await smtp.close();
 if (failures > 0) {
   console.log(`\n${failures} kontrol başarısız.`);
