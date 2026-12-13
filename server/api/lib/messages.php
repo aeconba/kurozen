@@ -205,22 +205,26 @@ function verification_message(string $url): array
 }
 
 /** A sign-up or sign-in code. It names nothing but the code, so a mistyped address learns nothing about anyone. */
-function account_code_message(string $code, bool $register, int $minutes): array
+/** @param 'register'|'login'|'delete' $purpose */
+function account_code_message(string $code, string $purpose, int $minutes): array
 {
+    [$word, $title, $paragraph, $subject, $last] = match ($purpose) {
+        'register' => ['Kayıt kodun: ', 'Kayıt kodun', 'Kurozen Gear hesabını açmak için bu kodu kayıt sayfasına yaz.', 'Kurozen Gear kayıt kodun', 'İstemediysen bu e-postayı yok say.'],
+        'delete' => ['Hesap silme kodun: ', 'Hesap silme kodun', 'Kurozen Gear hesabını kalıcı olarak silmek için bu kodu Hesabım sayfasındaki silme penceresine yaz. Silinen hesap geri getirilemez.', 'Kurozen Gear hesap silme kodun', 'Bu kodu sen istemediysen hesabın güvende; kimseyle paylaşma.'],
+        default => ['Giriş kodun: ', 'Giriş kodun', 'Kurozen Gear hesabına giriş yapmak için bu kodu giriş sayfasına yaz.', 'Kurozen Gear giriş kodun', 'İstemediysen bu e-postayı yok say.'],
+    };
     $mail = [
-        'preheader' => ($register ? 'Kayıt kodun: ' : 'Giriş kodun: ') . $code,
-        'eyebrow' => $register ? 'Kayıt' : 'Giriş',
-        'title' => $register ? 'Kayıt kodun' : 'Giriş kodun',
-        'paragraphs' => [$register
-            ? "Kurozen Gear hesabını açmak için bu kodu kayıt sayfasına yaz."
-            : "Kurozen Gear hesabına giriş yapmak için bu kodu giriş sayfasına yaz."],
+        'preheader' => $word . $code,
+        'eyebrow' => $purpose === 'delete' ? 'Hesap' : ($purpose === 'register' ? 'Kayıt' : 'Giriş'),
+        'title' => $title,
+        'paragraphs' => [$paragraph],
         'code' => $code,
         'notes' => [
             "Kod $minutes dakika geçerli ve yalnızca bir kez kullanılabilir. Kodu kimseyle paylaşma; ekibimiz kodunu asla sormaz.",
-            'İstemediysen bu e-postayı yok say.',
+            $last,
         ],
     ];
-    return ['subject' => $register ? 'Kurozen Gear kayıt kodun' : 'Kurozen Gear giriş kodun', 'text' => mail_text($mail), 'mail' => $mail];
+    return ['subject' => $subject, 'text' => mail_text($mail), 'mail' => $mail];
 }
 
 /** Sign-in was asked for an address without an account: point to sign-up instead of saying so on the site. */

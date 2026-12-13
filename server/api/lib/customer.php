@@ -99,7 +99,7 @@ function issue_account_code(string $email, string $purpose, ?array $payload): ar
                 $email, account_code_hash($email, $code), $purpose, $payload === null ? null : json_encode($payload, JSON_UNESCAPED_UNICODE),
                 gmdate('Y-m-d H:i:s', $now), gmdate('Y-m-d H:i:s', $now + ACCOUNT_CODE_TTL),
             ]);
-        $message = account_code_message($code, $purpose === 'register', intdiv(ACCOUNT_CODE_TTL, 60));
+        $message = account_code_message($code, $purpose, intdiv(ACCOUNT_CODE_TTL, 60));
         $sent = send_email('account-code', null, $email, $message['subject'], $message['text'], mail_html($message['mail']));
     }
     if (!$sent) {
@@ -107,6 +107,124 @@ function issue_account_code(string $email, string $purpose, ?array $payload): ar
         throw new HttpError(502, 'E-posta gönderilemedi. Biraz sonra tekrar dene.');
     }
     return ['status' => 'sent', 'expiresIn' => ACCOUNT_CODE_TTL, 'resendIn' => ACCOUNT_CODE_RESEND, 'attempts' => ACCOUNT_CODE_ATTEMPTS];
+}
+
+/**
+ * Checks $code against the pending code of $email inside the caller's transaction. Wrong tries count and the fifth
+ * cancels the code; a right one is used up. Codes of another purpose read as no code at all, so a deletion code never
+ * signs anyone in and a sign-in code never deletes an account.
+ *
+ * @param list<string> $purposes
+ * @return array{result: 'ok'|'none'|'expired'|'locked'|'wrong', row?: array, attemptsLeft?: int}
+ */
+function take_email_code(PDO $pdo, string $email, string $code, array $purposes): array
+{
+    $stmt = $pdo->prepare('SELECT * FROM email_codes WHERE email = ? FOR UPDATE');
+    $stmt->execute([$email]);
+    $row = $stmt->fetch();
+    $delete = $pdo->prepare('DELETE FROM email_codes WHERE email = ?');
+    if (!$row || !in_array($row['purpose'], $purposes, true)) {
+        return ['result' => 'none'];
+    }
+    if (strtotime($row['expires_at'] . ' UTC') < time()) {
+        $delete->execute([$email]);
+        return ['result' => 'expired'];
+    }
+    if (!hash_equals($row['code_hash'], account_code_hash($email, $code))) {
+        $attempts = (int) $row['attempts'] + 1;
+        if ($attempts >= ACCOUNT_CODE_ATTEMPTS) {
+            $delete->execute([$email]);
+            return ['result' => 'locked'];
+        }
+        $pdo->prepare('UPDATE email_codes SET attempts = ? WHERE email = ?')->execute([$attempts, $email]);
+        return ['result' => 'wrong', 'attemptsLeft' => ACCOUNT_CODE_ATTEMPTS - $attempts];
+    }
+    $delete->execute([$email]);
+    return ['result' => 'ok', 'row' => $row];
+}
+
+/** POST customer/delete-code {}: e-mails the signed-in customer a code that confirms deleting the account. */
+function customer_delete_code(): array
+{
+    require_accounts();
+    $customer = current_customer() ?? throw new HttpError(401, 'Önce giriş yap.');
+    return issue_account_code((string) $customer['email'], 'delete', null);
+}
+
+/** POST customer/delete {code}: with the right deletion code, deletes the signed-in account for good. */
+function customer_delete(): array
+{
+    require_accounts();
+    $customer = current_customer() ?? throw new HttpError(401, 'Önce giriş yap.');
+    $code = is_string(input()['code'] ?? null) ? input()['code'] : '';
+    if (!preg_match('/^\d{6}$/', $code)) {
+        throw new HttpError(422, 'Kod 6 haneli olmalı.');
+    }
+    rate_limit('account-verify', 60, 3600);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $check = take_email_code($pdo, (string) $customer['email'], $code, ['delete']);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+    if ($check['result'] !== 'ok') {
+        return array_diff_key($check, ['row' => true]);
+    }
+    delete_customer($customer);
+    set_customer_cookie('', time() - 3600);
+    audit('customer-delete', 'c:' . $customer['id'], 'Müşteri hesabını kendisi sildi');
+    return ['result' => 'deleted'];
+}
+
+/**
+ * Deletes an account for good. Its name, address, number, sessions, alerts and e-mail links go; its offers, interests
+ * and requests stay as the shop's records, with "Silinmiş müşteri" for the name and no number. Only the id and dates
+ * remain in `customers`, so the admin list can count deleted accounts.
+ */
+function delete_customer(array $customer): void
+{
+    $pdo = db();
+    $id = (int) $customer['id'];
+    $owner = 'c:' . $id;
+    $pdo->beginTransaction();
+    try {
+        $rows = $pdo->prepare('SELECT * FROM records WHERE owner = ? FOR UPDATE');
+        $rows->execute([$owner]);
+        foreach ($rows->fetchAll() as $row) {
+            $data = decode_record($row);
+            foreach (['name' => 'Silinmiş müşteri', 'phone' => '', 'ownerPhone' => ''] as $field => $blank) {
+                if (array_key_exists($field, $data)) {
+                    $data[$field] = $blank;
+                }
+            }
+            write_record((string) $row['kind'], (string) $row['id'], $data, $row);
+        }
+        $pdo->prepare('UPDATE records SET owner = NULL WHERE owner = ?')->execute([$owner]);
+        $pdo->prepare('DELETE FROM price_alerts WHERE customer_id = ?')->execute([$id]);
+        $pdo->prepare('DELETE FROM customer_sessions WHERE customer_id = ?')->execute([$id]);
+        $email = (string) ($customer['email'] ?? '');
+        if ($email !== '') {
+            $pdo->prepare('DELETE FROM email_codes WHERE email = ?')->execute([$email]);
+            $contact = $pdo->prepare('SELECT id FROM contacts WHERE email = ?');
+            $contact->execute([$email]);
+            $contactId = $contact->fetchColumn();
+            if ($contactId !== false) {
+                foreach (['record_contacts', 'contact_tokens', 'contact_devices'] as $table) {
+                    $pdo->prepare("DELETE FROM `$table` WHERE contact_id = ?")->execute([$contactId]);
+                }
+                $pdo->prepare('DELETE FROM contacts WHERE id = ?')->execute([$contactId]);
+            }
+        }
+        $pdo->prepare("UPDATE customers SET email = NULL, name = '', phone = '', last_ip_hash = NULL, deleted_at = ? WHERE id = ?")
+            ->execute([now_utc(), $id]);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
 }
 
 /** POST customer/register {name, email, phone, terms, turnstile?} */
@@ -154,31 +272,12 @@ function customer_verify(): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare('SELECT * FROM email_codes WHERE email = ? FOR UPDATE');
-        $stmt->execute([$email]);
-        $row = $stmt->fetch();
-        $delete = $pdo->prepare('DELETE FROM email_codes WHERE email = ?');
-        if (!$row || $row['purpose'] === 'none') {
+        $check = take_email_code($pdo, $email, $code, ['register', 'login']);
+        if ($check['result'] !== 'ok') {
             $pdo->commit();
-            return ['result' => 'none'];
+            return array_diff_key($check, ['row' => true]);
         }
-        if (strtotime($row['expires_at'] . ' UTC') < time()) {
-            $delete->execute([$email]);
-            $pdo->commit();
-            return ['result' => 'expired'];
-        }
-        if (!hash_equals($row['code_hash'], account_code_hash($email, $code))) {
-            $attempts = (int) $row['attempts'] + 1;
-            if ($attempts >= ACCOUNT_CODE_ATTEMPTS) {
-                $delete->execute([$email]);
-                $pdo->commit();
-                return ['result' => 'locked'];
-            }
-            $pdo->prepare('UPDATE email_codes SET attempts = ? WHERE email = ?')->execute([$attempts, $email]);
-            $pdo->commit();
-            return ['result' => 'wrong', 'attemptsLeft' => ACCOUNT_CODE_ATTEMPTS - $attempts];
-        }
-        $delete->execute([$email]);
+        $row = $check['row'];
         $customer = customer_by_email($email);
         if ($customer === null && $row['purpose'] === 'register') {
             $payload = json_decode((string) $row['payload'], true);
@@ -274,7 +373,7 @@ function current_customer(): ?array
     $token = $_COOKIE[CUSTOMER_COOKIE] ?? null;
     $customer = null;
     if (is_string($token) && $token !== '' && strlen($token) <= 100) {
-        $stmt = db()->prepare('SELECT c.* FROM customer_sessions s JOIN customers c ON c.id = s.customer_id WHERE s.token_hash = ? AND s.expires_at > ?');
+        $stmt = db()->prepare('SELECT c.* FROM customer_sessions s JOIN customers c ON c.id = s.customer_id WHERE s.token_hash = ? AND s.expires_at > ? AND c.deleted_at IS NULL AND c.banned_at IS NULL');
         $stmt->execute([hash('sha256', $token), now_utc()]);
         $customer = $stmt->fetch() ?: null;
     }

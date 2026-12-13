@@ -211,11 +211,30 @@ function schema_statements(): array
         // the sale. No password: every sign-in is a fresh code sent to the address.
         "CREATE TABLE IF NOT EXISTS customers (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            email VARCHAR(190) NOT NULL UNIQUE,
+            email VARCHAR(190) NULL UNIQUE,
             name VARCHAR(80) NOT NULL,
             phone VARCHAR(20) NOT NULL,
             created_at DATETIME NOT NULL,
             last_login_at DATETIME NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Banned e-mail addresses and phone numbers, kept only as hashes so a banned customer cannot come back.
+        "CREATE TABLE IF NOT EXISTS customer_bans (
+            value_hash CHAR(64) NOT NULL PRIMARY KEY,
+            kind VARCHAR(8) NOT NULL,
+            customer_id INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_customer (customer_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
+        // Blocked connections, by the same IP hash the form limits use (the address itself is never stored).
+        "CREATE TABLE IF NOT EXISTS ip_blocks (
+            ip_hash CHAR(64) NOT NULL PRIMARY KEY,
+            customer_id INT UNSIGNED NULL,
+            until DATETIME NULL,
+            created_by INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            KEY by_customer (customer_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
         // One pending sign-up or sign-in code per address (10 minutes, 5 tries). Only the code's hash is stored;
@@ -258,6 +277,12 @@ function create_schema(PDO $pdo): void
     add_column_if_missing($pdo, 'users', 'phone', 'VARCHAR(20) NULL');
     add_column_if_missing($pdo, 'customer_sessions', 'customer_id', 'INT UNSIGNED NULL, ADD KEY by_customer (customer_id)');
     add_column_if_missing($pdo, 'price_alerts', 'customer_id', 'INT UNSIGNED NULL, ADD KEY by_customer (customer_id)');
+    // A deleted account keeps only its id and dates: the address is cleared, so it may be empty.
+    $pdo->exec('ALTER TABLE customers MODIFY email VARCHAR(190) NULL');
+    add_column_if_missing($pdo, 'customers', 'deleted_at', 'DATETIME NULL');
+    add_column_if_missing($pdo, 'customers', 'banned_at', 'DATETIME NULL');
+    add_column_if_missing($pdo, 'customers', 'last_seen_at', 'DATETIME NULL');
+    add_column_if_missing($pdo, 'customers', 'last_ip_hash', 'CHAR(64) NULL');
     use_customer_accounts($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
@@ -281,7 +306,7 @@ function use_customer_accounts(PDO $pdo): void
     $pdo->exec('DELETE FROM customer_sessions WHERE customer_id IS NULL');
 }
 
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void
