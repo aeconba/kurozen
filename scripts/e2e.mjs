@@ -56,7 +56,10 @@ await step("Açılış logosu: yalnızca logo, erişilebilir durum, sayfa hazır
   const text = (await splash.innerText()).trim();
   if (/Rule the dark/i.test(text)) throw new Error("splash içinde slogan var");
   await page.waitForSelector("#kz-splash[data-state=hidden]", { state: "attached", timeout: 5000 });
-  if (await splash.isVisible()) throw new Error("splash gizlenmedi");
+  // The splash fades out over 320 ms before it turns invisible (globals.css), so wait out the fade.
+  await splash.waitFor({ state: "hidden", timeout: 2000 }).catch(() => {
+    throw new Error("splash gizlenmedi");
+  });
 });
 
 await step("Hareketi azalt ayarında logo sabit durur", async () => {
