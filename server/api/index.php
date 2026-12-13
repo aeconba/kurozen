@@ -13,6 +13,7 @@ require __DIR__ . '/lib/schema.php';
 require __DIR__ . '/lib/data.php';
 require __DIR__ . '/lib/listings.php';
 require __DIR__ . '/lib/visits.php';
+require __DIR__ . '/lib/builds.php';
 require __DIR__ . '/lib/share.php';
 require __DIR__ . '/lib/notify.php';
 require __DIR__ . '/lib/mailer.php';
@@ -68,6 +69,7 @@ $routes = [
         'alerts/mine' => 'alerts_mine',
         'alerts/remove' => 'alerts_remove',
         'requests/create' => 'requests_create',
+        'builds/create' => 'builds_create',
         'requests/withdraw' => 'requests_withdraw',
         'customer/otp/send' => 'customer_otp_send',
         'customer/otp/verify' => 'customer_otp_verify',

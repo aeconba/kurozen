@@ -204,7 +204,7 @@ function customer_request_view(array $request): array
 }
 
 /**
- * POST customer/records {offers: [{id, key}], requests: [{id, key}], interests: [{id, key}]}: everything this
+ * POST customer/records {offers, requests, interests, builds: [{id, key}]}: everything this
  * customer may see — records whose keys this browser holds, plus, when signed in, every record of their verified number.
  */
 function customer_records(): array
@@ -216,6 +216,7 @@ function customer_records(): array
         'offer' => ['offers', 'missingOffers', 'seller_view'],
         'request' => ['requests', 'missingRequests', 'customer_request_view'],
         'interest' => ['interests', 'missingInterests', 'customer_interest_view'],
+        'build-request' => ['builds', 'missingBuilds', 'customer_build_view'],
     ];
     foreach ($kinds as $kind => [$plural, $missing, $view]) {
         $result[$plural] = [];

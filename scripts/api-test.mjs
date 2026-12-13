@@ -431,6 +431,61 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
   const removed = (await seller.call("offers/mine", { body: { items: [{ id: traded.data.offer.id, key: traded.data.key }] } })).data.offers[0];
   check("silinen takas ilanı 'yok' görünür", removed?.tradeListing?.status === "yok" && removed.trade.listingTitle === "RX 6800 16 GB", JSON.stringify(removed?.tradeListing));
 }
+// ---- v0.11.0: "Bana sistem topla" (build requests)
+{
+  const buyer = browser();
+  const base = { budget: 30000, usage: "oyun", apps: "Valorant, OBS", includeMonitor: false, includePeripherals: true, note: "", name: "Deniz", phone: "5329876503" };
+  const made = await buyer.call("builds/create", { body: base });
+  check(
+    "sistem talebi gönderilir, anahtar döner, numara dönmez",
+    made.status === 200 && typeof made.data.key === "string" && made.data.build?.budget === 30000 && made.data.build.usage === "oyun" && made.data.build.phone === undefined,
+    JSON.stringify(made.data),
+  );
+  const low = await buyer.call("builds/create", { body: { ...base, budget: 500 } });
+  check("₺1.000 altı bütçe reddedilir", low.status === 422 && low.data.error === "Bütçeyi rakamla yaz, en az ₺1.000.", JSON.stringify(low.data));
+  check("yazıyla bütçe reddedilir", (await buyer.call("builds/create", { body: { ...base, budget: "30000" } })).status === 422);
+  const usage = await buyer.call("builds/create", { body: { ...base, usage: "uzay" } });
+  check("bilinmeyen kullanım reddedilir", usage.status === 422 && usage.data.error === "Kullanım amacını seç.");
+  check("uzun uygulama listesi reddedilir", (await buyer.call("builds/create", { body: { ...base, apps: "x".repeat(301) } })).status === 422);
+  const id = made.data.build?.id;
+  const records = (await buyer.call("customer/records", { body: { builds: [{ id, key: made.data.key }] } })).data;
+  check("anahtarla talep Hesabım'a gelir", records.builds?.length === 1 && records.builds[0].id === id, JSON.stringify(records));
+  const wrong = (await browser().call("customer/records", { body: { builds: [{ id, key: "yanlis" }] } })).data;
+  check("anahtarsız talep görünmez", wrong.builds?.length === 0 && JSON.stringify(wrong.missingBuilds) === JSON.stringify([id]));
+
+  const now = new Date().toISOString();
+  const part = (suffix, title, price) => ({ ...listing, id: `ilan_oneri_${suffix}`, title, price, photos: [], status: "yayinda", createdAt: now, updatedAt: now });
+  const parts = [part("a", "Ryzen 5 7600", 7000), part("b", "RTX 4060 Ti", 15000), part("c", "B650 anakart", 5000)];
+  await ali.call("admin/sync", { body: { changes: parts.map((data) => ({ kind: "listing", id: data.id, op: "put", base: null, data })) } });
+  let snap = (await ali.call("admin/snapshot")).data;
+  const stored = snap.builds?.find((item) => item.id === id);
+  check("yönetici sistem talebini görür", stored?.name === "Deniz" && stored.phone === "5329876503", JSON.stringify(snap.builds));
+  const putBuild = (data) => ali.call("admin/sync", { body: { changes: [{ kind: "build-request", id, op: "put", base: snap.versions[`build-request:${id}`], data }] } });
+  check("öneri metni 2000 karakteri geçemez", (await putBuild({ ...stored, proposal: { text: "x".repeat(2001), listingIds: [], at: now } })).status === 422);
+  check("öneride en fazla 6 ilan", (await putBuild({ ...stored, proposal: { text: "Öneri", listingIds: ["a", "b", "c", "d", "e", "f", "g"], at: now } })).status === 422);
+  const proposed = await putBuild({ ...stored, proposal: { text: "Bütçene uygun bir oyun sistemi.", listingIds: parts.map((item) => item.id), at: now } });
+  check("yönetici öneri yazar", proposed.status === 200, JSON.stringify(proposed.data));
+  snap = (await ali.call("admin/snapshot")).data;
+  await ali.call("admin/sync", {
+    body: {
+      changes: [
+        { kind: "listing", id: parts[1].id, op: "put", base: snap.versions[`listing:${parts[1].id}`], data: { ...parts[1], status: "satildi" } },
+        { kind: "listing", id: parts[2].id, op: "put", base: snap.versions[`listing:${parts[2].id}`], data: { ...parts[2], status: "kaldirildi" } },
+      ],
+    },
+  });
+  const view = (await buyer.call("customer/records", { body: { builds: [{ id, key: made.data.key }] } })).data.builds[0];
+  check(
+    "öneride satılan ilan 'satildi' görünür, kaldırılan hiç görünmez",
+    view?.proposal?.text === "Bütçene uygun bir oyun sistemi." && JSON.stringify(view.proposal.listings) === JSON.stringify([
+      { id: parts[0].id, title: "Ryzen 5 7600", price: 7000, status: "yayinda" },
+      { id: parts[1].id, title: "RTX 4060 Ti", price: 15000, status: "satildi" },
+    ]),
+    JSON.stringify(view?.proposal),
+  );
+  snap = (await ali.call("admin/snapshot")).data;
+  await ali.call("admin/sync", { body: { changes: parts.map((data) => ({ kind: "listing", id: data.id, op: "delete", base: snap.versions[`listing:${data.id}`] })) } });
+}
 const request = await outsider.call("requests/create", {
   body: { part: "RTX 3060 12 GB", category: "ekran-karti", maxBudget: 9000, note: "", name: "Ayşe", phone: "+491701234567" },
 });
@@ -555,7 +610,7 @@ check("yeniden şifre girmek kod tahminini sıfırlamaz (hesap kilitlenir)", cod
   const initial = await ali.call("admin/settings");
   check(
     "ayarlar olay listesini varsayılanlarla verir",
-    initial.status === 200 && initial.data.events.length === 18 && initial.data.events.some((e) => e.key === "visit-proposed" && e.sms && e.mail)
+    initial.status === 200 && initial.data.events.length === 21 && initial.data.events.some((e) => e.key === "build-ready" && e.sms && e.mail) && initial.data.events.some((e) => e.key === "visit-proposed" && e.sms && e.mail)
       && initial.data.events.some((e) => e.key === "alert-sold" && !e.sms && e.mail) && initial.data.events.some((e) => e.key === "price-drop" && e.sms && e.mail)
       && initial.data.events.find((e) => e.key === "offer-received")?.sms === false && initial.data.events.find((e) => e.key === "offer-price")?.sms === true
       && initial.data.events.find((e) => e.key === "admin-new-offer")?.audience === "admin",

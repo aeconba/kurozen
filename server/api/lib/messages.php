@@ -62,6 +62,7 @@ function event_message(string $event, array $vars): array
     $price = (string) ($vars['price'] ?? '');
     $link = (string) ($vars['link'] ?? panel_url('/'));
     $visitTime = (string) ($vars['visitTime'] ?? '');
+    $budget = (string) ($vars['budget'] ?? '');
     $place = trim((string) ($vars['place'] ?? ''));
     $placeLine = $place === '' ? '' : "\nBuluşma yeri: $place";
     [$sms, $subject, $text] = match ($event) {
@@ -130,6 +131,16 @@ function event_message(string $event, array $vars): array
             "Satıldı: $listing",
             "Merhaba,\n\nFiyatını takip ettiğin \"$listing\" ilanı satıldı, bu yüzden fiyat alarmını kapattık. İlan:",
         ],
+        'build-received' => [
+            "Kurozen Gear: sistem toplama talebini aldık. Önerimizi hazırlayınca haber vereceğiz.",
+            "Sistem talebini aldık",
+            "Merhaba,\n\nSistem toplama talebini aldık. Önerimizi hazırlayınca haber vereceğiz. Talebin:",
+        ],
+        'build-ready' => [
+            "Kurozen Gear: sistem önerimiz hazır. $link",
+            "Sistem önerimiz hazır",
+            "Merhaba,\n\nSistem toplama talebin için önerimiz hazır. Görmek için:",
+        ],
         'admin-new-offer' => ["Kurozen Gear: Yeni teklif $number. $link", "Yeni teklif: $number", "Yeni bir sistem teklifi geldi.\n\n$number · $title\n\nİncelemek için:"],
         'admin-offer-reply' => [
             "Kurozen Gear: $number teklifinde satıcı yanıt verdi. $link",
@@ -142,6 +153,7 @@ function event_message(string $event, array $vars): array
             "$number numaralı teklifte satıcı fiyat teklifimizi $decision.\n\nGörmek için:",
         ],
         'admin-new-interest' => ["Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", "\"$listing\" ilanıyla ilgilenen biri var.\n\nİletişim bilgileri panelde:"],
+        'admin-new-build' => ["Kurozen Gear: Yeni sistem talebi: $budget. $link", "Yeni sistem talebi: $budget", "Yeni bir sistem toplama talebi geldi. Bütçe: $budget\n\nAyrıntılar panelde:"],
         'admin-new-request' => ["Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", "Yeni bir parça talebi geldi: $part\n\nAyrıntılar panelde:"],
     };
     return ['sms' => $sms, 'subject' => $subject, 'text' => $text . "\n\n" . $link, 'link' => $link];

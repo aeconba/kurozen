@@ -302,6 +302,31 @@ const moveOffer = async (id, status) => {
       && visitText.includes("/hesabim/#ilgilerim") && visitText.includes("/e-posta/?iptal="),
     visitText,
   );
+
+  // "Bana sistem topla": received, the admin's notice, and "proposal ready" to the confirmed address.
+  const build = await customer.call("builds/create", {
+    body: { budget: 30000, usage: "oyun", apps: "", includeMonitor: false, includePeripherals: false, note: "", name: "Mehmet", phone: "5321112233", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof },
+  });
+  await wait(300);
+  check(
+    "sistem talebi alındı e-postası ve yöneticiye bildirim gider",
+    build.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").includes("Sistem talebini aldık") && subjectsTo("ali@ornek.com").includes("Yeni sistem talebi: ₺30.000"),
+    JSON.stringify(build.data),
+  );
+  const buildSnap = (await ali.call("admin/snapshot")).data;
+  const buildId = build.data?.build?.id;
+  const storedBuild = buildSnap.builds.find((item) => item.id === buildId);
+  await ali.call("admin/sync", {
+    body: { changes: [{ kind: "build-request", id: buildId, op: "put", base: buildSnap.versions[`build-request:${buildId}`], data: { ...storedBuild, proposal: { text: "Öneri", listingIds: [], at: new Date().toISOString() } } }] },
+  });
+  await wait(300);
+  const readyMail = mailsTo("mehmet@ornek.com").find((m) => decodeSubject(m.data) === "Sistem önerimiz hazır");
+  const readyText = readyMail ? decodeParts(readyMail.data).text : "";
+  check(
+    "öneri hazır e-postası anahtarsız bağlantı ve iptal bağlantısı taşır",
+    readyText.includes(`/hesabim/sistem/?id=${buildId}`) && !readyText.includes("&k=") && readyText.includes("/e-posta/?iptal="),
+    readyText,
+  );
 }
 
 // ---- Task 4: settings (event switches, limits, test mail, log)

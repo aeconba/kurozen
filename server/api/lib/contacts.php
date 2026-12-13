@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 const CONTACT_TOKEN_SECONDS = 86400;
 const CONTACT_TOKENS_PER_HOUR = 3;
-const CONTACT_LINK_KINDS = ['offer', 'request', 'interest'];
+const CONTACT_LINK_KINDS = ['offer', 'request', 'interest', 'build-request'];
 
 /** Customer e-mails go out only when e-mail is configured AND switched on in the panel (off by default). */
 function customer_mail_enabled(): bool

@@ -22,11 +22,14 @@ const NOTIFY_EVENTS = [
     'visit-confirmed' => ['Görme zamanı onaylandı', 'customer', true, true],
     'listing-available' => ['Rezerve ilan yeniden satışta', 'customer', true, true],
     'alert-sold' => ['Fiyat alarmı: ilan satıldı', 'customer', false, true],
+    'build-received' => ['Sistem topla: talep alındı', 'customer', false, true],
+    'build-ready' => ['Sistem topla: öneri hazır', 'customer', true, true],
     'admin-new-offer' => ['Yeni teklif', 'admin', false, true],
     'admin-offer-reply' => ['Satıcı bilgi isteğini yanıtladı', 'admin', false, true],
     'admin-offer-decision' => ['Satıcı fiyat teklifine karar verdi', 'admin', false, true],
     'admin-new-interest' => ['Yeni ilgi bildirimi', 'admin', false, true],
     'admin-new-request' => ['Yeni parça talebi', 'admin', false, true],
+    'admin-new-build' => ['Yeni sistem talebi', 'admin', false, true],
 ];
 
 /** Offer statuses an admin can move an offer to that the seller hears about. */

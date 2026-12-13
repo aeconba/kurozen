@@ -9,7 +9,7 @@ declare(strict_types=1);
  * other people's data: they write through narrow endpoints and read their own offers with a secret key.
  */
 
-const RECORD_KINDS = ['listing', 'offer', 'interest', 'request'];
+const RECORD_KINDS = ['listing', 'offer', 'interest', 'request', 'build-request'];
 const LISTING_CATEGORIES = [
     'hazir-sistem', 'dizustu', 'monitor',
     'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'sogutma',
@@ -133,7 +133,7 @@ function record_owner(string $kind, array $data): ?string
         'offer' => $data['ownerPhone'] ?? null,
         'request' => $data['phone'] ?? null,
         // An interest's number is typed into the form; it joins that number's account only once verified by SMS.
-        'interest' => ($data['phoneVerified'] ?? false) === true ? ($data['phone'] ?? null) : null,
+        'interest', 'build-request' => ($data['phoneVerified'] ?? false) === true ? ($data['phone'] ?? null) : null,
         default => null,
     };
     return is_string($phone) && preg_match('/^(5\d{9}|\+[1-9]\d{6,14})$/', $phone) ? $phone : null;
@@ -372,8 +372,8 @@ function data_public(): array
 function admin_snapshot(): array
 {
     require_user();
-    $result = ['listings' => [], 'offers' => [], 'interests' => [], 'requests' => [], 'versions' => []];
-    $plural = ['listing' => 'listings', 'offer' => 'offers', 'interest' => 'interests', 'request' => 'requests'];
+    $result = ['listings' => [], 'offers' => [], 'interests' => [], 'requests' => [], 'builds' => [], 'versions' => []];
+    $plural = ['listing' => 'listings', 'offer' => 'offers', 'interest' => 'interests', 'request' => 'requests', 'build-request' => 'builds'];
     foreach (db()->query('SELECT kind, id, data, version FROM records ORDER BY created_at DESC') as $row) {
         if (!isset($plural[$row['kind']])) {
             continue;
@@ -445,6 +445,11 @@ function admin_sync(): array
             }
             if ($kind === 'offer' && $current !== null) {
                 offer_status_event(decode_record($current), $data);
+            }
+            if ($kind === 'build-request') {
+                $before = $current === null ? null : decode_record($current);
+                $data = clean_admin_build($before, $data);
+                build_proposal_event($before, $data);
             }
             if ($kind === 'interest' && $current !== null) {
                 $data = clean_admin_interest(decode_record($current), $data);

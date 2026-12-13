@@ -42,6 +42,7 @@ function audit_record_change(string $kind, string $id, ?array $before, ?array $a
         'offer' => trim(($data['number'] ?? '') . ' ' . ($data['fields']['title'] ?? '')),
         'request' => (string) ($data['part'] ?? $id),
         'interest' => (string) ($data['listingTitle'] ?? $id),
+        'build-request' => 'Sistem talebi · ' . (string) ($data['name'] ?? $id),
         default => $id,
     };
     if ($after === null) {

@@ -344,6 +344,31 @@ check("müşteri talebini görür ve geri çeker", (await seller.call("customer/
   check("aynı sıra ikinci kez haber almaz", availableSms().length === 1);
 }
 
+// "Bana sistem topla": the signed-in customer hears when the proposal is ready, once.
+{
+  const buildSms = () => smsLines().filter((sms) => sms.purpose === "build-ready");
+  const body = { budget: 25000, usage: "yayin", apps: "OBS", includeMonitor: true, includePeripherals: false, note: "", name: "Ali" };
+  check("SMS açıkken girişsiz sistem talebi bırakılamaz", (await stranger.call("builds/create", { body: { ...body, phone: "5384445566" } })).status >= 400);
+  const made = await seller.call("builds/create", { body });
+  check("girişli müşteri sistem talebi bırakır", made.status === 200 && typeof made.data?.key === "string", JSON.stringify(made.data));
+  const id = made.data?.build?.id;
+  const save = async (proposal) => {
+    const snap = (await ali.call("admin/snapshot")).data;
+    const stored = snap.builds.find((item) => item.id === id);
+    return ali.call("admin/sync", { body: { changes: [{ kind: "build-request", id, op: "put", base: snap.versions[`build-request:${id}`], data: { ...stored, ...(proposal ? { proposal } : {}) } }] } });
+  };
+  await save({ text: "Yayın için dengeli bir sistem.", listingIds: [], at: new Date().toISOString() });
+  const sent = buildSms();
+  check(
+    "öneri yazılınca SMS gider; bağlantıda anahtar yok",
+    sent.length === 1 && sent[0].to === "5321112233" && sent[0].text.startsWith("Kurozen Gear: sistem önerimiz hazır. ") && sent[0].text.includes(`/hesabim/sistem/?id=${id}`) && !sent[0].text.includes("&k="),
+    JSON.stringify(sent),
+  );
+  await save(null);
+  check("aynı öneri yeniden kaydedilince yeni SMS gitmez", buildSms().length === 1);
+  check("müşteri talebini oturumla görür", (await seller.call("customer/records", { body: {} })).data?.builds?.some((item) => item.id === id && item.proposal?.text));
+}
+
 // Lockout: five wrong codes cancel the code.
 const other = browser();
 await other.call("customer/otp/send", { body: { phone: "5324445566" } });
