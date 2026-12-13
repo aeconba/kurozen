@@ -623,6 +623,88 @@ await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   if (html.includes(LISTING)) throw new Error("silinen ilan önizlemede görünüyor");
 });
 
+await step("Panel Müşteriler: liste, sayaçlar, geçmiş; silinen müşterinin teklifi açılır; yasakla ve kaldır", async () => {
+  // A customer signs up, leaves an offer, then deletes the account.
+  const OLD = "eski@ornek.com";
+  const gone = await open();
+  await gone.go("/kayit/");
+  await gone.page.getByLabel("Ad soyad").fill("Eski Müşteri");
+  await gone.page.getByLabel("E-posta adresin").fill(OLD);
+  await gone.page.getByLabel("Cep telefonu numaran").fill("0537 555 66 77");
+  await gone.page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
+  let before = smtp.messages.length;
+  await gone.page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
+  await gone.page.getByLabel("Doğrulama kodu").fill(await mailedCode(gone.page, OLD, before));
+  await gone.page.getByRole("button", { name: "Doğrula ve hesabı aç" }).click();
+  await gone.page.waitForURL(/\/hesabim\//);
+  const post = (route, body) =>
+    gone.page.evaluate(
+      ([r, b]) => fetch(`/api/?r=${r}`, { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(b) }).then((x) => x.json()),
+      [route, body],
+    );
+  const photo = await gone.page.evaluate(async () => {
+    const bytes = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    return fetch("/api/?r=photos/upload", { method: "POST", headers: { "content-type": "image/png", "x-kurozen": "1" }, body: bytes }).then((x) => x.json());
+  });
+  const fields = {
+    title: "Eski Müşteri Sistemi", cpu: "Ryzen 5 5600", gpu: "RTX 3060", ram: "16 GB", storage: "1 TB NVMe", motherboard: "",
+    psu: "", caseAndOther: "", usage: "Günlük oyun", knownIssues: "", hasBox: false, hasInvoice: false, accessories: "",
+    expectedPrice: "25.000", description: "",
+  };
+  const created = await post("offers/create", { phone: "", fields, photos: [photo] });
+  if (!created.offer?.id) throw new Error(`teklif oluşmadı: ${JSON.stringify(created)}`);
+  before = smtp.messages.length;
+  await post("customer/delete-code", {});
+  const deleted = await post("customer/delete", { code: await mailedCode(gone.page, OLD, before) });
+  if (deleted.result !== "deleted") throw new Error(`hesap silinmedi: ${JSON.stringify(deleted)}`);
+  await gone.context.close();
+
+  const { page, go } = admin;
+  await go("/yonetim/musteriler/");
+  await visible(page.getByRole("heading", { name: "Müşteriler" }));
+  const stat = (name) => page.locator(`[data-stat="${name}"]`).innerText();
+  if ((await stat("deleted")).trim() !== "2") throw new Error(`silinmiş sayacı ${await stat("deleted")}`);
+  if ((await stat("total")).trim() !== "1") throw new Error(`toplam sayacı ${await stat("total")}`);
+  await visible(page.getByText(SELLER_EMAIL));
+  if (await page.getByText(OLD).count()) throw new Error("silinen adres listede görünüyor");
+  await shotBoth(page, "musteriler", page.locator("main"));
+  await page.getByRole("group", { name: "Duruma göre" }).getByRole("button", { name: /Silinmiş/ }).click();
+  await visible(page.getByText("Silinmiş hesap").first());
+  if (await page.getByText(SELLER_EMAIL).count()) throw new Error("Silinmiş sekmesinde etkin müşteri var");
+  await page.getByRole("group", { name: "Duruma göre" }).getByRole("button", { name: /Tümü/ }).click();
+
+  await page.getByRole("link", { name: /Satıcı Kişi/ }).first().click();
+  await page.waitForURL(/\/yonetim\/musteriler\/\?id=\d+/);
+  await visible(page.getByRole("heading", { name: "Satıcı Kişi" }));
+  await visible(page.getByRole("link", { name: new RegExp(TITLE) }));
+  await shotBoth(page, "musteri-detay", page.locator("main"));
+
+  // The anonymized offer still opens in the panel (no name, no number).
+  await go(`/yonetim/teklif/?id=${created.offer.id}`);
+  await visible(page.getByText("Eski Müşteri Sistemi").first());
+
+  // Ban: the seller's open page falls back to sign-in; lifting it lets them sign in again.
+  await go("/yonetim/musteriler/");
+  await page.getByRole("link", { name: /Satıcı Kişi/ }).first().click();
+  await page.getByRole("button", { name: "Yasakla" }).click();
+  const confirm = page.getByRole("dialog", { name: /yasakla/i });
+  await visible(confirm.getByText(/e-posta adresi ve telefon numarası/));
+  await confirm.getByRole("button", { name: "Yasakla" }).click();
+  await visible(page.getByText("Yasaklı", { exact: true }).first());
+  await seller.go("/hesabim/");
+  await visible(seller.page.getByRole("heading", { name: "Hesabını görmek için giriş yap" }));
+  await page.getByRole("button", { name: "Yasağı kaldır" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Yasağı kaldır" }).click();
+  await visible(page.getByText("Etkin", { exact: true }).first());
+
+  // IP block options carry the shared-address warning.
+  await page.getByRole("button", { name: "IP'yi engelle" }).click();
+  const block = page.getByRole("dialog", { name: /IP/ });
+  await visible(block.getByText(/Aynı IP'yi başka müşteriler de paylaşıyor olabilir/));
+  for (const option of ["1 gün", "7 gün", "30 gün", "Süresiz"]) await visible(block.getByRole("radio", { name: option }));
+  await block.getByRole("button", { name: "Vazgeç" }).click();
+});
+
 await browser.close();
 await smtp.close();
 const failed = results.filter((result) => !result.ok);

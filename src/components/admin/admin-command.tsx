@@ -14,6 +14,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  UserRound,
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -93,6 +94,7 @@ const pages: Entry[] = [
   },
   ...(serverMode
     ? [
+        { id: "p-musteri", group: "Sayfalar", title: "Müşteriler", href: "/yonetim/musteriler/", icon: UserRound },
         { id: "p-mesaj", group: "Sayfalar", title: "Mesajlar", href: "/yonetim/mesajlar/", icon: MessagesSquare },
         { id: "p-kullanici", group: "Sayfalar", title: "Kullanıcılar", href: "/yonetim/kullanicilar/", icon: Users },
         { id: "p-guvenlik", group: "Sayfalar", title: "Güvenlik", href: "/yonetim/guvenlik/", icon: ShieldCheck },

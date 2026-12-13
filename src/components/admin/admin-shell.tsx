@@ -18,6 +18,7 @@ import {
   PackageOpen,
   PackageSearch,
   Plus,
+  UserRound,
   Search,
   Settings,
   ShieldAlert,
@@ -102,6 +103,8 @@ type NavItem = {
   exact?: boolean;
   also?: string;
   count?: "offers" | "interests" | "requests" | "builds" | "messages";
+  /** Needs the PHP server; the preview build leaves it out. */
+  serverOnly?: boolean;
 };
 
 const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }> = [
@@ -167,6 +170,13 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         key: "y",
         count: "builds",
       },
+      {
+        href: "/yonetim/musteriler/",
+        label: "Müşteriler",
+        icon: UserRound,
+        key: "c",
+        serverOnly: true,
+      },
     ],
   },
   {
@@ -203,7 +213,9 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
 ];
 
 /** Team pages need the PHP server, so the demo build leaves them out. */
-const navGroups = allGroups.filter((group) => serverMode || !group.serverOnly);
+const navGroups = allGroups
+  .filter((group) => serverMode || !group.serverOnly)
+  .map((group) => ({ ...group, items: group.items.filter((item) => serverMode || !item.serverOnly) }));
 
 const allItems = navGroups.flatMap((group) => group.items);
 
@@ -233,6 +245,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["G", "Y"], label: "Sistem talepleri" },
   ...(serverMode
     ? [
+        { keys: ["G", "C"], label: "Müşteriler" },
         { keys: ["G", "M"], label: "Mesajlar" },
         { keys: ["G", "U"], label: "Kullanıcılar" },
         { keys: ["G", "V"], label: "Güvenlik" },
