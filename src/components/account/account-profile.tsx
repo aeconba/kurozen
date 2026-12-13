@@ -12,6 +12,7 @@ import { signOutWithTransition } from "@/lib/sign-out";
 import { DEFAULT_DIAL_CODE, formatPhoneIntl, formatTrPhone, normalizePhone } from "@/lib/validation";
 import { Button } from "../ui/button";
 import { Checkbox, Field } from "../ui/field";
+import { DeleteAccount } from "./delete-account";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
@@ -193,6 +194,7 @@ export const AccountProfile = ({ session }: { session: Session }) => {
           <LogOut className="size-4" aria-hidden />
           Çıkış yap
         </Button>
+        {serverMode && <DeleteAccount email={session.email} />}
       </section>
       {serverMode && config?.mail === true && <NotifySwitch session={session} />}
     </aside>

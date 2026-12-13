@@ -267,6 +267,9 @@ await step("Çıkış sonrası yalnızca e-posta + kodla giriş", async () => {
   await page.getByRole("button", { name: "Kodu otomatik doldur" }).click();
   await page.getByRole("button", { name: "Doğrula ve giriş yap" }).click();
   await page.waitForURL(/\/hesabim\//);
+  // Deleting an account needs the server; the preview build has no such button.
+  await expectVisible(page.getByRole("button", { name: /Çıkış yap/ }));
+  if (await page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" }).count()) throw new Error("önizlemede hesap silme butonu var");
 });
 
 await step("Teklif formu: doğrulama, fotoğraf, özet, gönderim", async () => {

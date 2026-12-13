@@ -564,6 +564,52 @@ await step("Sistem topla: yönetici öneri yazar, müşteri öneriyi ve ilanı g
   await context.close();
 });
 
+await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {
+  const GONE = "silinecek@ornek.com";
+  const { context, page, go } = await open({ width: 390, height: 844 });
+  await go("/kayit/");
+  await page.getByLabel("Ad soyad").fill("Silinecek Kişi");
+  await page.getByLabel("E-posta adresin").fill(GONE);
+  await page.getByLabel("Cep telefonu numaran").fill("0536 444 55 66");
+  await page.getByRole("checkbox", { name: /Kullanım koşullarını/ }).check();
+  let before = smtp.messages.length;
+  await page.getByRole("button", { name: "Doğrulama kodu gönder" }).click();
+  await page.getByLabel("Doğrulama kodu").fill(await mailedCode(page, GONE, before));
+  await page.getByRole("button", { name: "Doğrula ve hesabı aç" }).click();
+  await page.waitForURL(/\/hesabim\//);
+
+  await page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" }).click();
+  const dialog = page.getByRole("dialog", { name: "Hesabını kalıcı olarak sil" });
+  await visible(dialog.getByText(/adın, e-posta adresin ve telefon numaran silinir/));
+  const send = dialog.getByRole("button", { name: /Silme kodunu gönder/ });
+  if (!(await send.isDisabled())) throw new Error("sayaç sırasında gönder butonu etkin");
+  await visible(dialog.getByRole("button", { name: "Silme kodunu gönder (10)" }));
+  await shotBoth(page, "hesap-silme-sayac", dialog);
+  await page.waitForTimeout(10500);
+  if (await send.isDisabled()) throw new Error("10 saniye sonra gönder butonu hâlâ kapalı");
+  before = smtp.messages.length;
+  await send.click();
+  const code = await mailedCode(page, GONE, before);
+  const mail = smtp.messages.slice(before).find((m) => m.to.includes(GONE));
+  if (!/hesap silme kodun/i.test(decodeParts(mail.data).text + mail.data)) throw new Error("silme e-postası beklenen içerikte değil");
+  await dialog.getByLabel("Silme kodu").fill(code);
+  await shotBoth(page, "hesap-silme-kod", dialog);
+  await dialog.getByRole("button", { name: "Hesabımı sil" }).click();
+  await page.waitForURL(`${BASE}/`);
+  await visible(page.getByText("Hesabın silindi"));
+  const me = await page.evaluate(() => fetch("/api/?r=customer/me").then((r) => r.json()));
+  if (me.customer) throw new Error("silinen hesabın oturumu sürüyor");
+
+  await go("/giris/");
+  before = smtp.messages.length;
+  await page.getByLabel("E-posta adresin").fill(GONE);
+  await page.getByRole("button", { name: "Giriş kodu gönder" }).click();
+  for (let i = 0; i < 40 && !smtp.messages.slice(before).some((m) => m.to.includes(GONE)); i++) await page.waitForTimeout(250);
+  const missing = smtp.messages.slice(before).find((m) => m.to.includes(GONE));
+  if (!missing || !decodeParts(missing.data).text.includes("/kayit/")) throw new Error("silinen adrese 'hesap bulunamadı' e-postası gitmedi");
+  await context.close();
+});
+
 await step("Yönetici ilanı siler, ziyaretçiden kalkar", async () => {
   const { page, go } = admin;
   await go("/yonetim/ilanlar/");
