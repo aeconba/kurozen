@@ -1,6 +1,6 @@
 # Müşteri deneyimi paketi: tasarım
 
-Tarih: 13 Aralık 2026 · Durum: onay bekliyor
+Tarih: 13 Aralık 2026 · Durum: onaylandı (sahip, v0.10.0'a ayrıntılı filtre eki ile)
 
 ## Amaç
 
@@ -13,8 +13,9 @@ anahtarlar açılınca sistem çalışmalı; kod değişikliği gerekmemeli.
 
 ## Hedefler
 
-1. Kategoriye özel ilan bilgileri ve bunlara göre filtreler. Örnekler: telefonda batarya sağlığı ve IMEI kayıt durumu,
-   monitörde boyut ve Hz.
+1. Kategoriye özel ilan bilgileri ve bunlara göre filtreler. Sahibin eki: "her bir ürün en ince detayına kadar
+   filtrelenebilsin". Yani her kategori şablonundaki her alan filtre olur; seçmeli alanlar seçenek listesi, sayısal
+   alanlar aralık, evet / hayır alanları anahtar olarak.
 2. Görmeye gelme tercihi: ilgi formunda gün ve saat aralığı seçilir, yönetici zaman önerir ya da onaylar.
 3. İlan karşılaştırma: en fazla 3 ilan yan yana.
 4. Gerçek fiyat değişikliğinden gelen "Fiyatı düştü" rozeti, "son baktıkların" listesi ve fiyat alarmı.
@@ -140,23 +141,48 @@ Gönderim kuralları:
 
 ### v0.10.0: İlanlar
 
-- **Kategori şablonları** (`src/lib/attributes.ts`, PHP tarafında doğrulama için kopyası). Her kategori için alanlar,
-  örnekler:
-  - Telefon / tablet: depolama, renk, batarya sağlığı %, IMEI kayıt durumu (BTK kayıtlı / kayıtsız / bilinmiyor),
-    değişen parça
-  - Akıllı saat: kasa boyutu, bağlantı
-  - Dizüstü: işlemci, RAM, depolama, ekran boyutu, batarya sağlığı
-  - Ekran kartı: bellek
-  - Monitör: boyut, çözünürlük, yenileme hızı, panel
-  - RAM: kapasite, tip, hız
-  - Depolama: kapasite, tip
-  - Güç kaynağı: güç, sertifika
-  - İşlemci / anakart: soket
-  - Klavye: tip, düzen (Q / F)
-  - Kulaklık: bağlantı
+- **Kategori şablonları** (`src/lib/attributes.ts`, PHP tarafında doğrulama için JSON kopyası). 25 kategorinin her biri
+  için ayrıntılı alanlar. Alan türleri:
+  - `select`: tek seçim, sabit seçenekler. Filtrede sayılı seçenek listesi olur, birden çok seçilebilir.
+  - `number`: birimli sayı (GB, inç, Hz, W, %, mAh, mm). Filtrede en az / en çok aralığı olur, sık değerler hazır çip
+    olarak gelir (ör. 8 / 16 / 32 GB).
+  - `boolean`: evet / hayır. Filtrede anahtar olur.
+  - `text`: serbest yazı (model, seri gibi). Filtrelenmez ama aramaya girer.
 
-  Seçmeli alanlar ilanlarda filtre olur ve yalnızca ilgili kategori ya da grup seçiliyken görünür. Sayılar mevcut
-  filtrelerdeki gibi çalışır. Serbest "özellikler" listesi kalır.
+  Örnek alanlar (tam liste planda):
+  - Telefon: model serisi, depolama, RAM, renk, batarya sağlığı %, IMEI kayıt durumu (BTK kayıtlı / kayıtsız /
+    bilinmiyor), değişen parça var mı, ekran durumu, Face ID / parmak izi çalışıyor mu, çift SIM, 5G
+  - Tablet: depolama, ekran boyutu, hücresel (SIM), kalem desteği, batarya sağlığı, renk
+  - Akıllı saat: kasa boyutu, hücresel, kordon, batarya sağlığı
+  - Dizüstü: işlemci markası ve serisi, RAM, depolama, ekran kartı, ekran boyutu, çözünürlük, yenileme hızı, batarya
+    sağlığı, dokunmatik, klavye düzeni (Q / F), işletim sistemi
+  - Hazır sistem: işlemci, ekran kartı, RAM, depolama, güç kaynağı, kasa formu, monitör dahil mi
+  - Ekran kartı: yonga (NVIDIA / AMD / Intel), seri, bellek, bellek tipi, güç bağlantısı, uzunluk, madencilikte
+    kullanıldı mı (sahip bildirir)
+  - İşlemci: soket, çekirdek, iş parçacığı, nesil, kutulu / tray, dahili grafik
+  - Anakart: soket, yonga seti, form faktörü, bellek tipi, Wi-Fi
+  - RAM: kapasite, modül sayısı, tip, hız, CL, RGB
+  - Depolama: tip (NVMe / SATA SSD / HDD), kapasite, sağlık %, çalışma saati
+  - Güç kaynağı: güç, sertifika, modüler
+  - Kasa: form faktörü, yan panel, fan sayısı
+  - Soğutma: tip (hava / sıvı), radyatör boyutu, soket uyumu
+  - Monitör: boyut, çözünürlük, yenileme hızı, panel, kavisli, ölü piksel var mı
+  - Klavye: tip, switch, düzen (Q / F), boyut, kablosuz
+  - Mouse: kablosuz, DPI, ağırlık
+  - Kulaklık: tip (kulak üstü / kulak içi), bağlantı, mikrofon, gürültü engelleme
+  - Mikrofon / hoparlör / web kamerası / ağ cihazı / konsol / oyun kolu: kendi alanları (bağlantı, çözünürlük,
+    depolama, model, kol sayısı gibi)
+
+  Filtre davranışı:
+  - Bir kategori seçiliyken o kategorinin bütün alanları görünür.
+  - Bir grup seçiliyken gruptaki kategorilerin ortak alanları görünür (ör. telefon ve tablette depolama, batarya, renk).
+  - Hiçbir şey seçili değilken alan filtreleri görünmez, "Önce kategori seç" ipucu çıkar.
+  - Sayılar mevcut filtrelerdeki gibi diğer filtrelere göre hesaplanır.
+  - Adres çubuğunda `a.<alan>=değer1,değer2` (seçmeli), `a.<alan>=min-max` (sayı), `a.<alan>=1` (evet / hayır) olarak saklanır.
+  - Alanı boş bırakılmış ilanlar o alanın filtresi seçilince listeden çıkar. "Bilgisi girilmemiş N ilan" notu görünür.
+  - Yönetici düzenleyicisinde şablon alanları kategoriye göre form olarak çıkar. Hepsi isteğe bağlıdır, doldurulan
+    alanlar ilan detayındaki özellik tablosunda görünür.
+  - Serbest "özellikler" listesi kalır.
 - **Fiyat geçmişi:** yönetici fiyatı düşürünce önceki fiyat ilanla saklanır. Kartta ve detayda 14 gün boyunca
   "Fiyatı düştü", eski fiyat üstü çizili gösterilir.
 - **Favoriler:** "Eklediğinden beri ₺X düştü" yazısı. Favoriye eklendiği andaki fiyat tarayıcıda saklanır.
