@@ -107,7 +107,12 @@ yalnızca `config.php`'ye yazılır; panelde görünmez, kimseyle paylaşılmama
 | Parça talebi alındı | Talep sahibi | kapalı | açık |
 | Aranan parça bulundu | Talep sahibi | açık | açık |
 | Fiyat alarmı: fiyat düştü | Alarmı kuran | açık | açık |
-| Yeni teklif / yeni ilgi / yeni parça talebi | Yöneticiler | kapalı | açık |
+| Fiyat alarmı: ilan satıldı | Alarmı kuran | kapalı | açık |
+| Görme zamanı önerildi / onaylandı | İlgi bildiren | açık | açık |
+| Rezerve ilan yeniden satışta | İlan rezerveyken ilgi bildiren | açık | açık |
+| Sistem topla: talep alındı | Talep sahibi | kapalı | açık |
+| Sistem topla: öneri hazır | Talep sahibi | açık | açık |
+| Yeni teklif / yeni ilgi / yeni parça talebi / yeni sistem talebi | Yöneticiler | kapalı | açık |
 | Satıcı bilgi isteğini yanıtladı / fiyat teklifine karar verdi | Yöneticiler | kapalı | açık |
 
 Giriş kodu SMS'i bu tablonun dışındadır; SMS açıksa her zaman gider. "Aranan parça bulundu" kendiliğinden gitmez:
@@ -119,6 +124,14 @@ SMS ve e-postadan hangisi ulaşabiliyorsa). Yönetici SMS'leri, **Kullanıcılar
 kurulduğu fiyatın altına inen her alarma bir kez (SMS koduyla doğrulanmış numaraya ya da doğrulanmış e-posta
 adresine). Satılan, gizlenen ya da taslaktaki ilan için gönderilmez. Alarmlar `price_alerts` tablosunda durur; numara
 ve e-posta kişisel veridir, yalnızca bu bildirim için kullanılır ve alarm kaldırılınca silinir.
+İlan satılınca, gizlenince ya da silinince o ilanın alarmları kapanır; satıldıysa alarm sahibine (doğrulanmış e-posta
+adresi varsa) "ilan satıldı" iletisi gider.
+
+"Görme zamanı önerildi / onaylandı", yönetici **İlgi bildirimleri** sayfasında bir zamanı onaylayınca ya da başka bir
+zaman önerince gider (yalnızca SMS koduyla doğrulanmış numaraya ya da doğrulanmış adrese; buluşma yeri **Ayarlar →
+Buluşma**'da yazılıysa iletide yer alır). "Rezerve ilan yeniden satışta", rezerve bir ilan yeniden yayına alınınca,
+ilan rezerveyken ilgi bildirmiş olanlara bir kez gider. "Sistem topla: öneri hazır", yönetici **Sistem
+talepleri** sayfasında öneriyi gönderince (ya da değiştirip yeniden gönderince) gider.
 
 **NetGSM:** NetGSM'de bir hesap açıp gönderici adı (başlık) onaylatın, API kullanıcısı / şifresi oluşturun. Sonra
 `config.php` içine şunu ekleyin (değerleri kendiniz yazın, kimseyle paylaşmayın):
@@ -254,7 +267,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Hesabım:** tek ekranda teklif kartları (gönderim tarihi, sistem özeti, kapak fotoğrafı, dört durum ayrı ikon ve
   renkle), duruma göre süzme, parça talepleri, profil (numara, numara değişikliğinin güvenli doğrulama gerektirdiği
   notu), izinler, e-posta bildirimleri (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
-- **Sürüm:** footer'da "Sürüm v0.10.0". Tek kaynak `package.json` içindeki `version` alanıdır
+- **Sürüm:** footer'da "Sürüm v0.11.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
 - **Ana sayfa:** hero, hizmetler, 3 adımlı süreç, öne çıkan (örnek) ilanlar, ilkeler, SSS, Instagram çağrısı, footer.
 - **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
@@ -296,6 +309,19 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     doğrulama bağlantısı gider). İkisi de kapalıysa ve demo sürümde düğme görünmez. Alarmlar Hesabım'da "Fiyat
     alarmlarım" altında listelenir ve kaldırılabilir. Son baktıkların, karşılaştırma ve favori fiyatları yalnızca
     tarayıcıda tutulur.
+- **Görmeye gelme (v0.11.0):** **Ayarlar → Buluşma**'da günler ve saat aralıkları (Sabah / Öğle / Akşam) seçilirse
+  ilan sayfasındaki ilgi formunda işaretsiz bir "Görmeye gelmek istiyorum" kutusu çıkar; ziyaretçi önümüzdeki günlerden
+  en fazla üç seçenek işaretler. Yönetici **İlgi bildirimleri**'nde bir seçeneği onaylar ya da başka zaman önerir.
+  Ziyaretçi durumu Hesabım → "İlgilendiğim ilanlar"da görür. Günler İstanbul saatine göre hesaplanır; hiçbir gün
+  seçilmezse kutu görünmez. Saat ya da buluşma yeri uydurulmaz: yer metni boşsa hiç gösterilmez.
+- **Takaslı teklif:** "Sistemini sat" formunda işaretsiz "Bir ilanla takas etmek istiyorum" kutusu; seçilince yayındaki
+  ilanlardan biri seçilir. Fark (ilan fiyatı − fiyat teklifimiz) yalnızca fiyat teklifimiz hazır olunca, satıcı ve
+  yönetici ekranında görünür; ilan satılır ya da kalkarsa ikisi de uyarı görür, fark gösterilmez.
+- **Fotoğraf rehberi:** teklif formunun fotoğraf bölümünde hangi açılardan fotoğraf çekileceğini anlatan kısa liste.
+- **Bana sistem topla:** `/sistem-topla/` formu (bütçe, kullanım amacı, oyunlar / programlar, monitör ve çevre
+  birimleri işaretsiz, not). Yönetim → **Sistem talepleri** (kısayol G Y)'nde yönetici kısa bir öneri metni yazar ve en
+  fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de ya da (SMS kapalıyken) takip bağlantısıyla
+  `/hesabim/sistem/` sayfasında görür. Sonradan satılan ilan "Satıldı" etiketiyle kalır, kaldırılan ilan görünmez.
 - **Mobil:**
   - Sayfa büyütme / küçültme kapalı (işletme sahibinin tercihi; `src/app/layout.tsx` → `viewport`, iOS için
     `src/lib/theme.ts`). Fotoğraflar tam ekran görüntüleyicide iki parmakla ya da çift dokunuşla yine büyütülebilir.
@@ -390,7 +416,9 @@ Marka rengi olarak siyah/beyaz kullanıldı; logoda ya da verilen bilgilerde ba�
 7. **Turnstile.** Anahtarlar `config.php`'ye girilip bir form denenmeli (isteğe bağlı ama önerilir).
 8. **Ticari ileti izni.** Kampanya SMS'i gönderilecekse izinlerin İleti Yönetim Sistemi'ne (İYS) kaydı. Sitedeki
    bilgilendirme SMS'leri kampanya içermez.
-9. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
+9. **Buluşma.** Görmeye gelme seçeneği isteniyorsa **Ayarlar → Buluşma**'da günler, saat aralıkları ve (isterseniz)
+   buluşma yeri girilmeli. Boş bırakılırsa ilgi formunda zaman seçimi görünmez.
+10. **Analiz aracı** eklenecekse çerez onayı (şu an yalnızca zorunlu depolama kullanıldığı için onay istenmiyor).
 
 ## Hukukçu ve mali müşavir kontrolü gerekenler
 

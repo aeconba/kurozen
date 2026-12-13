@@ -32,6 +32,19 @@ const step = async (name, fn) => {
   }
 };
 
+/** With E2E_SHOTS=<dir>: a screenshot of one region, at phone and desktop width, for a visual check. */
+const SHOTS = process.env.E2E_SHOTS;
+const shot = async (name, locator) => {
+  if (!SHOTS) return;
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await locator.screenshot({ path: path.join(SHOTS, `${name}-telefon.png`) });
+  await page.setViewportSize(size);
+  await page.waitForTimeout(300);
+  await locator.screenshot({ path: path.join(SHOTS, `${name}-masaustu.png`) });
+};
+
 const expectVisible = async (locator, timeout = 5000) => {
   await locator.first().waitFor({ state: "visible", timeout });
 };
@@ -338,6 +351,8 @@ await step("Takaslı teklif: ilan seçilir, fiyat teklifinden sonra fark görün
   const [tradeTitle, priceText] = label.split(" · ");
   const listingPrice = Number(priceText.replace(/\D/g, ""));
   await select.selectOption({ index: 1 });
+  await shot("takas-form", page.getByRole("group", { name: "Takas" }));
+  await shot("fotograf-rehberi", guide);
   await page.getByRole("button", { name: "Özeti gör" }).click();
   await expectVisible(page.getByText(`${tradeTitle} · ${tl(listingPrice)}`));
   await page.getByRole("button", { name: "Teklifi gönder" }).click();
@@ -356,11 +371,13 @@ await step("Takaslı teklif: ilan seçilir, fiyat teklifinden sonra fark görün
   await page.getByLabel("Teklif ettiğin tutar (₺)").fill("1000");
   await page.getByRole("button", { name: "Durumu güncelle" }).click();
   await expectVisible(page.getByRole("region", { name: "Takas" }).getByText(`${tl(listingPrice - 1000)} farkı satıcı öder`));
+  await shot("takas-yonetim", page.getByRole("region", { name: "Takas" }));
 
   await go("/hesabim/");
   await page.getByRole("link", { name: new RegExp(TRADE_TITLE) }).first().click();
   await expectVisible(page.getByRole("region", { name: "Takas" }).getByText("Fark (ilan fiyatı − fiyat teklifimiz)"));
   await expectVisible(page.getByRole("region", { name: "Takas" }).getByText(`${tl(listingPrice - 1000)} farkı sen ödersin`));
+  await shot("takas-satici", page.getByRole("region", { name: "Takas" }));
 });
 
 await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {

@@ -47,8 +47,11 @@ const kvkk = (
       </li>
       <li>
         <strong>Müşteri işlem bilgileri:</strong> teklif formunda girdiğin cihaz bilgileri, kullanım durumu, beklediğin fiyat,
-        açıklamalar, teklif geçmişi ve yazışmalar; ilan sayfalarından gönderdiğin ilgi bildirimleri; parça talebi
-        formunda yazdığın aradığın parça, bütçe ve notlar; fiyat alarmı kurduğun ilan ve alarmın kurulduğu fiyat.
+        açıklamalar, teklif geçmişi ve yazışmalar; takas istediysen seçtiğin ilan; ilan sayfalarından gönderdiğin ilgi
+        bildirimleri ve görmeye gelmek istersen seçtiğin gün ve saat aralıkları; parça talebi formunda yazdığın aradığın
+        parça, bütçe ve notlar; &ldquo;Bana sistem topla&rdquo; formunda yazdığın bütçe, kullanım amacı, oyunlar ya da
+        programlar, ek istekler ve notlar ile sana hazırladığımız öneri; fiyat alarmı kurduğun ilan ve alarmın kurulduğu
+        fiyat.
       </li>
       <li>
         <strong>Görsel kayıtlar:</strong> teklif için yüklediğin cihaz fotoğrafları. Fotoğraflarda yüzünün, adresinin ya da
@@ -75,7 +78,10 @@ const kvkk = (
       <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (SMS bildirimi açıksa teklifinin durumu değiştiğinde doğrulanmış numarana kısa bir bilgilendirme mesajı gönderilmesi),</li>
       <li>İlanlarla ilgili taleplerinin yanıtlanması, alım ve satım sürecinin yürütülmesi,</li>
       <li>Parça taleplerinde aradığın ürün bulunduğunda seninle telefonla ya da SMS ile iletişime geçilmesi,</li>
-      <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde doğrulanmış numarana ya da e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında bu kayıt silinir),</li>
+      <li>Görmeye gelmek istediğin ilan için zamanın planlanması ve onaylanan ya da önerilen zamanın sana bildirilmesi; rezerve bir ilan yeniden satışa çıktığında sana haber verilmesi,</li>
+      <li>&ldquo;Bana sistem topla&rdquo; talebine uygun bir sistem önerisi hazırlanması ve önerinin sana iletilmesi,</li>
+      <li>Takaslı tekliflerde seçtiğin ilanla aradaki farkın hesaplanması,</li>
+      <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde ya da ilan satıldığında doğrulanmış numarana ya da e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında ya da ilan satılınca bu kayıt silinir),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
@@ -155,6 +161,7 @@ const privacy = (
       <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
       <li>İlan sayfasında ilgi bildirirken paylaştığın ad, telefon ve mesaj,</li>
       <li>Parça talebi formunda paylaştığın ad, telefon, aradığın parça, bütçe ve notlar,</li>
+      <li>&ldquo;Bana sistem topla&rdquo; formunda paylaştığın ad, telefon, bütçe, kullanım amacı ve notlar; görmeye gelmek istersen seçtiğin zamanlar,</li>
       <li>Tema tercihi ve favori ilanların gibi yalnızca tarayıcında tutulan tercihler.</li>
     </ul>
     <h2>Bilgileri nasıl kullanıyoruz</h2>
