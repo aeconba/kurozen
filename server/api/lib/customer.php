@@ -191,6 +191,8 @@ function delete_customer(array $customer): void
     $owner = 'c:' . $id;
     $pdo->beginTransaction();
     try {
+        // Reviews are the customer's own words: they go with the account.
+        $pdo->prepare("DELETE FROM records WHERE kind = 'review' AND owner = ?")->execute([$owner]);
         $rows = $pdo->prepare('SELECT * FROM records WHERE owner = ? FOR UPDATE');
         $rows->execute([$owner]);
         foreach ($rows->fetchAll() as $row) {

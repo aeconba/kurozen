@@ -167,6 +167,7 @@ function customer_purchases(?string $owner): array
     $stmt->execute([$owner]);
     return array_map(static fn (array $row): array => purchase_view(decode_record($row)) + [
         'issues' => array_map('issue_view', sale_issues((string) $row['id'])),
+        'review' => ($review = review_of_sale((string) $row['id'])) === null ? null : customer_review_view($review),
     ], $stmt->fetchAll());
 }
 

@@ -25,6 +25,7 @@ require __DIR__ . '/lib/customers-admin.php';
 require __DIR__ . '/lib/trust.php';
 require __DIR__ . '/lib/sales.php';
 require __DIR__ . '/lib/aftersale.php';
+require __DIR__ . '/lib/reviews.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
@@ -37,6 +38,8 @@ $routes = [
         'admin/sale' => 'admin_sale_get',
         'admin/sales' => 'admin_sales',
         'admin/issues' => 'admin_issues',
+        'admin/reviews' => 'admin_reviews',
+        'reviews/public' => 'reviews_public',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
         'messages/thread' => 'messages_thread',
@@ -98,6 +101,8 @@ $routes = [
         'admin/sale' => 'admin_sale_save',
         'customer/sale/confirm' => 'customer_sale_confirm',
         'customer/issue' => 'customer_issue',
+        'customer/review' => 'customer_review',
+        'admin/review' => 'admin_review_save',
         'admin/issue' => 'admin_issue_save',
         'admin/run-jobs' => 'admin_run_jobs',
         'customer/logout' => 'customer_logout',

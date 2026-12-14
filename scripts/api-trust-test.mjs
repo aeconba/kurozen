@@ -240,6 +240,47 @@ await ali.call("admin/run-jobs", { body: {} });
 await wait(300);
 check("takip e-postası bir kez gider", mailsTo("alici@ornek.com").length === before + 2);
 
+// ---- Verified buyer reviews
+const review = (over = {}) => ({ saleId, rating: 5, text: "Kart tertemiz geldi, rapordaki değerler birebir doğru çıktı.", ...over });
+check("başkası yorum yazamaz", (await stranger.call("customer/review", { body: review() })).status === 404);
+check("puan 1-5 dışında reddedilir", (await buyer.call("customer/review", { body: review({ rating: 6 }) })).status === 422);
+check("çok kısa yorum reddedilir", (await buyer.call("customer/review", { body: review({ text: "iyi" }) })).status === 422);
+const written = await buyer.call("customer/review", { body: review() });
+check("alıcı yorum yazar, onay bekler", written.status === 200 && written.data?.review?.status === "bekliyor", JSON.stringify(written.data));
+check("satış başına tek yorum", (await buyer.call("customer/review", { body: review({ rating: 4 }) })).status === 409);
+check("yayımlanmamış yorum görünmez", (await anon.call("reviews/public")).data?.reviews?.length === 0 && (await anon.call("reviews/public")).data?.average === null);
+check("yorum Satın aldıklarım'da görünür", (await buyer.call("customer/records", { body: {} })).data?.purchases?.find((p) => p.id === saleId)?.review?.rating === 5);
+const reviewId = written.data?.review?.id;
+check("yöneticisiz yorum yayımlanamaz", (await anon.call("admin/review", { body: { id: reviewId, status: "yayinda" } })).status === 401);
+await ali.call("admin/review", { body: { id: reviewId, status: "yayinda", text: "Yönetici yazdı", rating: 1 } });
+const shown = (await anon.call("reviews/public")).data;
+check("yayımlanan yorum ad + soyadın baş harfiyle, metni değişmeden görünür", shown?.reviews?.[0]?.name === "Alıcı K." && shown.reviews[0].text.startsWith("Kart tertemiz") && shown.reviews[0].rating === 5 && shown.reviews[0].title === "Test r1", JSON.stringify(shown));
+check("yorumda iletişim bilgisi yok", !/alici@|532|111 22/.test(JSON.stringify(shown)));
+check("tek yorumda ortalama yok", shown?.average === null && shown?.count === 1);
+check("yönetici yorumları listeler", (await ali.call("admin/reviews")).data?.reviews?.[0]?.saleNumber === sale.data?.sale?.number);
+const r3sale = old.data?.sale?.id;
+const r4sale = (await ali.call("admin/sale&listingId=r4")).data?.sale?.id;
+for (const [id, rating] of [[r3sale, 4], [r4sale, 3]]) {
+  const made = await buyer.call("customer/review", { body: review({ saleId: id, rating }) });
+  await ali.call("admin/review", { body: { id: made.data?.review?.id, status: "yayinda" } });
+}
+const three = (await anon.call("reviews/public")).data;
+check("3 yayımlanmış yorumda ortalama", three?.count === 3 && three?.average === 4, JSON.stringify(three));
+await ali.call("admin/review", { body: { id: reviewId, status: "gizli" } });
+check("gizlenen yorum kalkar, ortalama kaybolur", (await anon.call("reviews/public")).data?.count === 2 && (await anon.call("reviews/public")).data?.average === null);
+
+// ---- Deleting an account keeps the sale without personal data and removes the reviews
+const lateSale = (await late.call("customer/records", { body: {} })).data?.purchases?.[0];
+const lateReview = await late.call("customer/review", { body: review({ saleId: lateSale?.id }) });
+await ali.call("admin/review", { body: { id: lateReview.data?.review?.id, status: "yayinda" } });
+await wait(61000); // the sign-up code's resend pause
+await late.call("customer/delete-code", { body: {} });
+await wait(200);
+await late.call("customer/delete", { body: { code: codeIn(lastTo("sonra@ornek.com")) } });
+const kept = (await ali.call("admin/sale&listingId=r2")).data?.sale;
+check("silinen hesabın satışı kalır, kişisel bilgisi boşalır", kept?.number && kept.email === "" && kept.phone === "" && kept.name === "Silinmiş müşteri" && kept.customer === false, JSON.stringify(kept));
+check("silinen hesabın yorumu kalkar", !JSON.stringify((await anon.call("reviews/public")).data).includes("Sonra"));
+
 await smtp.close();
 console.log(failures ? `\n${failures} kontrol başarısız.` : "\nTüm güven kontrolleri geçti.");
 process.exit(failures ? 1 : 0);
