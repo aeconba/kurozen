@@ -22,6 +22,7 @@ require __DIR__ . '/lib/contacts.php';
 require __DIR__ . '/lib/events.php';
 require __DIR__ . '/lib/customer.php';
 require __DIR__ . '/lib/customers-admin.php';
+require __DIR__ . '/lib/trust.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
@@ -29,6 +30,8 @@ $routes = [
         'auth/me' => 'auth_me',
         'admin/customers' => 'admin_customers',
         'admin/customer' => 'admin_customer',
+        'admin/device' => 'admin_device_get',
+        'passport/view' => 'passport_view',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
         'messages/thread' => 'messages_thread',
@@ -86,6 +89,7 @@ $routes = [
         'admin/customer-unban' => 'admin_customer_unban',
         'admin/ip-block' => 'admin_ip_block',
         'admin/ip-unblock' => 'admin_ip_unblock',
+        'admin/device' => 'admin_device_save',
         'customer/logout' => 'customer_logout',
         'customer/records' => 'customer_records',
         'auth/profile' => 'auth_profile',

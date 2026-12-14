@@ -237,6 +237,20 @@ function schema_statements(): array
             KEY by_customer (customer_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
+        // The private side of a listing's device: serial number (normalised in serial_key to find the same device
+        // again), when and from which offer it was bought, notes. Never part of the public listing.
+        "CREATE TABLE IF NOT EXISTS devices (
+            listing_id VARCHAR(64) NOT NULL PRIMARY KEY,
+            serial VARCHAR(64) NOT NULL,
+            serial_key VARCHAR(64) NOT NULL,
+            acquired_at DATE NULL,
+            source_offer_id VARCHAR(64) NULL,
+            notes VARCHAR(500) NOT NULL DEFAULT '',
+            updated_by INT UNSIGNED NULL,
+            updated_at DATETIME NOT NULL,
+            KEY by_serial (serial_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
         // One pending sign-up or sign-in code per address (10 minutes, 5 tries). Only the code's hash is stored;
         // a sign-up keeps the name and number it was asked with until the code is confirmed.
         "CREATE TABLE IF NOT EXISTS email_codes (
@@ -306,7 +320,7 @@ function use_customer_accounts(PDO $pdo): void
     $pdo->exec('DELETE FROM customer_sessions WHERE customer_id IS NULL');
 }
 
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

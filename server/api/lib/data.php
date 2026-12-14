@@ -170,6 +170,9 @@ function customer_record(string $kind, mixed $id, mixed $key, bool $lock = false
 function photo_ids(array $data): array
 {
     $photos = is_array($data['photos'] ?? null) ? $data['photos'] : [];
+    if (is_array($data['inspection']['photos'] ?? null)) {
+        $photos = array_merge($photos, $data['inspection']['photos']);
+    }
     foreach (is_array($data['events'] ?? null) ? $data['events'] : [] as $event) {
         if (is_array($event['photos'] ?? null)) {
             $photos = array_merge($photos, $event['photos']);
@@ -448,6 +451,7 @@ function admin_sync(): array
             }
             if ($kind === 'listing') {
                 $data = clean_listing_attributes($data);
+                $data = clean_listing_trust($data);
                 $data = apply_price_change($current === null ? null : decode_record($current), $data, gmdate('Y-m-d\TH:i:s.v\Z'));
             }
             audit_record_change($kind, $id, $current === null ? null : decode_record($current), $data);
