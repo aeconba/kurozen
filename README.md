@@ -24,7 +24,7 @@ Diğer komutlar:
 | `npm run test:api` | `DB_PASS` ortam değişkeniyle, PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
 | `npm run test:api:account` | `DB_PASS` ile, e-posta ayarlı test sunucusunda müşteri hesabını (kayıt, giriş, kod sınırları, kayıtların hesaba bağlanması) ve **her müşteri bildirim senaryosunun** e-postasını sahte SMTP'ye karşı dener. Yalnızca test veritabanında. |
 | `npm run test:api:customers` | `DB_PASS` ile, e-posta ayarlı test sunucusunda hesap silmeyi, panelin Müşteriler listesini, yasaklamayı ve IP engelini dener. Yalnızca test veritabanında. |
-| `npm run test:api:trust` | `DB_PASS` ile kontrol raporu doğrulamasını, gizli cihaz kaydını (seri no, aynı cihaz uyarısı) ve cihaz pasaportunu dener; seri numarasının herkese açık veriye sızmadığını kontrol eder. Yalnızca test veritabanında. |
+| `npm run test:api:trust` | `DB_PASS` ile kontrol raporu doğrulamasını, gizli cihaz kaydını (seri no, aynı cihaz uyarısı) cihaz pasaportunu, satış kaydını, garanti taleplerini, satış sonrası e-postasını ve alıcı yorumlarını dener; seri numarasının herkese açık veriye sızmadığını kontrol eder. Yalnızca test veritabanında. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
 | `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo doğrulama kodu, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
@@ -415,6 +415,25 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   "Bu cihaz daha önce de bizdeydi" uyarısı çıkar. İlan sayfasındaki "Cihaz geçmişi" yalnızca seri numarasının son 4
   hanesini ve tarihleri (alındı, kontrol edildi, ilana çıktı, satıldı, geri döndü) gösterir; kimsenin kişisel bilgisi yer
   almaz. İlan silinse de cihaz kaydı geçmiş için saklanır.
+- **Satış kaydı ve teslim tutanağı (yalnızca canlı sunucu):** ilan "Satıldı" olarak kaydedilince düzenleyicide
+  "Satış kaydı" bölümü açılır: alıcının adı, telefonu, e-postası, satış fiyatı, teslim tarihi, garanti (1 ay ya da
+  garantisiz), teslimde birlikte yapılanlar (çalışırken gösterildi, rapor incelendi, garanti anlatıldı), aksesuarlar ve
+  panelde kalan not. Her satışa `KZ-S-2026-0001` biçiminde numara verilir. "Teslim tutanağını yazdır" iki imza alanlı,
+  PDF kaydedilebilir bir tutanak açar (seri numarası panelde tam görünür). Satış kaydı sitede hiçbir yerde görünmez.
+- **Satın aldıklarım (Hesabım):** satış kaydındaki e-posta bir hesaba aitse (ya da alıcı o adresle sonradan kayıt
+  olursa) ürün Hesabım'da görünür: kalan garanti günü, "Teslim aldım, bilgiler doğru" onayı, kontrol raporu bağlantısı,
+  "Sorun bildir" (açıklama + en fazla 4 fotoğraf, yalnızca garanti süresinde ve aynı anda tek açık talep) ve
+  "Yorum yaz" (1–5 yıldız + metin, satış başına bir kez).
+- **Garanti talepleri (panel):** `/yonetim/garanti/` sayfasında açık talepler önce gelir; durum (Alındı, İnceleniyor,
+  Onarımda, Değişim yapılacak, Geri alım yapılacak, Garanti kapsamı dışında, Çözüldü) ve alıcıya not seçilip
+  kaydedilince alıcıya e-posta gider ve Hesabım'da görünür. Yeni talep, Ayarlar'daki yönetici bildirimlerine düşer.
+- **Satış sonrası e-postası:** teslimden 7 gün sonra hesabı olan alıcıya bir kez "Ürünün nasıl gidiyor?" e-postası
+  gider (Ayarlar'daki bildirimlerden kapatılabilir). Zamanlanmış görev gerekmez: site trafiği olduğu sürece sunucu en
+  fazla 10 dakikada bir bekleyen işleri yanıttan sonra çalıştırır.
+- **Alıcı yorumları:** yalnızca satış kaydı olan alıcı yorum yazabilir. Yorumlar `/yonetim/yorumlar/` sayfasında
+  onaylanınca ana sayfada ve Hakkımızda'da "Doğrulanmış alım" etiketiyle, adın kısaltılmış hâliyle (örn. "Ayşe K.")
+  görünür. Yönetici yorumu yayımlar ya da gizler ama metnini ve puanını değiştiremez. Ortalama puan ancak 3 yorumdan
+  sonra gösterilir; hiç yorum yoksa bölüm hiç görünmez. Hesap silinince yorumu da silinir.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.
@@ -488,6 +507,10 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
   Kurozen garantisinin kendi süreci olarak anlatır ve 6502 sayılı Kanun'daki seçimlik hakları (bedel indirimi dahil)
   saklı tutar; bu ifadenin de bir hukukçuya gösterilmesi önerilir. İkinci el ürünler için "yenilenmiş" ifadesi
   kullanılmaz (yönetmelik yetkili yenileme merkezi ister).
+- **Satış kayıtları ve yorumlar.** Satış kaydında alıcının adı ve telefonu tutulur; hesap silinince bu bilgiler
+  kayıttan çıkarılır. Satış kayıtlarının (fatura ve vergi mevzuatı açısından) ne kadar süre ve hangi bilgilerle
+  saklanması gerektiği; alıcı yorumlarının yayımlanması için aydınlatma metnindeki ifadenin yeterli olup olmadığı
+  (yorum isteğe bağlıdır, ad kısaltılır) kontrol edilmeli.
 - **Bireylerden alım.** Kişilerden cihaz alırken mülkiyet / çalıntı kontrolü için hangi belgelerin isteneceği ve
   alım sözleşmesi.
 - **Sitedeki işletme ifadeleri.** Şu ifadelerin işletmenin gerçek uygulamasıyla uyumlu olduğunu onaylayın:

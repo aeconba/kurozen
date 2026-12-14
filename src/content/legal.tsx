@@ -56,6 +56,13 @@ const kvkk = (
         fiyat.
       </li>
       <li>
+        <strong>Satış ve garanti kayıtları:</strong> Kurozen&apos;den ürün aldığında teslimde tutulan satış kaydı (adın soyadın,
+        telefon numaran, varsa e-posta adresin, ürün, satış fiyatı, teslim tarihi, teslim edilen aksesuarlar, teslimde
+        birlikte yapılan kontroller ve garanti süresi) ve teslimi onayladığın zaman; garanti süresinde bildirdiğin sorunun
+        açıklaması, eklediğin fotoğraflar, talebin durumu ve sana yazdığımız yanıtlar; yorum yazarsan puanın, yorumun ve
+        adının kısaltılmış hâli (örneğin &ldquo;Ayşe K.&rdquo;).
+      </li>
+      <li>
         <strong>Görsel kayıtlar:</strong> teklif için yüklediğin cihaz fotoğrafları. Fotoğraflarda yüzünün, adresinin ya da
         fatura üzerindeki kişisel bilgilerin görünmemesine dikkat etmeni rica ederiz.
       </li>
@@ -93,6 +100,8 @@ const kvkk = (
       <li>&ldquo;Bana sistem topla&rdquo; talebine uygun bir sistem önerisi hazırlanması ve önerinin sana iletilmesi,</li>
       <li>Takaslı tekliflerde seçtiğin ilanla aradaki farkın hesaplanması,</li>
       <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde ya da ilan satıldığında hesabındaki e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında ya da ilan satılınca bu kayıt silinir),</li>
+      <li>Satışın ve teslimin kayıt altına alınması, teslim tutanağının hazırlanması, satın aldığın ürünün Hesabım sayfanda gösterilmesi, garanti taleplerinin değerlendirilip sonuçlandırılması ve teslimden yaklaşık bir hafta sonra ürünün nasıl gittiğini soran tek bir bilgilendirme e-postası gönderilmesi,</li>
+      <li>Yorum yazarsan, onaylandıktan sonra yorumunun puanı, metni, adının kısaltılmış hâli ve aldığın ürünün adıyla sitede &ldquo;Doğrulanmış alım&rdquo; olarak yayımlanması (yorum yazmak isteğe bağlıdır; yayımlanmasını istemezsen bize yazman yeterli),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
@@ -138,8 +147,8 @@ const kvkk = (
     <p>
       <strong>Hesabını silme:</strong> hesabını istediğin zaman Hesabım sayfasındaki &ldquo;Hesabımı kalıcı olarak
       sil&rdquo; düğmesiyle, e-posta adresine gönderilen kodla silebilirsin. Silindiğinde adın, e-posta adresin, telefon
-      numaran, oturumların ve fiyat alarmların silinir. Gönderdiğin teklifler ve talepler, alım satım sürecinin kaydı
-      olarak adın ve numaran olmadan kalır. Hesabın yasaklanmışsa e-posta ve telefon özetleri yasak listesinde kalabilir.
+      numaran, oturumların, fiyat alarmların ve yazdığın yorumlar silinir. Gönderdiğin teklifler, talepler, satış ve
+      garanti kayıtları alım satım sürecinin kaydı olarak adın, numaran ve e-posta adresin olmadan kalır. Hesabın yasaklanmışsa e-posta ve telefon özetleri yasak listesinde kalabilir.
     </p>
 
     <h2>8. Hakların</h2>
