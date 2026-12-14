@@ -284,6 +284,8 @@ function customer_verify(): array
         $customer = customer_by_email($email);
         if ($customer === null && $row['purpose'] === 'register') {
             $payload = json_decode((string) $row['payload'], true);
+            // The number may have been banned after this code was mailed.
+            refuse_banned(null, (string) ($payload['phone'] ?? ''));
             $pdo->prepare('INSERT INTO customers (email, name, phone, created_at) VALUES (?, ?, ?, ?)')
                 ->execute([$email, (string) ($payload['name'] ?? ''), (string) ($payload['phone'] ?? ''), now_utc()]);
             $customer = customer_by_email($email);
@@ -435,6 +437,9 @@ function customer_profile(): array
     $in = input();
     $name = account_name($in['name'] ?? null);
     $phone = loose_phone($in['phone'] ?? null);
+    if ($phone !== (string) $customer['phone'] && is_banned(null, $phone)) {
+        throw new HttpError(403, 'Bu telefon numarası kullanılamıyor.');
+    }
     db()->prepare('UPDATE customers SET name = ?, phone = ? WHERE id = ?')->execute([$name, $phone, $customer['id']]);
     if (is_bool($in['notify'] ?? null)) {
         db()->prepare('UPDATE contacts SET unsubscribed_at = ? WHERE id = ?')

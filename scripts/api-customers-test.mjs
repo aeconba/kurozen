@@ -183,12 +183,25 @@ const GONE = "silinecek@ornek.com";
   check("detayda ilgi ve alarm geçmişi", JSON.stringify(kinds) === JSON.stringify(["alert", "interest"]) && detail.records.every((r) => r.title === listing.title), JSON.stringify(detail?.records));
   check("bilinmeyen müşteri 404", (await ali.call("admin/customer&id=99999")).status === 404);
 
+  // Started before the ban: a sign-up with the buyer's number (code already mailed) and another account.
+  const pending = browser();
+  await pending.call("customer/register", { body: { name: "Bekleyen Kişi", email: "bekleyen@ornek.com", phone: "0534 111 22 33", terms: true } });
+  await wait(200);
+  const pendingCode = codeIn(lastTo("bekleyen@ornek.com"));
+  const other = await signUp("diger@ornek.com", "Diğer Kişi", "0538 777 88 99");
+
   const banned = await ali.call("admin/customer-ban", { body: { id: row?.id } });
   check("yasaklanan müşteri 'banned' olur", banned.data?.customer?.status === "banned", JSON.stringify(banned.data));
   check("yasaklananın açık oturumu biter", (await buyer.call("customer/me")).data?.customer === null);
   check("yasaklı adresle giriş istenemez", (await browser().call("customer/login", { body: { email: BUYER } })).status === 403);
   const sameNumber = await browser().call("customer/register", { body: { name: "Başka Ad", email: "baska@ornek.com", phone: "+90 534 111 22 33", terms: true } });
   check("yasaklı numarayla başka adresle kayıt olunamaz", sameNumber.status === 403, JSON.stringify(sameNumber));
+  const late = await pending.call("customer/verify", { body: { email: "bekleyen@ornek.com", code: pendingCode } });
+  check("yasaktan önce istenen kayıt kodu yasaklı numarayla hesap açmaz", late.status === 403, JSON.stringify(late));
+  const swap = await other.call("customer/profile", { body: { name: "Diğer Kişi", phone: "+90 534 111 22 33" } });
+  check("profilde telefon yasaklı numarayla değiştirilemez", swap.status === 403, JSON.stringify(swap));
+  const keep = await other.call("customer/profile", { body: { name: "Diğer Kişi Yeni", phone: "0538 777 88 99" } });
+  check("kendi numarasıyla profil kaydı sürer", keep.status === 200 && keep.data?.customer?.phone === "5387778899", JSON.stringify(keep));
   check("sayaçta yasaklı 1", (await ali.call("admin/customers")).data?.counts?.banned === 1);
   const unbanned = await ali.call("admin/customer-unban", { body: { id: row?.id } });
   check("yasak kalkınca durum 'active'", unbanned.data?.customer?.status === "active");
