@@ -7,6 +7,7 @@ import { mutateDb, useDb } from "@/lib/client-store";
 import { BUILD_PROPOSAL_LISTINGS, BUILD_PROPOSAL_MAX, deleteBuildRequest, fold, setBuildHandled, setBuildProposal } from "@/lib/domain";
 import { buildUsageLabels, formatDateTime, formatPrice } from "@/lib/labels";
 import type { BuildRequest, Listing } from "@/lib/types";
+import { CompatibilityPanel } from "../builds/compatibility-panel";
 import { Badge } from "../ui/badge";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -125,6 +126,8 @@ const ProposalEditor = ({ build, listings, onDone }: { build: BuildRequest; list
           </ul>
         )}
       </fieldset>
+
+      <CompatibilityPanel parts={picked.flatMap((pickedId) => listings.filter((listing) => listing.id === pickedId))} className="bg-canvas" />
 
       <p className="text-xs leading-relaxed text-subtle">
         Öneri müşterinin talep sayfasında görünür. SMS ya da e-posta bildirimi açıksa ve müşteri buna izin verdiyse haber gider.

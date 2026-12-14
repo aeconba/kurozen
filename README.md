@@ -442,6 +442,15 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   aralığı (ortadaki yarı, 500 ₺'ye yuvarlı) çıkar. Kaç alışa dayandığı, tekil fiyat, tarih ya da teklif bilgisi
   gösterilmez ve işlemciye göre daraltılmaz; böylece bir satıcıya ödenen fiyat, sonuçlar karşılaştırılarak
   çıkarılamaz. "Kesin teklif değildir" yazar. Veri yoksa hiçbir şey gösterilmez; dışarıdan fiyat alınmaz.
+- **Uyumluluk (Sistem topla):** yönetici öneriye ilan seçerken ve müşteri öneriyi açtığında "Uyumluluk" bölümü
+  parçaları ilan bilgilerinden kontrol eder: işlemci–anakart soketi, RAM–anakart bellek tipi, ekran kartı–güç kaynağı
+  (yalnızca tablodaki kartlar için üreticinin önerdiği en az güç; `src/lib/compatibility.ts`), anakart–kasa boyutu,
+  soğutucu–soket. İlanda bilgi yoksa ya da "Diğer" seçiliyse tahmin edilmez, "Kontrol edilemedi" yazar. Karşılaştırılacak
+  iki parça yoksa bölüm hiç görünmez. Doğru sonuç için parça ilanlarında soket, bellek tipi, güç, form faktörü gibi
+  ayrıntıları doldur.
+- **Takasla yükselt:** yayındaki her ilanda "Takasla yükselt" bağlantısı teklif formunu o ilan takas için seçili
+  açar (`/teklif-olustur/?takas=<ilan>`); satılmış ya da bilinmeyen ilan yok sayılır. Sistem önerisi sayfasında da
+  "Eski sistemini teklif et" bağlantısı var.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.

@@ -650,7 +650,7 @@ export const proposalListings = (db: Db, build: BuildRequest): BuildProposalList
   return (build.proposal?.listingIds ?? []).flatMap((id) => {
     const listing = db.listings.find((item) => item.id === id);
     if (!listing || !["yayinda", "rezerve", "satildi"].includes(listing.status)) return [];
-    return [{ id: listing.id, title: listing.title, price: listing.price, status: listing.status }];
+    return [{ id: listing.id, title: listing.title, price: listing.price, status: listing.status, category: listing.category, attributes: listing.attributes }];
   });
 };
 

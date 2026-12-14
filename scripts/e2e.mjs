@@ -427,6 +427,24 @@ await step("Takaslı teklif: ilan seçilir, fiyat teklifinden sonra fark görün
   await shot("takas-satici", page.getByRole("region", { name: "Takas" }));
 });
 
+await step("Takasla yükselt: ilandan teklif formuna, ilan takas için seçili gelir", async () => {
+  await go("/ilan/?id=ornek-rtx-3070");
+  await page.getByRole("link", { name: "Takasla yükselt" }).click();
+  await page.waitForURL(/\/teklif-olustur\/\?takas=ornek-rtx-3070/);
+  const wants = page.getByRole("checkbox", { name: "Bir ilanla takas etmek istiyorum" });
+  await expectVisible(page.getByText(/NVIDIA GeForce RTX 3070 8 GB ilanıyla takas/));
+  if (!(await wants.isChecked())) throw new Error("takas kutusu işaretli gelmedi");
+  if ((await page.getByLabel("Takas istediğin ilan").inputValue()) !== "ornek-rtx-3070") throw new Error("takas ilanı seçili gelmedi");
+  await shot("takasla-yukselt", page.getByRole("group", { name: "Takas" }));
+  await wants.uncheck();
+  await page.waitForTimeout(800); // the draft (with the box unticked) is saved after a short pause
+  // An unknown or sold listing in the address is ignored.
+  await go("/teklif-olustur/?takas=boyle-bir-ilan-yok");
+  await expectVisible(wants);
+  if (await wants.isChecked()) throw new Error("bilinmeyen ilanla takas seçildi");
+  if (await page.getByText(/ilanıyla takas/).count()) throw new Error("bilinmeyen ilan için takas notu");
+});
+
 await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
   await go("/yonetim/ilan/");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
@@ -508,8 +526,9 @@ await step("Kontrol raporu yazdırılabilir sayfada QR ile açılır; garanti sa
   await go("/ilanlar/?ozellik=raporlu");
   await expectVisible(page.getByText("Üretici garantisi devam ediyor").first());
   await expectVisible(page.locator("article", { hasText: LISTING }).first());
-  const cards = await page.locator("main article").count();
-  const reported = await page.locator("main article", { hasText: "Kontrol raporlu" }).count();
+  // Results only: "Son baktıkların" below them lists any listing seen before.
+  const cards = await page.locator("main article:not(section[aria-labelledby='son-bakilanlar'] article)").count();
+  const reported = await page.locator("main article:not(section[aria-labelledby='son-bakilanlar'] article)", { hasText: "Kontrol raporlu" }).count();
   if (cards !== reported) throw new Error(`rapor filtresi raporsuz ilan gösterdi (${reported}/${cards})`);
 });
 
@@ -746,9 +765,12 @@ await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi
   await expectVisible(card.getByText("₺30.000"));
   await card.getByRole("button", { name: "Öneri yaz" }).click();
   await card.getByLabel("Öneri metni").fill("Bütçene uygun bir oyun sistemi.\nİlk ilan işlemci için.");
-  const pick = card.getByRole("checkbox", { name: / · ₺/ }).first();
-  const picked = ((await pick.getAttribute("aria-label")) ?? "").split(" · ")[0];
-  await pick.check();
+  const picked = "NVIDIA GeForce RTX 3070 8 GB";
+  await card.getByRole("checkbox", { name: new RegExp(`^${picked} · ₺`) }).check();
+  // The samples on sale have no pair to compare (no motherboard, power supply, case or cooler): no panel.
+  await card.getByRole("checkbox", { name: /^Intel Core i5-12400F \(kutulu\) · ₺/ }).check();
+  await card.getByRole("checkbox", { name: /^32 GB \(2×16\) DDR4/ }).check();
+  if (await card.getByRole("heading", { name: "Uyumluluk" }).count()) throw new Error("karşılaştırılacak parça yokken uyumluluk paneli");
   await card.getByRole("button", { name: "Öneriyi gönder" }).click();
   await expectVisible(card.getByText("Öneri gönderildi"));
 
@@ -758,6 +780,7 @@ await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi
   await expectVisible(page.getByText("Bütçene uygun bir oyun sistemi."));
   await expectVisible(page.getByText("İlk ilan işlemci için."));
   await expectVisible(page.getByRole("link", { name: picked }));
+  if (!/\/teklif-olustur\/$/.test((await page.getByRole("link", { name: "Eski sistemini teklif et" }).getAttribute("href")) ?? "")) throw new Error("eski sistem bağlantısı yanlış");
 });
 
 await step("Ana sayfa: öne çıkan ilanlar hizmetlerden önce, SSS güncel", async () => {

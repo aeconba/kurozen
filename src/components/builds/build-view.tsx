@@ -13,6 +13,7 @@ import { refreshServerDb } from "@/lib/server-db";
 import { useAccountsEnabled } from "@/lib/server-config";
 import type { BuildRequest } from "@/lib/types";
 import { TrackingLink } from "../offers/tracking-link";
+import { CompatibilityPanel } from "./compatibility-panel";
 import { Badge } from "../ui/badge";
 import { ButtonLink } from "../ui/button";
 import { EmptyState, LoadingBlock } from "../ui/states";
@@ -111,6 +112,9 @@ export const BuildView = ({ session }: { session: Session | null }) => {
                   ))}
                 </ul>
               )}
+              <CompatibilityPanel
+                parts={listings.flatMap((listing) => (listing.category ? [{ id: listing.id, title: listing.title, category: listing.category, attributes: listing.attributes }] : []))}
+              />
               <p className="text-xs text-subtle">Öneri tarihi: {formatDate(build.proposal.at)}. Sorun olursa bize yaz; birlikte netleştiririz.</p>
             </div>
           ) : (
@@ -125,6 +129,12 @@ export const BuildView = ({ session }: { session: Session | null }) => {
             Talebin
           </h2>
           <Summary build={build} />
+          <p className="text-sm text-muted">
+            Eski sistemin ya da parçaların varsa yeni sistemin fiyatından düşebiliriz:{" "}
+            <Link href="/teklif-olustur/" className="font-semibold text-fg underline underline-offset-4">
+              Eski sistemini teklif et
+            </Link>
+          </p>
           {ownKey && <TrackingLink id={build.id} secret={ownKey} kind="build" compact />}
         </section>
       </div>

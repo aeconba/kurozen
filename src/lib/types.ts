@@ -208,7 +208,15 @@ export type BuildUsage = "oyun" | "yayin" | "ofis" | "tasarim" | "yazilim" | "di
 export type BuildProposal = { text: string; listingIds: string[]; at: string };
 
 /** A listing in a proposal as the customer sees it now (sold ones stay with a label, removed ones drop out). */
-export type BuildProposalListing = { id: string; title: string; price: number; status: ListingStatus };
+export type BuildProposalListing = {
+  id: string;
+  title: string;
+  price: number;
+  status: ListingStatus;
+  /** For the compatibility check (src/lib/compatibility.ts); older servers send neither. */
+  category?: ListingCategory;
+  attributes?: Record<string, string | number | boolean>;
+};
 
 export type BuildRequest = {
   id: string;

@@ -592,13 +592,30 @@ await step("Sistem topla: takip bağlantısı başka cihazda açılır, anahtars
   await shotBoth(admin.page, "yonetim-sistem", admin.page.locator("article", { hasText: "Yayıncı Kişi" }));
 });
 
-await step("Sistem topla: yönetici öneri yazar, müşteri öneriyi ve ilanı görür", async () => {
+await step("Sistem topla: yönetici öneri yazar, uyumsuzluğu görür; müşteri öneriyi, ilanı ve uyumluluğu görür", async () => {
+  // Two parts that do not fit (AM4 processor, AM5 motherboard), removed again at the end of the step.
+  const at = new Date().toISOString();
+  const part = (id, title, category, attributes) => ({
+    id, title, category, condition: "iyi", price: 5000, summary: "", brand: "", hasBox: false, description: "", specs: [], photos: [],
+    status: "yayinda", featured: false, isSample: false, createdAt: at, updatedAt: at, soldAt: null, attributes,
+  });
+  const compatParts = [part("uyum_cpu", "Uyum Testi Ryzen 5 5600", "islemci", { socket: "AM4" }), part("uyum_board", "Uyum Testi B650 anakart", "anakart", { socket: "AM5", memoryType: "DDR5" })];
+  const sync = (changes) => admin.page.evaluate((body) =>
+    fetch("/api/?r=admin/sync", { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(body) }).then((r) => r.status), { changes });
+  const added = await sync(compatParts.map((data) => ({ kind: "listing", id: data.id, op: "put", base: null, data })));
+  if (added !== 200) throw new Error(`uyum ilanları yazılamadı: ${added}`);
+  await admin.go("/yonetim/sistem/");
+
   const card = admin.page.locator("article", { hasText: "Yayıncı Kişi" });
   await card.getByRole("button", { name: "Öneri yaz" }).click();
   await card.getByLabel("Öneri metni").fill("Yayın için dengeli bir sistem.\nEkran kartı bu ilandan.");
-  const pick = card.getByRole("checkbox", { name: / · ₺/ }).first();
+  const pick = card.getByRole("checkbox", { name: /^(?!Uyum Testi).* · ₺/ }).first();
   const picked = ((await pick.getAttribute("aria-label")) ?? "").split(" · ")[0];
   await pick.check();
+  for (const item of compatParts) await card.getByRole("checkbox", { name: new RegExp(`^${item.title} · ₺`) }).check();
+  const compat = card.locator("section", { has: admin.page.getByRole("heading", { name: "Uyumluluk" }) });
+  await visible(compat.getByText("1 uyumsuzluk var"));
+  await visible(compat.getByText(/İşlemci AM4, anakart AM5\./));
   await shotBoth(admin.page, "yonetim-sistem-oneri", card);
   await card.getByRole("button", { name: "Öneriyi gönder" }).click();
   await saved(admin.page);
@@ -608,8 +625,16 @@ await step("Sistem topla: yönetici öneri yazar, müşteri öneriyi ve ilanı g
   await go(buildLinkPath);
   await visible(page.getByText("Yayın için dengeli bir sistem."));
   await visible(page.getByRole("link", { name: picked }));
+  const shown = page.locator("section", { has: page.getByRole("heading", { name: "Uyumluluk" }) });
+  await visible(shown.getByText("Uyumsuz.", { exact: true }));
+  await visible(shown.getByText(/İşlemci AM4, anakart AM5\./));
+  await visible(page.getByRole("link", { name: "Eski sistemini teklif et" }));
   await shotBoth(page, "sistem-oneri", page.locator("main"));
   await context.close();
+
+  const versions = await admin.page.evaluate(() => fetch("/api/?r=admin/snapshot", { headers: { "x-kurozen": "1" } }).then((r) => r.json()).then((data) => data.versions));
+  const removed = await sync(compatParts.map((data) => ({ kind: "listing", id: data.id, op: "delete", base: versions[`listing:${data.id}`] })));
+  if (removed !== 200) throw new Error(`uyum ilanları silinemedi: ${removed}`);
 });
 
 await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırılır, alıcı Satın aldıklarım'da onaylar", async () => {

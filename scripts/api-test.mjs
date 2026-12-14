@@ -460,7 +460,11 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
 
   const now = new Date().toISOString();
   const part = (suffix, title, price) => ({ ...listing, id: `ilan_oneri_${suffix}`, title, price, photos: [], status: "yayinda", createdAt: now, updatedAt: now });
-  const parts = [part("a", "Ryzen 5 7600", 7000), part("b", "RTX 4060 Ti", 15000), part("c", "B650 anakart", 5000)];
+  const parts = [
+    { ...part("a", "Ryzen 5 7600", 7000), category: "islemci", attributes: { socket: "AM5", cores: 6 } },
+    { ...part("b", "RTX 4060 Ti", 15000), attributes: { gpuModel: "RTX 4060 Ti", vramGb: 8 } },
+    { ...part("c", "B650 anakart", 5000), category: "anakart", attributes: { socket: "AM5", memoryType: "DDR5", chipset: "B650" } },
+  ];
   await ali.call("admin/sync", { body: { changes: parts.map((data) => ({ kind: "listing", id: data.id, op: "put", base: null, data })) } });
   let snap = (await ali.call("admin/snapshot")).data;
   const stored = snap.builds?.find((item) => item.id === id);
@@ -481,10 +485,10 @@ check("geçersiz telefon reddedilir", (await outsider.call("interests/create", {
   });
   const view = (await buyer.call("customer/records", { body: { builds: [{ id, key: made.data.key }] } })).data.builds[0];
   check(
-    "öneride satılan ilan 'satildi' görünür, kaldırılan hiç görünmez",
+    "öneride satılan ilan 'satildi' görünür, kaldırılan hiç görünmez; uyumluluk için yalnızca gereken bilgiler gelir",
     view?.proposal?.text === "Bütçene uygun bir oyun sistemi." && JSON.stringify(view.proposal.listings) === JSON.stringify([
-      { id: parts[0].id, title: "Ryzen 5 7600", price: 7000, status: "yayinda" },
-      { id: parts[1].id, title: "RTX 4060 Ti", price: 15000, status: "satildi" },
+      { id: parts[0].id, title: "Ryzen 5 7600", price: 7000, status: "yayinda", category: "islemci", attributes: { socket: "AM5" } },
+      { id: parts[1].id, title: "RTX 4060 Ti", price: 15000, status: "satildi", category: "ekran-karti", attributes: { gpuModel: "RTX 4060 Ti" } },
     ]),
     JSON.stringify(view?.proposal),
   );
@@ -547,7 +551,9 @@ const setup2fa = await ali.call("auth/2fa/setup", { body: {} });
 check("2 adımlı kurulum anahtar ve QR adresi verir", setup2fa.status === 200 && /^otpauth:\/\/totp\//.test(setup2fa.data.uri));
 const secret = setup2fa.data.secret;
 check("yanlış kodla 2 adımlı açılmaz", (await ali.call("auth/2fa/enable", { body: { code: "000000" === totp(secret) ? "111111" : "000000" } })).status === 422);
-const enabled = await ali.call("auth/2fa/enable", { body: { code: totp(secret) } });
+// Kept: the reuse check below must send this exact code even if the 30-second window has rolled over since.
+const enableCode = totp(secret);
+const enabled = await ali.call("auth/2fa/enable", { body: { code: enableCode } });
 check("doğru kodla 2 adımlı açılır, 8 yedek kod gelir", enabled.status === 200 && enabled.data.user.twoFactor === true && enabled.data.backupCodes.length === 8);
 check("açan yöneticinin oturumu sürer", (await ali.call("auth/me")).data.user?.twoFactor === true);
 check("kullanıcı listesinde 2 adımlı görünür", (await ali.call("users/list")).data.users.some((u) => u.username === "alierenconba" && u.twoFactor));
@@ -558,7 +564,7 @@ const ali2 = browser();
 const step1 = await ali2.call("auth/login", { body: { username: "alierenconba", password: "AliYeniSifre-2027" } });
 check("şifre doğruysa kod istenir, oturum açılmaz", step1.status === 200 && step1.data.twoFactor === true && !step1.data.user);
 check("kod girilmeden panel kapalı", (await ali2.call("admin/snapshot")).status === 401 && (await ali2.call("auth/me")).data.user === null);
-check("açarken kullanılan kod tekrar kullanılamaz", (await ali2.call("auth/2fa/verify", { body: { code: totp(secret) } })).status === 422);
+check("açarken kullanılan kod tekrar kullanılamaz", (await ali2.call("auth/2fa/verify", { body: { code: enableCode } })).status === 422);
 const verified2 = await ali2.call("auth/2fa/verify", { body: { code: totp(secret, 1) } });
 check("sonraki kodla giriş tamamlanır", verified2.status === 200 && (await ali2.call("auth/me")).data.user?.username === "alierenconba");
 

@@ -75,6 +75,9 @@ function build_target(array $build): array
     ];
 }
 
+/** The listing details src/lib/compatibility.ts reads; the customer's build page checks the proposal with them. */
+const BUILD_COMPAT_ATTRIBUTES = ['socket', 'memoryType', 'psuWatt', 'formFactor', 'caseForm', 'amdSupport', 'intelSupport', 'gpuModel'];
+
 /** What the customer sees: no number, no admin fields; the proposal's listings as they are now. */
 function customer_build_view(array $build): array
 {
@@ -88,11 +91,14 @@ function customer_build_view(array $build): array
             if ($listing === null || !in_array($listing['status'] ?? '', BUILD_VISIBLE_STATUSES, true)) {
                 continue;
             }
+            $attributes = array_intersect_key(is_array($listing['attributes'] ?? null) ? $listing['attributes'] : [], array_flip(BUILD_COMPAT_ATTRIBUTES));
             $listings[] = [
                 'id' => $listingId,
                 'title' => (string) ($listing['title'] ?? ''),
                 'price' => (int) round(listing_price($listing) ?? 0),
                 'status' => (string) $listing['status'],
+                'category' => (string) ($listing['category'] ?? ''),
+                'attributes' => (object) $attributes,
             ];
         }
         $view['proposal'] = ['text' => (string) ($proposal['text'] ?? ''), 'at' => (string) ($proposal['at'] ?? ''), 'listings' => $listings];

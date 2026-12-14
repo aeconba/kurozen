@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { NewOfferView } from "@/components/offers/new-offer-view";
 import { Container, PageHeader } from "@/components/section";
 import { pageMeta } from "@/lib/seo";
@@ -18,7 +19,10 @@ export default function NewOfferPage() {
         bağlı&rdquo; olarak işaretli.
       </PageHeader>
       <div className="pt-10">
-        <NewOfferView />
+        {/* The form reads ?takas= ("Takasla yükselt" on a listing). */}
+        <Suspense>
+          <NewOfferView />
+        </Suspense>
       </div>
     </Container>
   );

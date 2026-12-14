@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeftRight,
   ArrowRight,
   CalendarDays,
   Check,
@@ -294,6 +295,18 @@ export const ListingDetail = () => {
                     )}
                   </div>
                 </div>
+              )}
+
+              {listing.status === "yayinda" && (
+                <p className="mt-3 flex items-start gap-2 text-sm text-muted">
+                  <ArrowLeftRight className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
+                  <span>
+                    Elindeki sistemi ya da parçayı ver, farkı öde:{" "}
+                    <Link href={`/teklif-olustur/?takas=${encodeURIComponent(listing.id)}`} className="font-semibold text-fg underline underline-offset-4">
+                      Takasla yükselt
+                    </Link>
+                  </span>
+                </p>
               )}
 
               <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">

@@ -2,6 +2,7 @@
 
 import { ArrowLeft, CheckCircle2, Pencil } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { mutateDb, OFFER_DRAFT_KEY, useDb, type Session } from "@/lib/client-store";
 import { createOffer, newId } from "@/lib/domain";
@@ -88,6 +89,14 @@ export const OfferForm = ({ session }: { session: Session }) => {
   const tradeListing = tradeChoice.wanted ? tradeListings.find((listing) => listing.id === tradeChoice.listingId) : undefined;
   const trade: OfferTrade | null = tradeListing ? { listingId: tradeListing.id, listingTitle: tradeListing.title, listingPrice: tradeListing.price } : null;
   const tradeError = tradeChoice.wanted && !tradeListing ? "Takas için bir ilan seç." : undefined;
+  // "Takasla yükselt" on a listing opens /teklif-olustur/?takas=<id>: that listing is picked once it is known to be
+  // on sale. An unknown or sold one is ignored.
+  const askedTrade = useSearchParams().get("takas");
+  const askedListing = askedTrade ? tradeListings.find((listing) => listing.id === askedTrade) : undefined;
+  const askedId = askedListing?.id;
+  useEffect(() => {
+    if (askedId) setTradeChoice({ wanted: true, listingId: askedId });
+  }, [askedId]);
   const [restored, setRestored] = useState(Boolean(initialDraft && (initialDraft.fields.title || initialDraft.photos.length)));
   const [touched, setTouched] = useState<Partial<Record<keyof OfferFieldErrors, boolean>>>({});
   const [attempted, setAttempted] = useState(false);
@@ -347,6 +356,13 @@ export const OfferForm = ({ session }: { session: Session }) => {
           <button type="button" onClick={() => setConfirmClear(true)} className="font-semibold underline underline-offset-2">
             Taslağı sil
           </button>
+        </Notice>
+      )}
+
+      {askedListing && tradeListing?.id === askedListing.id && (
+        <Notice tone="info" title={`${askedListing.title} ilanıyla takas`}>
+          Sistemini ya da parçanı anlat, fotoğrafları ekle. Fiyat teklifimizden sonra aradaki farkı görürsün; takas
+          seçimini en alttaki &ldquo;Takas&rdquo; bölümünden değiştirebilirsin.
         </Notice>
       )}
 
