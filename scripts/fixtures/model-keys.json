@@ -1,0 +1,22 @@
+[
+  ["MSI RTX 3060 Ventus 12GB", "rtx 3060"],
+  ["rtx3060ti", "rtx 3060 ti"],
+  ["NVIDIA GeForce RTX 3060 Ti 8 GB", "rtx 3060 ti"],
+  ["RTX 4070 SUPER", "rtx 4070 super"],
+  ["RTX 4070 Ti Super", "rtx 4070 ti super"],
+  ["Sapphire RX 6700 XT 12GB", "rx 6700 xt"],
+  ["Radeon RX 6700", "rx 6700"],
+  ["RX 7900 XTX", "rx 7900 xtx"],
+  ["GTX 1660 Super", "gtx 1660 super"],
+  ["GTX 1050 Ti", "gtx 1050 ti"],
+  ["Intel Arc A770 16GB", "arc a770"],
+  ["Intel Core i5-12400F", "i5-12400f"],
+  ["i5 12400", "i5-12400"],
+  ["Core i7 9700K", "i7-9700k"],
+  ["AMD Ryzen 5 5600X", "ryzen 5 5600x"],
+  ["Ryzen 7 7800X3D", "ryzen 7 7800x3d"],
+  ["ryzen 5 3600", "ryzen 5 3600"],
+  ["yok", null],
+  ["dahili", null],
+  ["", null]
+]

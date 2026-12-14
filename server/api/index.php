@@ -26,6 +26,7 @@ require __DIR__ . '/lib/trust.php';
 require __DIR__ . '/lib/sales.php';
 require __DIR__ . '/lib/aftersale.php';
 require __DIR__ . '/lib/reviews.php';
+require __DIR__ . '/lib/pricing.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
@@ -40,6 +41,7 @@ $routes = [
         'admin/issues' => 'admin_issues',
         'admin/reviews' => 'admin_reviews',
         'reviews/public' => 'reviews_public',
+        'valuation' => 'valuation',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
         'messages/thread' => 'messages_thread',

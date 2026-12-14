@@ -7,6 +7,7 @@
  *
  * Never point this at the live site: it runs setup and writes records.
  */
+import { readFileSync } from "node:fs";
 import { decodeParts, decodeSubject, startFakeSmtp } from "./fake-smtp.mjs";
 
 const BASE = process.env.API_BASE ?? "http://127.0.0.1:8090/api";
@@ -275,6 +276,37 @@ const three = (await anon.call("reviews/public")).data;
 check("3 yayımlanmış yorumda ortalama", three?.count === 3 && three?.average === 4, JSON.stringify(three));
 await ali.call("admin/review", { body: { id: reviewId, status: "gizli" } });
 check("gizlenen yorum kalkar, ortalama kaybolur", (await anon.call("reviews/public")).data?.count === 2 && (await anon.call("reviews/public")).data?.average === null);
+
+// ---- Pre-valuation from what Kurozen paid (accepted offers, last 365 days, at least three)
+const vectors = JSON.parse(readFileSync(new URL("./fixtures/model-keys.json", import.meta.url), "utf8"));
+const keyCheck = await anon.call(`valuation&keys=${encodeURIComponent(JSON.stringify(vectors.map(([text]) => text)))}`);
+const wrongKeys = vectors.filter(([, key], i) => keyCheck.data?.keys?.[i] !== key);
+check("PHP model anahtarları TS ile aynı", keyCheck.status === 200 && wrongKeys.length === 0, JSON.stringify(wrongKeys));
+const offerAt = (daysBack) => new Date(Date.now() - daysBack * 86400000).toISOString();
+const paid = (id, gpu, cpu, price, status = "kabul-edildi", daysBack = 10) =>
+  sync("offer", id, {
+    id, number: `KZ-T-${id}`, ownerPhone: "", createdAt: offerAt(daysBack + 2), updatedAt: offerAt(daysBack), status,
+    fields: { title: "Oyun PC", cpu, gpu, ram: "16 GB", storage: "", motherboard: "", psu: "", caseAndOther: "", usage: "", knownIssues: "",
+      hasBox: false, hasInvoice: false, accessories: "", expectedPrice: "", description: "" },
+    photos: [], quotedPrice: price, events: [], isSample: false,
+  });
+const value = async (gpu, cpu = "") => (await anon.call(`valuation&gpu=${encodeURIComponent(gpu)}&cpu=${encodeURIComponent(cpu)}`)).data;
+await paid("v1", "MSI RTX 3060 12GB", "Ryzen 5 5600", 14000);
+await paid("v2", "RTX 3060", "i5-12400F", 15000);
+check("iki kayıtla ön değerleme yok", (await value("Asus RTX 3060 Dual")).range === null);
+await paid("v3", "Gigabyte RTX3060 Eagle", "Ryzen 5 3600", 13000);
+await paid("v4", "RTX 3060 Ti", "Ryzen 5 5600", 19000);
+await paid("v5", "RTX 3060", "Ryzen 5 5600", 99000, "reddedildi");
+await paid("v6", "RTX 3060", "Ryzen 5 5600", 1000, "kabul-edildi", 400);
+const v3060 = await value("Asus RTX 3060 Dual", "Ryzen 7 5800X");
+check("3 kabul edilmiş alışla aralık (3060 Ti, reddedilen ve eski hariç)",
+  v3060?.range?.count === 3 && v3060.range.low === 13500 && v3060.range.high === 14500 && v3060.basis === "gpu", JSON.stringify(v3060));
+check("ön değerleme tekil kayıt sızdırmaz", !/KZ-T-|v1|createdAt|ownerPhone/.test(JSON.stringify(v3060)));
+check("anlamsız girişte boş sonuç", (await value("yok", "")).range === null);
+await paid("v7", "RTX 3060", "AMD Ryzen 5 5600", 16000);
+await paid("v8", "RTX 3060 12 GB", "Ryzen 5 5600", 15500);
+const both = await value("RTX 3060", "Ryzen 5 5600");
+check("GPU + işlemci eşleşen 3 kayıt varsa onlar", both?.basis === "gpu+cpu" && both?.range?.count === 3, JSON.stringify(both));
 
 // ---- Deleting an account keeps the sale without personal data and removes the reviews
 const lateSale = (await late.call("customer/records", { body: {} })).data?.purchases?.[0];
