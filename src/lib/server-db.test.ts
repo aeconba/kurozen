@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { diffDb } from "./server-db";
+import type { Purchase } from "./aftersale";
+import { diffDb, purchasesFor } from "./server-db";
 import { deleteListing, emptyDb, saveListing, setInterestHandled } from "./domain";
 import type { Db } from "./types";
 
@@ -51,5 +52,15 @@ describe("diffDb", () => {
   it("finds nothing when nothing changed", () => {
     const before = base();
     expect(diffDb(before, { ...before })).toEqual([]);
+  });
+});
+
+describe("purchasesFor", () => {
+  const purchase = { id: "s-a" } as Purchase;
+  it("shows purchases only to the account they were loaded for", () => {
+    expect(purchasesFor({ purchases: [purchase], purchasesOf: "ayse@ornek.com" }, "ayse@ornek.com")).toEqual([purchase]);
+    expect(purchasesFor({ purchases: [purchase], purchasesOf: "ayse@ornek.com" }, "mehmet@ornek.com")).toEqual([]);
+    expect(purchasesFor({ purchases: [purchase], purchasesOf: "ayse@ornek.com" }, null)).toEqual([]);
+    expect(purchasesFor({ purchases: [purchase], purchasesOf: null }, null)).toEqual([]);
   });
 });

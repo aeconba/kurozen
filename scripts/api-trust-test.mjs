@@ -193,6 +193,9 @@ const confirmed = await buyer.call("customer/sale/confirm", { body: { id: saleId
 check("alıcı teslimi onaylar", confirmed.status === 200 && typeof confirmed.data?.purchase?.confirmedAt === "string", JSON.stringify(confirmed.data));
 await ali.call("admin/sale", { body: saleBody({ price: 14200 }) });
 check("yönetici güncellemesi alıcı onayını silmez", typeof (await ali.call("admin/sale&listingId=r1")).data?.sale?.confirmedAt === "string");
+await sync("listing", "r8", listingBase("r8", { status: "satildi", soldAt: new Date().toISOString() }));
+const noPhone = await ali.call("admin/sale", { body: saleBody({ listingId: "r8", phone: "", email: "" }) });
+check("telefonsuz satış kaydedilir (alan isteğe bağlı)", noPhone.status === 200 && noPhone.data?.sale?.phone === "", JSON.stringify(noPhone.data));
 
 // A sale saved before the buyer opened an account joins it when they sign up with that address.
 await sync("listing", "r2", listingBase("r2", { status: "satildi", soldAt: new Date().toISOString() }));
@@ -230,12 +233,16 @@ check("garantisi bitmiş satışa talep açılamaz", (await buyer.call("customer
 // ---- Follow-up mail, 7 days after delivery, once
 await sync("listing", "r4", listingBase("r4", { status: "satildi", soldAt: new Date().toISOString() }));
 await ali.call("admin/sale", { body: saleBody({ listingId: "r4", deliveredAt: daysAgo(8) }) });
+await sync("listing", "r7", listingBase("r7", { status: "satildi", soldAt: new Date().toISOString() }));
+await ali.call("admin/sale", { body: saleBody({ listingId: "r7", deliveredAt: daysAgo(9), warrantyDays: 0 }) });
 const before = mailsTo("alici@ornek.com").length;
 check("işler yalnızca yöneticiyle elle çalışır", (await anon.call("admin/run-jobs", { body: {} })).status === 401);
 await ali.call("admin/run-jobs", { body: {} });
 await wait(300);
 const follow = mailsTo("alici@ornek.com").slice(before);
-check("teslimden 7 gün sonra takip e-postası gider (yalnızca eski teslimler)", follow.length === 2 && follow.every((m) => /nasıl gidiyor/i.test(decodeSubject(m.data))), follow.map((m) => decodeSubject(m.data)).join(" | "));
+check("teslimden 7 gün sonra takip e-postası gider; 40 gün önceki (geriye tarihli) teslime gitmez", follow.length === 2 && follow.every((m) => /nasıl gidiyor/i.test(decodeSubject(m.data))), follow.map((m) => decodeSubject(m.data)).join(" | "));
+const asIs = follow.map((m) => decodeParts(m.data).text).find((text) => text.includes("Test r7"));
+check("garantisiz satışın takip e-postası garantiden söz etmez", asIs !== undefined && !/garanti süresi/i.test(asIs), asIs?.slice(0, 500));
 await ali.call("admin/run-jobs", { body: {} });
 await wait(300);
 check("takip e-postası bir kez gider", mailsTo("alici@ornek.com").length === before + 2);

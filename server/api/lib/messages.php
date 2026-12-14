@@ -271,6 +271,7 @@ function event_message(string $event, array $vars): array
     $budget = (string) ($vars['budget'] ?? '');
     $place = trim((string) ($vars['place'] ?? ''));
     $reply = trim((string) ($vars['reply'] ?? ''));
+    $warranty = ($vars['warranty'] ?? true) !== false;
     $card = is_array($vars['listing'] ?? null) ? [$vars['listing']] : [];
     $cards = is_array($vars['listings'] ?? null) ? array_values($vars['listings']) : $card;
     $offerRows = array_values(array_filter([['Kayıt numarası', $number], $title === '' ? null : ['Teklif', $title]]));
@@ -404,7 +405,7 @@ function event_message(string $event, array $vars): array
         'sale-followup' => [
             "Kurozen Gear: $listing nasıl gidiyor? Bir sorun varsa ya da yorum bırakmak istersen: $link",
             "Ürünün nasıl gidiyor?", 'Satış · ' . $number, 'Ürünün nasıl gidiyor?',
-            ["\"$listing\" teslim alalı bir hafta oldu. Her şey yolunda mı?", 'Bir sorun varsa garanti süresi içinde Hesabım sayfasından bize bildirebilirsin. Memnun kaldıysan kısa bir yorum bırakman diğer alıcılara çok yardımcı olur.'],
+            ["\"$listing\" teslim alalı bir hafta oldu. Her şey yolunda mı?", ($warranty ? 'Bir sorun varsa garanti süresi içinde Hesabım sayfasından bize bildirebilirsin. ' : 'Bir sorun olursa bize yazabilirsin. ') . 'Memnun kaldıysan kısa bir yorum bırakman diğer alıcılara çok yardımcı olur.'],
             [['Satış numarası', $number]], 'Yorum bırak',
         ],
         'admin-new-issue' => [

@@ -7,7 +7,7 @@ import { clearEmailProof } from "./email-proof";
 import { clearMyRecords } from "./my-records";
 import { clearAlertKeys } from "./my-alerts";
 import { removePhotos } from "./photos";
-import { updateServerDb } from "./server-db";
+import { clearServerPurchases, updateServerDb } from "./server-db";
 import { runAuthTransition } from "./splash";
 import type { Photo } from "./types";
 
@@ -29,6 +29,7 @@ export const clearDemoSession = () => {
   // The confirmed e-mail goes as well, so the next person cannot add that address to their own records.
   clearEmailProof();
   updateServerDb((db) => ({ ...db, offers: [], requests: [], interests: [], builds: [] }));
+  clearServerPurchases();
   // Ends the SMS sign-in on the server too (the cookie is HttpOnly, so only the server can remove it).
   if (serverMode) void apiPost("customer/logout").catch(() => undefined);
   signOut();

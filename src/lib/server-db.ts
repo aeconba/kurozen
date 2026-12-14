@@ -43,9 +43,11 @@ type State = {
   meta: ServerMeta | null;
   /** The signed-in customer's purchases (sales recorded with their account address). */
   purchases: Purchase[];
+  /** The account (e-mail) the purchases were loaded for; another session on this device never sees them. */
+  purchasesOf: string | null;
 };
 
-let state: State = { scope: null, db: null, versions: {}, sync: "idle", meta: null, purchases: [] };
+let state: State = { scope: null, db: null, versions: {}, sync: "idle", meta: null, purchases: [], purchasesOf: null };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
 let loadingScope: Scope | null = null;
@@ -119,7 +121,14 @@ type CustomerBuild = Omit<BuildRequest, "phone" | "handled" | "proposal" | "prop
   proposal?: { text: string; at: string; listings: BuildProposalListing[] };
 };
 
-type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[]; builds: BuildRequest[]; purchases: Purchase[] };
+type CustomerData = {
+  offers: Offer[];
+  requests: PartRequest[];
+  interests: Interest[];
+  builds: BuildRequest[];
+  purchases: Purchase[];
+  purchasesOf: string | null;
+};
 
 export const customerBuild = ({ proposal, ...view }: CustomerBuild): BuildRequest => ({
   phone: "",
@@ -146,7 +155,7 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
   const interests = Object.entries(mine.interests).map(([id, key]) => ({ id, key }));
   const builds = Object.entries(mine.builds).map(([id, key]) => ({ id, key }));
   if (!offers.length && !requests.length && !interests.length && !builds.length && !(config.accounts && getSession())) {
-    return { offers: [], requests: [], interests: [], builds: [], purchases: [] };
+    return { offers: [], requests: [], interests: [], builds: [], purchases: [], purchasesOf: null };
   }
   try {
     const result = await apiPost<CustomerRecords>("customer/records", { offers, requests, interests, builds });
@@ -168,9 +177,10 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
       interests: (result.interests ?? []).map(customerInterest),
       builds: (result.builds ?? []).map(customerBuild),
       purchases: result.purchases ?? [],
+      purchasesOf: result.customer?.email ?? null,
     };
   } catch {
-    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [], builds: [], purchases: [] };
+    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [], builds: [], purchases: [], purchasesOf: null };
   }
 };
 
@@ -182,21 +192,22 @@ const loadScope = async (scope: Scope) => {
       versions: snapshot.versions,
       meta: meta ?? null,
       purchases: [],
+      purchasesOf: null,
     };
   }
-  const [{ listings }, { offers, requests, interests, builds, purchases }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
-  return { db: { ...emptyDb(), listings, offers, requests, interests, builds }, versions: {}, meta: null, purchases };
+  const [{ listings }, { offers, requests, interests, builds, purchases, purchasesOf }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
+  return { db: { ...emptyDb(), listings, offers, requests, interests, builds }, versions: {}, meta: null, purchases, purchasesOf };
 };
 
 const load = (scope: Scope): Promise<void> => {
   if (loading && loadingScope === scope) return loading;
   loadingScope = scope;
   const run = loadScope(scope)
-    .then(({ db, versions, meta, purchases }) => {
+    .then(({ db, versions, meta, purchases, purchasesOf }) => {
       // A newer load for another scope (sign-in or sign-out) may have started meanwhile.
       if (loadingScope !== scope) return;
       lastLoad = Date.now();
-      setState({ scope, db, versions, meta, purchases, sync: pending ? state.sync : "idle" });
+      setState({ scope, db, versions, meta, purchases, purchasesOf, sync: pending ? state.sync : "idle" });
     })
     .catch((error) => {
       if (scope === "admin" && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -264,13 +275,23 @@ export const useSyncStatus = () =>
 
 /* -------------------------------- Customer -------------------------------- */
 
-/** Hesabım: the signed-in customer's purchases; empty for visitors and admins. */
-export const useServerPurchases = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => state.purchases,
-    () => state.purchases,
+/** The purchases to show to the account signed in now: none unless they were loaded for that very account. */
+export const purchasesFor = (loaded: Pick<State, "purchases" | "purchasesOf">, email: string | null): Purchase[] =>
+  email !== null && loaded.purchasesOf === email ? loaded.purchases : [];
+
+/** Hesabım: the signed-in customer's purchases; empty for visitors, admins and anyone else on this device. */
+export const useServerPurchases = (email: string | null) =>
+  purchasesFor(
+    useSyncExternalStore(
+      subscribe,
+      () => state,
+      () => state,
+    ),
+    email,
   );
+
+/** Sign-out: the purchases leave this device's memory at once. */
+export const clearServerPurchases = () => setState({ purchases: [], purchasesOf: null });
 
 /** Applies a change the server already made to one purchase (delivery confirmed, a claim or a review sent). */
 export const updateServerPurchase = (id: string, update: (purchase: Purchase) => Purchase) => {

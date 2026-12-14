@@ -61,6 +61,7 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -70,7 +71,11 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
         setSale(found);
         if (found) setForm(fromSale(found));
       })
-      .catch((reason) => live && setError(errorText(reason)))
+      .catch((reason) => {
+        if (!live) return;
+        setFailed(true);
+        setError(`${errorText(reason)} Sayfayı yenileyip tekrar dene.`);
+      })
       .finally(() => live && setLoaded(true));
     return () => {
       live = false;
@@ -195,7 +200,8 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
             </Field>
             {error && <Notice tone="danger">{error}</Notice>}
             <div className="flex flex-col gap-2">
-              <Button type="button" onClick={save} disabled={saving}>
+              {/* A sale that could not be loaded is never overwritten with the blank form. */}
+              <Button type="button" onClick={save} disabled={saving || failed}>
                 {saving ? "Kaydediliyor…" : "Satışı kaydet"}
               </Button>
               {sale && (

@@ -635,6 +635,8 @@ await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırıl�
   await visible(page.getByText("Satıcı Kişi"));
   await visible(page.getByText("Kutu, güç kablosu"));
   await visible(page.getByText("Teslim alan"));
+  // The printed days and the last day agree: 30 days counted from the day after delivery.
+  await visible(page.getByText(/Teslimden itibaren 30 gün/));
   await shotBoth(page, "teslim-tutanagi");
 
   const buyer = seller;
@@ -688,6 +690,7 @@ await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada
 
   const { page, go } = admin;
   await go("/yonetim/yorumlar/");
+  await visible(page.getByText(/Olumsuz bir yorumu yalnızca olumsuz olduğu için gizleme/));
   const card = page.locator("article", { hasText: "rapordaki gibi tertemiz" });
   await visible(card.getByText("Satıcı K."));
   await card.getByRole("button", { name: "Yayımla" }).click();

@@ -332,8 +332,8 @@ const PurchaseCard = ({ purchase }: { purchase: Purchase }) => {
 };
 
 /** Hesabım → "Satın aldıklarım": products bought from Kurozen, with the warranty, claims and the buyer's review. */
-export const MyPurchases = () => {
-  const purchases = useServerPurchases();
+export const MyPurchases = ({ email }: { email: string | null }) => {
+  const purchases = useServerPurchases(email);
   if (!serverMode || purchases.length === 0) return null;
   return (
     <section id="satin-aldiklarim" aria-labelledby="satin-aldiklarim-baslik" className="scroll-mt-32">

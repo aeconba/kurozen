@@ -65,7 +65,8 @@ function admin_sale_save(): array
     }
     $listing = decode_record($listingRow);
     $name = text_field($in, 'name', 80, true, 'Alıcının adı');
-    $phone = loose_phone($in['phone'] ?? null);
+    // Optional: a sale can be written down without a number, and a deleted account's sale has none.
+    $phone = trim(is_string($in['phone'] ?? null) ? $in['phone'] : '') === '' ? '' : loose_phone($in['phone']);
     $email = null;
     if (is_string($in['email'] ?? null) && trim($in['email']) !== '') {
         $email = normalize_email($in['email']) ?? throw new HttpError(422, 'E-posta adresi geçersiz.');

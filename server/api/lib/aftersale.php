@@ -20,6 +20,8 @@ const ISSUE_CLOSED = ['kapsam-disi', 'cozuldu'];
 const ISSUE_MAX_PHOTOS = 4;
 const JOBS_EVERY_SECONDS = 600;
 const FOLLOWUP_AFTER_DAYS = 7;
+/** Older deliveries (entered later, or an account opened months after) get no "a week has passed" mail. */
+const FOLLOWUP_UNTIL_DAYS = 21;
 
 function sale_target(array $sale): array
 {
@@ -189,11 +191,13 @@ function send_due_followups(): int
 {
     $pdo = db();
     $due = gmdate('Y-m-d', time() - FOLLOWUP_AFTER_DAYS * 86400);
+    $oldest = gmdate('Y-m-d', time() - FOLLOWUP_UNTIL_DAYS * 86400);
     $stmt = $pdo->prepare("SELECT id FROM records WHERE kind = 'sale' AND owner IS NOT NULL
         AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveredAt')) <= ?
+        AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.deliveredAt')) >= ?
         AND (JSON_EXTRACT(data, '$.followupAt') IS NULL OR JSON_TYPE(JSON_EXTRACT(data, '$.followupAt')) = 'NULL')
         LIMIT 20");
-    $stmt->execute([$due]);
+    $stmt->execute([$due, $oldest]);
     $sent = 0;
     foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $id) {
         $pdo->beginTransaction();
@@ -211,7 +215,7 @@ function send_due_followups(): int
             $pdo->rollBack();
             throw $error;
         }
-        deliver_event('sale-followup', "sale:$id", sale_target($sale), sale_vars($sale));
+        deliver_event('sale-followup', "sale:$id", sale_target($sale), sale_vars($sale, ['warranty' => ($sale['warrantyUntil'] ?? null) !== null]));
         $sent++;
     }
     return $sent;

@@ -86,6 +86,10 @@ export const AdminReviews = () => {
         title="Alıcı yorumları"
         description="Yalnızca satış kaydı olan alıcılar yorum yazabilir. Onayladığın yorumlar sitede 'Doğrulanmış alım' etiketiyle görünür; metin ve puan değiştirilemez."
       />
+      <Notice tone="info" className="mb-4">
+        Gizleme yalnızca hakaret, başkasının kişisel bilgisi ya da ürünle ilgisi olmayan içerik için. Olumsuz bir yorumu
+        yalnızca olumsuz olduğu için gizleme: hem alıcıları yanıltır hem de reklam mevzuatı açısından risklidir.
+      </Notice>
       {error && <Notice tone="danger">{error}</Notice>}
       {!reviews ? (
         <LoadingBlock label="Yorumlar yükleniyor" />

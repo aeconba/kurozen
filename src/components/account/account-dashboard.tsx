@@ -168,7 +168,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
   // "İlgilendiğim ilanlar" and "Sistem taleplerim" appear only when there is something in them, and so do their menu links.
   const hasInterests = db ? (serverMode ? db.interests.length > 0 : interestsOf(db, session.phone).length > 0) : false;
   const hasBuilds = db ? (serverMode ? db.builds.length > 0 : buildsOf(db, session.phone).length > 0) : false;
-  const hasPurchases = useServerPurchases().length > 0;
+  const hasPurchases = useServerPurchases(session.email).length > 0;
   const menu = sections.filter(
     (section) =>
       (section.href !== "#ilgilerim" || hasInterests) &&
@@ -201,7 +201,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
         <div className="flex min-w-0 flex-col gap-14">
-          <MyPurchases />
+          <MyPurchases email={session.email} />
           <section id="tekliflerim-bolum" aria-labelledby="tekliflerim" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>

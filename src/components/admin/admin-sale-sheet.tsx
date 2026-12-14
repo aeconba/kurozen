@@ -157,7 +157,7 @@ export const AdminSaleSheet = () => {
           </h2>
           {sale.warrantyUntil ? (
             <p className="mt-2">
-              Teslim gününden başlayarak <strong>{sale.warrantyDays} gün</strong>, son gün{" "}
+              Teslimden itibaren <strong>{sale.warrantyDays} gün</strong>; son gün{" "}
               <strong>{dateOnly(sale.warrantyUntil)}</strong>. Kontrol raporunda yazmayan bir arıza çıkarsa ürün
               incelenir; onarım, değişim ya da ayıplı üründe geri alım yapılır.
             </p>
