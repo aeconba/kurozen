@@ -24,6 +24,7 @@ Diğer komutlar:
 | `npm run test:api` | `DB_PASS` ortam değişkeniyle, PHP API'yi boş bir test veritabanına karşı uçtan uca dener. **Canlı siteye karşı çalıştırmayın**: kurulum yapar, hesap açar. |
 | `npm run test:api:account` | `DB_PASS` ile, e-posta ayarlı test sunucusunda müşteri hesabını (kayıt, giriş, kod sınırları, kayıtların hesaba bağlanması) ve **her müşteri bildirim senaryosunun** e-postasını sahte SMTP'ye karşı dener. Yalnızca test veritabanında. |
 | `npm run test:api:customers` | `DB_PASS` ile, e-posta ayarlı test sunucusunda hesap silmeyi, panelin Müşteriler listesini, yasaklamayı ve IP engelini dener. Yalnızca test veritabanında. |
+| `npm run test:api:trust` | `DB_PASS` ile kontrol raporu doğrulamasını, gizli cihaz kaydını (seri no, aynı cihaz uyarısı) ve cihaz pasaportunu dener; seri numarasının herkese açık veriye sızmadığını kontrol eder. Yalnızca test veritabanında. |
 | `npm run preview` | `out/` klasörünü http://localhost:4173 adresinde sunar. |
 | `npm test` | Birim testleri (doğrulama, teklif/ilan iş kuralları, demo doğrulama kodu, örnek veri). |
 | `npm run typecheck` | TypeScript kontrolü. |
@@ -401,6 +402,19 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   Hesabım'da görünür ve geri çekilebilir; yönetimde "Parça talepleri" sayfasında eşleşen yayındaki ilanlarla listelenir.
 - **WhatsApp:** `site-config.ts` içindeki `whatsapp` alanına numara (`905xxxxxxxxx`) yazılınca ilan detayında ve iletişim
   sayfasında "WhatsApp'tan yaz" butonları kendiliğinden çıkar. Numara girilmediği için şu an gizli.
+- **Kurozen kontrol raporu:** yönetici ilan düzenleyicide kategoriye göre önerilen test başlıklarını seçer (ya da
+  kendi maddesini yazar), ölçülen değeri, sonucu (Sorunsuz / Not var / Sorunlu) ve isteğe bağlı test ekranı
+  fotoğraflarını girer. Şablonlar yalnızca başlıktır; değer girilmeden hiçbir sonuç gösterilmez. Raporlu ilanlar kartta
+  "Kontrol raporlu" rozetiyle çıkar, ilanlarda "Kontrol raporu var" filtresi vardır; ilan sayfasında rapor bölümü ve
+  `/ilan/rapor/?id=` adresinde ilana QR kodla bağlanan yazdırılabilir (PDF kaydedilebilir) rapor sayfası bulunur.
+- **Kurozen garantisi:** ilan düzenleyicide "1 ay garanti" (varsayılan) ya da "Garantisiz (olduğu gibi)". İlan
+  sayfasında garanti satırı `/garanti/` sayfasına bağlanır: süre teslim gününden başlar; ayıplı veya kusurlu üründe
+  onarım, değişim ya da geri alım; fikir değişikliği iadesi yok; yasal haklar saklıdır.
+- **Cihaz pasaportu (yalnızca canlı sunucu):** düzenleyicideki "Cihaz bilgisi (gizli)" bölümünde seri numarası, alış
+  tarihi, hangi tekliften alındığı ve not tutulur; bunlar ilan verisine girmez. Aynı seri numarası daha önce kayıtlıysa
+  "Bu cihaz daha önce de bizdeydi" uyarısı çıkar. İlan sayfasındaki "Cihaz geçmişi" yalnızca seri numarasının son 4
+  hanesini ve tarihleri (alındı, kontrol edildi, ilana çıktı, satıldı, geri döndü) gösterir; kimsenin kişisel bilgisi yer
+  almaz. İlan silinse de cihaz kaydı geçmiş için saklanır.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.
@@ -467,7 +481,11 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
   VERBİS kayıt yükümlülüğü olup olmadığı; yurt dışında barındırma / SMS sağlayıcısı kullanılırsa aktarım (KVKK m. 9).
 - **Mesafeli satış.** Satışın Instagram yazışmasıyla kesinleşip ürünün sonradan teslim edildiği durumlarda Mesafeli
   Sözleşmeler Yönetmeliği uygulanıp uygulanmadığı; cayma hakkı ve ön bilgilendirme gereklilikleri.
-- **İkinci el satış ve garanti.** İkinci el ürünlerde ayıplı mal sorumluluğu ve verilecek iade / garanti politikası.
+- **İkinci el satış ve garanti.** İkinci el ürünlerde ayıplı mal sorumluluğu. `/garanti/` sayfasındaki 1 ay
+  Kurozen garantisi metni, özellikle "Kapsam dışı" listesi (kullanım hatası, düşme/kırılma, sıvı teması, yetkisiz
+  müdahale, raporda belirtilmiş kusurlar, yazılım, pil yıpranması) ve "fikir değişikliği iadesi yok" ifadesi bir
+  öneridir; mesafeli satışta cayma hakkıyla birlikte kontrol edilmeli. İkinci el ürünler için "yenilenmiş" ifadesi
+  kullanılmaz (yönetmelik yetkili yenileme merkezi ister).
 - **Bireylerden alım.** Kişilerden cihaz alırken mülkiyet / çalıntı kontrolü için hangi belgelerin isteneceği ve
   alım sözleşmesi.
 - **Sitedeki işletme ifadeleri.** Şu ifadelerin işletmenin gerçek uygulamasıyla uyumlu olduğunu onaylayın:
