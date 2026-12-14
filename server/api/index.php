@@ -23,6 +23,8 @@ require __DIR__ . '/lib/events.php';
 require __DIR__ . '/lib/customer.php';
 require __DIR__ . '/lib/customers-admin.php';
 require __DIR__ . '/lib/trust.php';
+require __DIR__ . '/lib/sales.php';
+require __DIR__ . '/lib/aftersale.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
@@ -32,6 +34,9 @@ $routes = [
         'admin/customer' => 'admin_customer',
         'admin/device' => 'admin_device_get',
         'passport/view' => 'passport_view',
+        'admin/sale' => 'admin_sale_get',
+        'admin/sales' => 'admin_sales',
+        'admin/issues' => 'admin_issues',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
         'messages/thread' => 'messages_thread',
@@ -90,6 +95,11 @@ $routes = [
         'admin/ip-block' => 'admin_ip_block',
         'admin/ip-unblock' => 'admin_ip_unblock',
         'admin/device' => 'admin_device_save',
+        'admin/sale' => 'admin_sale_save',
+        'customer/sale/confirm' => 'customer_sale_confirm',
+        'customer/issue' => 'customer_issue',
+        'admin/issue' => 'admin_issue_save',
+        'admin/run-jobs' => 'admin_run_jobs',
         'customer/logout' => 'customer_logout',
         'customer/records' => 'customer_records',
         'auth/profile' => 'auth_profile',
@@ -119,7 +129,10 @@ try {
         // Not set up yet (no settings table): the handler reports it.
     }
     customer_gate($route);
-    respond(200, $handler());
+    $result = $handler();
+    // Due background work (the follow-up mail) runs after the answer, at most every 10 minutes.
+    queue_notification(static fn () => run_due_jobs());
+    respond(200, $result);
 } catch (HttpError $error) {
     respond($error->status, ['error' => $error->getMessage()]);
 } catch (Throwable $error) {

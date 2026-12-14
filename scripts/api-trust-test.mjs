@@ -156,6 +156,90 @@ check("bilinmeyen ilanın pasaportu 404", (await anon.call("passport/view&id=yok
 const cleared = await ali.call("admin/device", { body: { listingId: "r1", serial: "" } });
 check("seri no boşaltılınca cihaz kaydı silinir", cleared.status === 200 && cleared.data?.device === null && (await anon.call("passport/view&id=r1")).data?.serialTail === null);
 
+// ---- Sales and delivery record
+const signUp = async (email, name, phone) => {
+  const who = browser();
+  await who.call("customer/register", { body: { name, email, phone, terms: true } });
+  await wait(200);
+  await who.call("customer/verify", { body: { email, code: codeIn(lastTo(email)) } });
+  return who;
+};
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+const saleBody = (over = {}) => ({
+  listingId: "r1", name: "Alıcı Kişi", phone: "0532 111 22 33", email: "alici@ornek.com", price: 14500,
+  deliveredAt: daysAgo(1), warrantyDays: 30, accessories: "Kutu, kablo", note: "Elden teslim",
+  checklist: { shown: true, reportReviewed: true, warrantyExplained: true }, ...over,
+});
+const buyer = await signUp("alici@ornek.com", "Alıcı Kişi", "0532 111 22 33");
+const stranger = await signUp("baskasi@ornek.com", "Başka Kişi", "0535 999 88 77");
+check("yöneticisiz satış kaydedilemez", (await anon.call("admin/sale", { body: saleBody() })).status === 401);
+check("ileri tarihli teslim reddedilir", (await ali.call("admin/sale", { body: saleBody({ deliveredAt: tomorrow }) })).status === 422);
+check("olmayan ilana satış yazılamaz", (await ali.call("admin/sale", { body: saleBody({ listingId: "yok" }) })).status === 404);
+check("garanti günü 400 reddedilir (satış)", (await ali.call("admin/sale", { body: saleBody({ warrantyDays: 400 }) })).status === 422);
+const sale = await ali.call("admin/sale", { body: saleBody() });
+const saleId = sale.data?.sale?.id;
+check("satış kaydolur, numara alır", sale.status === 200 && /^KZ-S-\d{4}-\d{4}$/.test(sale.data?.sale?.number ?? "") && sale.data.sale.customer === true, JSON.stringify(sale.data));
+const again = await ali.call("admin/sale", { body: saleBody({ price: 14000 }) });
+check("aynı ilana ikinci kayıt günceller, numara korunur", again.data?.sale?.id === saleId && again.data?.sale?.number === sale.data?.sale?.number && again.data.sale.price === 14000);
+check("satış ilan sayfasından okunur", (await ali.call("admin/sale&listingId=r1")).data?.sale?.id === saleId);
+check("satış listesi", (await ali.call("admin/sales")).data?.sales?.some((s) => s.id === saleId));
+check("satış herkese açık veride yok", !JSON.stringify((await anon.call("data/public")).data).includes("Alıcı Kişi"));
+const mine = (await buyer.call("customer/records", { body: {} })).data;
+const purchase = mine?.purchases?.[0];
+check("alıcı Satın aldıklarım'da görür", purchase?.id === saleId && purchase.listingTitle === "Test r1" && purchase.warrantyUntil === daysAgo(-29) && purchase.note === undefined && purchase.phone === undefined, JSON.stringify(mine?.purchases));
+check("başkası satın alınanı görmez", ((await stranger.call("customer/records", { body: {} })).data?.purchases ?? []).length === 0);
+check("başkası tutanağı onaylayamaz", (await stranger.call("customer/sale/confirm", { body: { id: saleId } })).status === 404);
+const confirmed = await buyer.call("customer/sale/confirm", { body: { id: saleId } });
+check("alıcı teslimi onaylar", confirmed.status === 200 && typeof confirmed.data?.purchase?.confirmedAt === "string", JSON.stringify(confirmed.data));
+await ali.call("admin/sale", { body: saleBody({ price: 14200 }) });
+check("yönetici güncellemesi alıcı onayını silmez", typeof (await ali.call("admin/sale&listingId=r1")).data?.sale?.confirmedAt === "string");
+
+// A sale saved before the buyer opened an account joins it when they sign up with that address.
+await sync("listing", "r2", listingBase("r2", { status: "satildi", soldAt: new Date().toISOString() }));
+await ali.call("admin/sale", { body: saleBody({ listingId: "r2", email: "sonra@ornek.com", name: "Sonra Gelen" }) });
+const late = await signUp("sonra@ornek.com", "Sonra Gelen", "0536 444 55 66");
+check("hesap sonradan açılınca satış hesaba bağlanır", (await late.call("customer/records", { body: {} })).data?.purchases?.[0]?.listingId === "r2");
+
+// ---- Warranty claims
+const issueText = "Ekran kartı oyunda 10 dakika sonra görüntü veriyor, sonra kararıyor.";
+check("başkası sorun bildiremez", (await stranger.call("customer/issue", { body: { saleId, text: issueText } })).status === 404);
+check("çok kısa sorun reddedilir", (await buyer.call("customer/issue", { body: { saleId, text: "bozuk" } })).status === 422);
+const upload = (await buyer.upload(PNG)).data;
+const issue = await buyer.call("customer/issue", { body: { saleId, text: issueText, photos: [{ id: upload.id, claim: upload.claim }] } });
+const issueId = issue.data?.issue?.id;
+check("alıcı garanti talebi açar", issue.status === 200 && issue.data.issue.status === "alindi" && issue.data.issue.photos?.length === 1, JSON.stringify(issue.data));
+await wait(300);
+check("talep alındı e-postası gider", /garanti talebini aldık/i.test(decodeSubject(lastTo("alici@ornek.com")?.data ?? "")), decodeSubject(lastTo("alici@ornek.com")?.data ?? ""));
+check("talep fotoğrafını sahibi görür", (await buyer.call(`photos/get&id=${upload.id}`)).status !== 404);
+check("talep fotoğrafını başkası göremez", (await stranger.call(`photos/get&id=${upload.id}`)).status === 404);
+check("açık talep varken ikincisi açılamaz", (await buyer.call("customer/issue", { body: { saleId, text: issueText } })).status === 409);
+const listed = (await buyer.call("customer/records", { body: {} })).data?.purchases?.[0]?.issues ?? [];
+check("talep Satın aldıklarım'da görünür", listed.length === 1 && listed[0].status === "alindi");
+check("geçersiz durum reddedilir", (await ali.call("admin/issue", { body: { id: issueId, status: "harika" } })).status === 422);
+const moved = await ali.call("admin/issue", { body: { id: issueId, status: "inceleniyor", reply: "Yarın 14:00'te birlikte bakalım." } });
+await wait(300);
+const update = lastTo("alici@ornek.com");
+check("durum değişince müşteriye e-posta gider", moved.status === 200 && /İnceleniyor/.test(decodeSubject(update?.data ?? "")) && decodeParts(update.data).text.includes("Yarın 14:00"), decodeParts(update?.data ?? "").text.slice(0, 400));
+check("yönetici talepleri listeler", (await ali.call("admin/issues")).data?.issues?.[0]?.saleNumber === sale.data?.sale?.number);
+await ali.call("admin/issue", { body: { id: issueId, status: "cozuldu", reply: "" } });
+check("çözülen talepten sonra yenisi açılabilir", (await buyer.call("customer/issue", { body: { saleId, text: issueText } })).status === 200);
+await sync("listing", "r3", listingBase("r3", { status: "satildi", soldAt: new Date().toISOString() }));
+const old = await ali.call("admin/sale", { body: saleBody({ listingId: "r3", deliveredAt: daysAgo(40) }) });
+check("garantisi bitmiş satışa talep açılamaz", (await buyer.call("customer/issue", { body: { saleId: old.data?.sale?.id, text: issueText } })).status === 422);
+
+// ---- Follow-up mail, 7 days after delivery, once
+await sync("listing", "r4", listingBase("r4", { status: "satildi", soldAt: new Date().toISOString() }));
+await ali.call("admin/sale", { body: saleBody({ listingId: "r4", deliveredAt: daysAgo(8) }) });
+const before = mailsTo("alici@ornek.com").length;
+check("işler yalnızca yöneticiyle elle çalışır", (await anon.call("admin/run-jobs", { body: {} })).status === 401);
+await ali.call("admin/run-jobs", { body: {} });
+await wait(300);
+const follow = mailsTo("alici@ornek.com").slice(before);
+check("teslimden 7 gün sonra takip e-postası gider (yalnızca eski teslimler)", follow.length === 2 && follow.every((m) => /nasıl gidiyor/i.test(decodeSubject(m.data))), follow.map((m) => decodeSubject(m.data)).join(" | "));
+await ali.call("admin/run-jobs", { body: {} });
+await wait(300);
+check("takip e-postası bir kez gider", mailsTo("alici@ornek.com").length === before + 2);
+
 await smtp.close();
 console.log(failures ? `\n${failures} kontrol başarısız.` : "\nTüm güven kontrolleri geçti.");
 process.exit(failures ? 1 : 0);

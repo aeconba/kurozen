@@ -195,7 +195,7 @@ function delete_customer(array $customer): void
         $rows->execute([$owner]);
         foreach ($rows->fetchAll() as $row) {
             $data = decode_record($row);
-            foreach (['name' => 'Silinmiş müşteri', 'phone' => '', 'ownerPhone' => ''] as $field => $blank) {
+            foreach (['name' => 'Silinmiş müşteri', 'phone' => '', 'ownerPhone' => '', 'email' => ''] as $field => $blank) {
                 if (array_key_exists($field, $data)) {
                     $data[$field] = $blank;
                 }
@@ -295,6 +295,7 @@ function customer_verify(): array
             $pdo->commit();
             return ['result' => 'none'];
         }
+        adopt_sales($customer);
         $pdo->prepare('UPDATE customers SET last_login_at = ?, last_seen_at = ?, last_ip_hash = ? WHERE id = ?')->execute([now_utc(), now_utc(), private_hash('form', client_ip()), $customer['id']]);
         $pdo->commit();
     } catch (Throwable $error) {
@@ -512,7 +513,7 @@ function customer_records(): array
     $in = input();
     $customer = current_customer();
     $owner = current_owner();
-    $result = ['customer' => $customer === null ? null : customer_out($customer)];
+    $result = ['customer' => $customer === null ? null : customer_out($customer), 'purchases' => customer_purchases($owner)];
     $kinds = [
         'offer' => ['offers', 'missingOffers', 'seller_view'],
         'request' => ['requests', 'missingRequests', 'customer_request_view'],

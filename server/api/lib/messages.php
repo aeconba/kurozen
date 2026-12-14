@@ -270,6 +270,7 @@ function event_message(string $event, array $vars): array
     $visitTime = (string) ($vars['visitTime'] ?? '');
     $budget = (string) ($vars['budget'] ?? '');
     $place = trim((string) ($vars['place'] ?? ''));
+    $reply = trim((string) ($vars['reply'] ?? ''));
     $card = is_array($vars['listing'] ?? null) ? [$vars['listing']] : [];
     $cards = is_array($vars['listings'] ?? null) ? array_values($vars['listings']) : $card;
     $offerRows = array_values(array_filter([['Kayıt numarası', $number], $title === '' ? null : ['Teklif', $title]]));
@@ -387,6 +388,28 @@ function event_message(string $event, array $vars): array
         'admin-new-build' => [
             "Kurozen Gear: Yeni sistem talebi: $budget. $link", "Yeni sistem talebi: $budget", 'Yönetim', 'Yeni sistem talebi',
             ['Yeni bir "Bana sistem topla" talebi geldi. Ayrıntılar panelde.'], [['Bütçe', $budget]], 'Panelde aç',
+        ],
+        'issue-received' => [
+            "Kurozen Gear: $number satışın için garanti talebini aldık. En kısa sürede dönüş yapacağız. $link",
+            "$number: garanti talebini aldık", 'Garanti · ' . $number, 'Garanti talebini aldık',
+            ['Bildirdiğin sorunu aldık. Ürünü birlikte inceleyip seninle iletişime geçeceğiz.', 'Talebinin durumunu Hesabım sayfasındaki "Satın aldıklarım" bölümünden takip edebilirsin.'],
+            [['Satış numarası', $number], ['Ürün', $listing]], 'Talebimi gör',
+        ],
+        'issue-update' => [
+            "Kurozen Gear: $number garanti talebin: $decision. $link",
+            "$number: garanti talebin $decision", 'Garanti · ' . $number, "Garanti talebin: $decision",
+            array_values(array_filter(['Garanti talebinin durumu güncellendi.', $reply === '' ? null : "Notumuz: $reply"])),
+            [['Satış numarası', $number], ['Ürün', $listing], ['Durum', $decision]], 'Talebimi gör',
+        ],
+        'sale-followup' => [
+            "Kurozen Gear: $listing nasıl gidiyor? Bir sorun varsa ya da yorum bırakmak istersen: $link",
+            "Ürünün nasıl gidiyor?", 'Satış · ' . $number, 'Ürünün nasıl gidiyor?',
+            ["\"$listing\" teslim alalı bir hafta oldu. Her şey yolunda mı?", 'Bir sorun varsa garanti süresi içinde Hesabım sayfasından bize bildirebilirsin. Memnun kaldıysan kısa bir yorum bırakman diğer alıcılara çok yardımcı olur.'],
+            [['Satış numarası', $number]], 'Yorum bırak',
+        ],
+        'admin-new-issue' => [
+            "Kurozen Gear: $number satışı için garanti talebi var. $link", "Garanti talebi: $number", 'Yönetim', 'Yeni garanti talebi',
+            ["\"$listing\" için alıcı bir sorun bildirdi. Ayrıntılar panelde."], [['Satış numarası', $number]], 'Panelde aç',
         ],
         'admin-new-request' => [
             "Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", 'Yönetim', 'Yeni parça talebi',

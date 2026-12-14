@@ -274,7 +274,7 @@ function photos_get(): never
         if (!$allowed && is_string($photo['owner']) && str_contains($photo['owner'], ':')) {
             [$kind, $ownerId] = explode(':', $photo['owner'], 2);
             $allowed = key_matches($kind, $ownerId, $_GET['k'] ?? null);
-            if (!$allowed && in_array($kind, ['offer', 'request'], true) && current_customer() !== null) {
+            if (!$allowed && in_array($kind, ['offer', 'request', 'issue'], true) && current_customer() !== null) {
                 $row = fetch_record($kind, $ownerId);
                 $allowed = $row !== null && customer_owns($row);
             }
