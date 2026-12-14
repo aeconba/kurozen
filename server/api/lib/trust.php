@@ -96,11 +96,14 @@ function clean_listing_trust(array $data): array
     if (!is_array($photos) || !array_is_list($photos) || count($photos) > INSPECTION_MAX_PHOTOS) {
         bad_listing('rapor fotoğrafları');
     }
-    foreach ($photos as $photo) {
-        if (!is_array($photo) || !is_string($photo['kind'] ?? null) || !is_string($photo['id'] ?? null)) {
+    // Only server photos, rebuilt with their id and a short caption: nothing else (an access key, an outside address) is kept.
+    $photos = array_map(static function (mixed $photo): array {
+        if (!is_array($photo) || ($photo['kind'] ?? null) !== 'server' || !is_string($photo['id'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $photo['id'])) {
             bad_listing('rapor fotoğrafı');
         }
-    }
+        $alt = is_string($photo['alt'] ?? null) ? mb_substr(trim($photo['alt']), 0, 120) : '';
+        return ['kind' => 'server', 'id' => $photo['id'], 'alt' => $alt];
+    }, $photos);
     $out = [
         'checkedAt' => past_date($report['checkedAt'] ?? null, 'kontrol tarihi'),
         'checkedBy' => short_text($report['checkedBy'] ?? null, 80, 'kontrol eden', true),
@@ -217,7 +220,10 @@ function admin_device_save(): array
 /* -------------------------------- Passport -------------------------------- */
 
 /** Order of events that share a moment. */
-const PASSPORT_ORDER = ['listed' => 1, 'sold' => 2, 'returned' => 3, 'acquired' => 4, 'inspected' => 5];
+const PASSPORT_ORDER = ['returned' => 1, 'acquired' => 1, 'inspected' => 2, 'listed' => 3, 'sold' => 4];
+
+/** Serials this short would be shown whole by their last four characters, so the passport shows none of them. */
+const PASSPORT_MIN_SERIAL = 7;
 
 function passport_event(array &$events, string $type, ?string $at, ?array $about = null): void
 {
@@ -262,18 +268,24 @@ function passport_view(): array
                 $soldBefore = true;
             }
         }
-        if ($soldBefore) {
-            passport_event($events, 'returned', $device['acquired_at'] ?? ($listing['createdAt'] ?? null));
-        }
-        passport_event($events, 'acquired', $device['acquired_at']);
+        // A device that was sold by us before comes back: one event, not "returned" and "bought" twice.
+        passport_event($events, $soldBefore ? 'returned' : 'acquired', $device['acquired_at'] ?? null);
     }
-    passport_event($events, 'inspected', $listing['inspection']['checkedAt'] ?? null);
-    passport_event($events, 'listed', $listing['createdAt'] ?? null);
+    $checkedAt = $listing['inspection']['checkedAt'] ?? null;
+    passport_event($events, 'inspected', $checkedAt);
+    // A listing may be opened as a draft before the device is bought or checked: it is never shown as listed before them.
+    $listedAt = $listing['createdAt'] ?? null;
+    foreach ([$device['acquired_at'] ?? null, $checkedAt] as $earlier) {
+        if (is_string($earlier) && is_string($listedAt) && strtotime($earlier) > strtotime($listedAt)) {
+            $listedAt = $earlier;
+        }
+    }
+    passport_event($events, 'listed', $listedAt);
     passport_event($events, 'sold', $listing['soldAt'] ?? null);
     usort($events, static fn (array $a, array $b): int => [$a['at'], PASSPORT_ORDER[$a['type']]] <=> [$b['at'], PASSPORT_ORDER[$b['type']]]);
     $key = $device === null ? null : (string) $device['serial_key'];
     return [
-        'serialTail' => $key === null ? null : mb_substr($key, -4),
+        'serialTail' => $key === null || mb_strlen($key) < PASSPORT_MIN_SERIAL ? null : mb_substr($key, -4),
         'warrantyDays' => isset($listing['kzWarrantyDays']) && is_int($listing['kzWarrantyDays']) ? $listing['kzWarrantyDays'] : null,
         'events' => $events,
     ];

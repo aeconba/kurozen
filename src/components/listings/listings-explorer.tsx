@@ -46,8 +46,8 @@ const sortLabels: Record<ListingSort, string> = {
   "fiyat-azalan": "Fiyat: yüksekten düşüğe",
 };
 
-const extraLabel: Record<ListingExtra, string> = { raporlu: "Kontrol raporu var", kutulu: "Kutusu var", faturali: "Faturası var", garantili: "Garantisi devam ediyor" };
-const extraChip: Record<ListingExtra, string> = { raporlu: "Kontrol raporlu", kutulu: "Kutulu", faturali: "Faturalı", garantili: "Garantili" };
+const extraLabel: Record<ListingExtra, string> = { raporlu: "Kontrol raporu var", kutulu: "Kutusu var", faturali: "Faturası var", garantili: "Üretici garantisi devam ediyor" };
+const extraChip: Record<ListingExtra, string> = { raporlu: "Kontrol raporlu", kutulu: "Kutulu", faturali: "Faturalı", garantili: "Üretici garantili" };
 
 const list = (value: string | null) => (value ? value.split(",").map((item) => item.trim()).filter(Boolean) : []);
 const only = <T extends string>(values: string[], allowed: readonly T[]) =>

@@ -9,7 +9,7 @@ import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
   title: "Kurozen garantisi",
-  description: "Kurozen Gear'dan aldığın ürünlerde 1 ay garanti: neyi kapsar, nasıl başvurulur, ayıplı üründe ne yapılır.",
+  description: "“1 ay Kurozen garantisi” yazan ilanlarda garanti neyi kapsar, nasıl başvurulur, ayıplı üründe ne yapılır.",
   path: "/garanti/",
 });
 
@@ -38,8 +38,8 @@ export default function WarrantyPage() {
   return (
     <Container>
       <PageHeader eyebrow="Garanti" title="Kurozen garantisi">
-        Sattığımız ürünlerin arkasında duruyoruz. Garantili ilanlarda 1 ay boyunca ortaya çıkan ayıp ve kusurları biz
-        çözüyoruz.
+        Sattığımız ürünlerin arkasında duruyoruz. &ldquo;1 ay Kurozen garantisi&rdquo; yazan ilanlarda, teslimden sonraki 1
+        ay içinde ortaya çıkan ayıp ve kusurları biz çözüyoruz.
       </PageHeader>
 
       <div className="grid gap-12 py-12 lg:grid-cols-[1fr_320px] lg:gap-16">
@@ -64,8 +64,10 @@ export default function WarrantyPage() {
 
             <h2>Ayıplı veya kusurlu ürün</h2>
             <p>
-              Ürün ayıplı ya da kusurlu çıkarsa onarım, eşdeğer ürünle değişim ya da ücret iadesiyle geri alım yapılır. Hangi
-              çözümün uygun olduğuna ürünü birlikte inceledikten sonra karar veririz.
+              Kurozen garantisi kapsamındaki ürün ayıplı ya da kusurlu çıkarsa onarım, eşdeğer ürünle değişim ya da ücret
+              iadesiyle geri alım sunarız; ürünü birlikte inceleyip seçenekleri seninle konuşuruz. Tüketici mevzuatının sana
+              tanıdığı seçimlik haklar (ücretsiz onarım, değişim, bedel indirimi, sözleşmeden dönme) bundan bağımsız olarak
+              saklıdır.
             </p>
 
             <h2>Fikir değişikliği</h2>
@@ -90,8 +92,8 @@ export default function WarrantyPage() {
 
             <h2>Üretici garantisi</h2>
             <p>
-              Bazı ürünlerin üretici garantisi devam ediyor olabilir; bu durum ilanda &ldquo;Garantili&rdquo; olarak ayrıca
-              belirtilir. Kurozen garantisi üretici garantisinin yerine geçmez, ona ek olarak verilir.
+              Bazı ürünlerin üretici garantisi devam ediyor olabilir; bu durum ilanda ve filtrelerde &ldquo;Üretici
+              garantili&rdquo; olarak ayrıca belirtilir. Kurozen garantisi üretici garantisinin yerine geçmez, ona ek olarak verilir.
             </p>
           </div>
 

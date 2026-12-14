@@ -413,7 +413,8 @@ const returns = (
       Satış uzaktan iletişim araçlarıyla kurulduysa, mevzuattaki şartlar çerçevesinde teslimden itibaren on dört günlük cayma
       hakkın vardır (ayrıntılar <Link href="/yasal/on-bilgilendirme/">ön bilgilendirme</Link> sayfasında). Yüz yüze kurulan
       satışlarda kanuni cayma hakkı bulunmaz; Kurozen Gear sorunsuz çalışan üründe fikir değişikliği nedeniyle iade
-      yapmaz. Ayıplı veya kusurlu çıkan üründe onarım, değişim ya da geri alım yapılır.
+      yapmaz. Kurozen garantisi kapsamındaki üründe ayıp ya da kusur çıkarsa onarım, değişim ya da geri alım sunulur;
+      kanundan doğan seçimlik hakların saklıdır.
     </p>
     <h2>Garanti ve ayıplı ürün</h2>
     <p>

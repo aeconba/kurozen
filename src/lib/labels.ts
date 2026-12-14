@@ -85,7 +85,7 @@ export const conditions = Object.keys(conditionLabel) as ListingCondition[];
 
 /** Short labels of the yes/no details ("Kutulu · Faturalı · Garantili"). */
 export const listingExtraLabels = (listing: { hasBox?: boolean; hasInvoice?: boolean; warranty?: boolean }) =>
-  [listing.hasBox && "Kutulu", listing.hasInvoice && "Faturalı", listing.warranty && "Garantili"].filter(
+  [listing.hasBox && "Kutulu", listing.hasInvoice && "Faturalı", listing.warranty && "Üretici garantili"].filter(
     (label): label is string => Boolean(label),
   );
 

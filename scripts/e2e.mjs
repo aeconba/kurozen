@@ -492,9 +492,12 @@ await step("Kontrol raporu yazdırılabilir sayfada QR ile açılır; garanti sa
   await expectVisible(page.getByText(/teslim gününden başlar/i).first());
   await expectVisible(page.getByText(/fikir değişikliği/i).first());
   await expectVisible(page.getByText(/hukuki danışmanlık değildir/i).first());
+  await expectVisible(page.getByText(/bedel indirimi/i).first());
+  if (await page.getByText(/karar veririz/i).count()) throw new Error("garanti sayfası seçimlik hakkı daraltıyor");
   await expectVisible(page.locator("footer").getByRole("link", { name: "Garanti" }));
 
   await go("/ilanlar/?ozellik=raporlu");
+  await expectVisible(page.getByText("Üretici garantisi devam ediyor").first());
   await expectVisible(page.locator("article", { hasText: LISTING }).first());
   const cards = await page.locator("main article").count();
   const reported = await page.locator("main article", { hasText: "Kontrol raporlu" }).count();

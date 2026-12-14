@@ -484,7 +484,9 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
 - **İkinci el satış ve garanti.** İkinci el ürünlerde ayıplı mal sorumluluğu. `/garanti/` sayfasındaki 1 ay
   Kurozen garantisi metni, özellikle "Kapsam dışı" listesi (kullanım hatası, düşme/kırılma, sıvı teması, yetkisiz
   müdahale, raporda belirtilmiş kusurlar, yazılım, pil yıpranması) ve "fikir değişikliği iadesi yok" ifadesi bir
-  öneridir; mesafeli satışta cayma hakkıyla birlikte kontrol edilmeli. İkinci el ürünler için "yenilenmiş" ifadesi
+  öneridir; mesafeli satışta cayma hakkıyla birlikte kontrol edilmeli. Garanti sayfası onarım / değişim / geri alımı
+  Kurozen garantisinin kendi süreci olarak anlatır ve 6502 sayılı Kanun'daki seçimlik hakları (bedel indirimi dahil)
+  saklı tutar; bu ifadenin de bir hukukçuya gösterilmesi önerilir. İkinci el ürünler için "yenilenmiş" ifadesi
   kullanılmaz (yönetmelik yetkili yenileme merkezi ister).
 - **Bireylerden alım.** Kişilerden cihaz alırken mülkiyet / çalıntı kontrolü için hangi belgelerin isteneceği ve
   alım sözleşmesi.

@@ -107,6 +107,10 @@ check("41 madde reddedilir", (await sync("listing", "r1", listingBase("r1", { in
 check("garanti günü 400 reddedilir", (await sync("listing", "r1", listingBase("r1", { kzWarrantyDays: 400 }))).status === 422);
 
 const shot = await photoOf();
+const sneaky = await sync("listing", "r1", listingBase("r1", { kzWarrantyDays: 30, inspection: report({ photos: [{ kind: "server", id: shot.id, alt: "x".repeat(300), key: "gizli-anahtar" }] }) }));
+const sneakyPub = (await anon.call("data/public")).data.listings.find((l) => l.id === "r1");
+check("rapor fotoğrafı yalnızca bilinen alanlarla saklanır", sneaky.status === 200 && !JSON.stringify(sneakyPub).includes("gizli-anahtar") && sneakyPub?.inspection?.photos?.[0]?.alt?.length <= 120, JSON.stringify(sneakyPub?.inspection?.photos));
+check("dış adresli rapor fotoğrafı reddedilir", (await sync("listing", "r1", listingBase("r1", { inspection: report({ photos: [{ kind: "url", src: "https://kotu.example/x.png", alt: "" }] }) }))).status === 422);
 const ok = await sync("listing", "r1", listingBase("r1", { kzWarrantyDays: 30, inspection: report({ photos: [{ kind: "server", id: shot.id, alt: "test" }], summary: "Temiz kart" }) }));
 check("geçerli rapor kaydolur", ok.status === 200, JSON.stringify(ok.data));
 const pub = (await anon.call("data/public")).data.listings.find((l) => l.id === "r1");
@@ -136,8 +140,14 @@ check("seri no ve not herkese açık veride yok", !/1234/.test(everything.replac
 const pass = await anon.call("passport/view&id=r1");
 check("pasaport yalnızca son 4 haneyi verir", pass.status === 200 && pass.data?.serialTail === "1234" && !JSON.stringify(pass.data).includes("ABC") && !JSON.stringify(pass.data).includes("Ali'den"), JSON.stringify(pass.data));
 const types = pass.data?.events?.map((e) => e.type) ?? [];
-check("pasaport olayları tarih sırasıyla", JSON.stringify(types) === JSON.stringify(["listed", "sold", "listed", "returned", "acquired", "inspected"]), JSON.stringify(pass.data?.events));
-check("eski ilanın olayları başlığıyla, yenininkiler başlıksız", pass.data?.events?.[0]?.title === "Test r0" && pass.data?.events?.[0]?.listingId === "r0" && pass.data?.events?.[5]?.listingId === undefined, JSON.stringify(pass.data?.events));
+check("pasaport: geri dönen cihaz tek olay, ilana çıkış alıştan ve kontrolden önce olamaz", JSON.stringify(types) === JSON.stringify(["listed", "sold", "returned", "inspected", "listed"]), JSON.stringify(pass.data?.events));
+check("eski ilanın olayları başlığıyla, yenininkiler başlıksız", pass.data?.events?.[0]?.title === "Test r0" && pass.data?.events?.[0]?.listingId === "r0" && pass.data?.events?.[4]?.listingId === undefined, JSON.stringify(pass.data?.events));
+const dayAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
+await sync("listing", "r5", listingBase("r5", { createdAt: new Date(Date.now() - 5 * 86400000).toISOString(), inspection: report({ checkedAt: dayAgo(1) }) }));
+await ali.call("admin/device", { body: { listingId: "r5", serial: "AB12", acquiredAt: dayAgo(2) } });
+const fresh = (await anon.call("passport/view&id=r5")).data;
+check("taslak olarak erken açılan ilan: alındı → kontrol → ilana çıktı", JSON.stringify(fresh?.events?.map((e) => e.type)) === JSON.stringify(["acquired", "inspected", "listed"]), JSON.stringify(fresh?.events));
+check("kısa seri numarası hiç gösterilmez", fresh?.serialTail === null, JSON.stringify(fresh));
 check("pasaportta garanti günü", pass.data?.warrantyDays === 30);
 await sync("listing", "taslak", listingBase("taslak", { status: "taslak" }));
 check("yayında olmayan ilanın pasaportu 404", (await anon.call("passport/view&id=taslak")).status === 404);

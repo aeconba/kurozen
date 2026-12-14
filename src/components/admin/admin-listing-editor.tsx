@@ -506,7 +506,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                     Faturası var
                   </Checkbox>
                   <Checkbox checked={draft.warranty} onChange={(checked) => set("warranty", checked)}>
-                    Garantisi devam ediyor
+                    Üretici garantisi devam ediyor
                   </Checkbox>
                 </fieldset>
               </div>
