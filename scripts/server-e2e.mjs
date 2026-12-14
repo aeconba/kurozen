@@ -705,6 +705,43 @@ await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada
   await shotBoth(visitor.page, "alici-yorumlari", reviews);
 });
 
+await step("Ön değerleme: 3 kabul edilmiş alıştan sonra teklif formunda aralık görünür, bilinmeyen kartta görünmez", async () => {
+  const at = new Date().toISOString();
+  const offer = (id, gpu, price) => ({
+    id, number: `KZ-T-E2E-${id}`, ownerPhone: "", createdAt: at, updatedAt: at, status: "kabul-edildi",
+    fields: { title: "Oyun PC", cpu: "Ryzen 5 5600", gpu, ram: "16 GB", storage: "", motherboard: "", psu: "", caseAndOther: "", usage: "",
+      knownIssues: "", hasBox: false, hasInvoice: false, accessories: "", expectedPrice: "", description: "" },
+    photos: [], quotedPrice: price, events: [], isSample: false,
+  });
+  const changes = [offer("pv1", "RTX 2070 Super", 9000), offer("pv2", "MSI RTX 2070 SUPER", 10000), offer("pv3", "rtx2070 super", 11000)]
+    .map((data) => ({ kind: "offer", id: data.id, op: "put", base: null, data }));
+  const synced = await admin.page.evaluate((body) =>
+    fetch("/api/?r=admin/sync", { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(body) }).then((r) => r.status), { changes });
+  if (synced !== 200) throw new Error(`alışlar yazılamadı: ${synced}`);
+
+  await seller.go("/teklif-olustur/");
+  const card = seller.page.locator("[data-testid='on-degerleme']");
+  await seller.page.getByLabel("Ekran kartı").fill("Asus RTX 2070 Super 8GB");
+  await visible(card.getByText(/9\.500\s*–\s*10\.500/), 10000);
+  await visible(card.getByText(/kesin teklif değildir/));
+  await shotBoth(seller.page, "on-degerleme", card);
+  await seller.page.getByLabel("Ekran kartı").fill("RTX 5090");
+  await seller.page.waitForTimeout(1500);
+  if (await card.count()) throw new Error("verisi olmayan kartta ön değerleme gösteriliyor");
+
+  // The admin sees the same data in detail while pricing a new offer for that card.
+  const fresh = { ...offer("pv4", "Zotac RTX 2070 Super", null), status: "inceleniyor" };
+  await admin.page.evaluate((body) =>
+    fetch("/api/?r=admin/sync", { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(body) }), { changes: [{ kind: "offer", id: "pv4", op: "put", base: null, data: fresh }] });
+  await admin.go("/yonetim/teklif/?id=pv4");
+  const data = admin.page.locator("section", { has: admin.page.getByRole("heading", { name: "Fiyat verisi" }) });
+  await visible(data.getByText("rtx 2070 super"));
+  await visible(data.getByText(/3 alış/));
+  await visible(data.getByText(/9\.500\s*–\s*10\.500/));
+  await visible(data.getByRole("link", { name: /KZ-T-E2E-pv1/ }));
+  await shotBoth(admin.page, "panel-fiyat-verisi", data);
+});
+
 await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {
   const GONE = "silinecek@ornek.com";
   const { context, page, go } = await open({ width: 390, height: 844 });

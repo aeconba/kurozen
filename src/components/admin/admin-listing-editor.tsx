@@ -23,6 +23,7 @@ import type { Inspection, Listing, ListingCategory, ListingCondition, ListingSpe
 import { DEFAULT_WARRANTY_DAYS } from "@/lib/inspection";
 import { currentAdmin } from "@/lib/admin-session";
 import { cleanInspection, InspectionEditor, inspectionErrors } from "./inspection-editor";
+import { PriceData } from "./price-data";
 import { SaleEditor } from "./sale-editor";
 import { DeviceEditor } from "./device-editor";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
@@ -713,6 +714,9 @@ const Editor = ({ listing }: { listing?: Listing }) => {
             </fieldset>
           </Panel>
 
+          {(draft.title || draft.specs.length > 0) && (
+            <PriceData text={`${draft.title} ${draft.specs.map((spec) => spec.value).join(" ")}`} listingId={listing?.id} />
+          )}
           {serverMode && listing?.status === "satildi" && <SaleEditor listing={listing} />}
           {serverMode && listing && <DeviceEditor listingId={listing.id} />}
 

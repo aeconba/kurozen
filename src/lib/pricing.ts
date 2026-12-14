@@ -29,8 +29,9 @@ const ROUND = 250;
 
 const percentile = (sorted: number[], p: number) => {
   const index = p * (sorted.length - 1);
-  const below = Math.floor(index);
-  return sorted[below] + (sorted[Math.ceil(index)] - sorted[below]) * (index - below);
+  const below = sorted[Math.floor(index)] ?? 0;
+  const above = sorted[Math.ceil(index)] ?? below;
+  return below + (above - below) * (index - Math.floor(index));
 };
 
 /**

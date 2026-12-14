@@ -283,6 +283,9 @@ await step("Teklif formu: doğrulama, fotoğraf, özet, gönderim", async () => 
   await page.getByLabel("Sistem adı veya kısa başlık").fill(TITLE);
   await page.getByLabel("İşlemci").fill("Intel Core i5-12400F");
   await page.getByLabel("Ekran kartı").fill("RTX 3060 12 GB");
+  // Pre-valuation needs Kurozen's own purchase data on the server; the preview has none.
+  await page.waitForTimeout(800);
+  if (await page.locator("[data-testid='on-degerleme']").count()) throw new Error("önizlemede ön değerleme görünüyor");
   await page.getByLabel("RAM", { exact: true }).fill("16 GB DDR4");
   await page.getByLabel("Depolama").fill("1 TB NVMe");
   await page.getByLabel("Kullanım durumu").fill("Bir yıl, ağırlıklı oyun.");

@@ -434,6 +434,12 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   onaylanınca ana sayfada ve Hakkımızda'da "Doğrulanmış alım" etiketiyle, adın kısaltılmış hâliyle (örn. "Ayşe K.")
   görünür. Yönetici yorumu yayımlar ya da gizler ama metnini ve puanını değiştiremez. Ortalama puan ancak 3 yorumdan
   sonra gösterilir; hiç yorum yoksa bölüm hiç görünmez. Hesap silinince yorumu da silinir.
+- **Fiyat verisi ve ön değerleme:** ekran kartı ve işlemci modelleri bir "model anahtarıyla" eşlenir (RTX 3060 ile
+  RTX 3060 Ti, i5-12400 ile i5-12400F ayrı sayılır). Panelde teklif incelerken ve ilan düzenlerken "Fiyat verisi"
+  bölümü son 12 ayda aynı model için Kurozen'in ödediği fiyatları (kabul edilen teklifler), sattığı fiyatları ve kaç
+  günde sattığını (satış kayıtları), şu an satışta olanları gösterir. Canlı sitede teklif formunda, aynı ekran kartlı en
+  az 3 kabul edilmiş alış varsa "Ön değerleme" aralığı (ortadaki yarı, 250 ₺'ye yuvarlı) çıkar; tekil fiyat, tarih ya da
+  teklif bilgisi gösterilmez, "kesin teklif değildir" yazar. Veri yoksa hiçbir şey gösterilmez; dışarıdan fiyat alınmaz.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.

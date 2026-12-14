@@ -32,6 +32,7 @@ import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } fro
 import { EmailOptIn, noEmail } from "../email-opt-in";
 import { OfferSummary } from "./offer-summary";
 import { PhotoPicker } from "./photo-picker";
+import { PreValuation } from "./pre-valuation";
 import { PhotoGuide } from "./photo-guide";
 
 /** The trade choice is kept with the draft: whether the box is ticked and which listing was picked. */
@@ -396,6 +397,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
       </Group>
 
       <Group id="fiyat" title="Fiyat ve açıklama">
+        <PreValuation gpu={fields.gpu} cpu={fields.cpu} />
         <Field
           id={fieldId("expectedPrice")}
           label="Beklediğin fiyat"

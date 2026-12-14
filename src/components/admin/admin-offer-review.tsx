@@ -23,6 +23,7 @@ import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { OFFER_ORDER_KEY } from "./admin-offers";
 import { ContactActions, Kbd, Panel, RelativeTime } from "./admin-ui";
+import { PriceData } from "./price-data";
 import { PhotoGallery } from "./photo-gallery";
 import { useServerMeta } from "@/lib/server-db";
 
@@ -510,10 +511,11 @@ export const AdminOfferReview = () => {
           </Panel>
         </div>
         <div className="self-stretch xl:col-start-2 xl:row-span-2 xl:row-start-1">
-          <div className="xl:sticky xl:top-20">
+          <div className="flex flex-col gap-6 xl:sticky xl:top-20">
             <Panel title="Karar">
               <DecisionForm key={`${offer.id}-${offer.events.length}`} offer={offer} />
             </Panel>
+            <PriceData text={`${offer.fields.gpu} ${offer.fields.cpu}`} offerId={offer.id} />
           </div>
         </div>
         <Panel title="Geçmiş ve notlar" className="min-w-0 xl:col-start-1 xl:row-start-2">
