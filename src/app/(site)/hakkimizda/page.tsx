@@ -2,6 +2,7 @@ import { MapPin, Repeat2, Store } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/brand";
+import { BuyerReviews } from "@/components/reviews/buyer-reviews";
 import { ButtonLink } from "@/components/ui/button";
 import { Container, PageHeader } from "@/components/section";
 import { Placeholder } from "@/components/ui/states";
@@ -73,6 +74,7 @@ export default function AboutPage() {
           </p>
         </div>
       </div>
+      <BuyerReviews className="pb-16" />
     </Container>
   );
 }

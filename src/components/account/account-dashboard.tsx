@@ -21,8 +21,11 @@ import { AccountProfile } from "./account-profile";
 import { MyAlerts } from "./my-alerts";
 import { MyInterests } from "./my-interests";
 import { MyBuilds } from "../builds/my-builds";
+import { useServerPurchases } from "@/lib/server-db";
+import { MyPurchases } from "./my-purchases";
 
 const sections = [
+  { href: "#satin-aldiklarim", label: "Satın aldıklarım" },
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
   { href: "#parca-taleplerim", label: "Parça talepleri" },
   { href: "#ilgilerim", label: "İlgilendiğim ilanlar" },
@@ -165,8 +168,12 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
   // "İlgilendiğim ilanlar" and "Sistem taleplerim" appear only when there is something in them, and so do their menu links.
   const hasInterests = db ? (serverMode ? db.interests.length > 0 : interestsOf(db, session.phone).length > 0) : false;
   const hasBuilds = db ? (serverMode ? db.builds.length > 0 : buildsOf(db, session.phone).length > 0) : false;
+  const hasPurchases = useServerPurchases().length > 0;
   const menu = sections.filter(
-    (section) => (section.href !== "#ilgilerim" || hasInterests) && (section.href !== "#sistem-taleplerim" || hasBuilds),
+    (section) =>
+      (section.href !== "#ilgilerim" || hasInterests) &&
+      (section.href !== "#sistem-taleplerim" || hasBuilds) &&
+      (section.href !== "#satin-aldiklarim" || hasPurchases),
   );
   const waiting = offers?.filter((offer) => offer.status === "bilgi-bekleniyor") ?? [];
   const priced = offers?.filter((offer) => offer.status === "teklif-verildi") ?? [];
@@ -194,6 +201,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
         <div className="flex min-w-0 flex-col gap-14">
+          <MyPurchases />
           <section id="tekliflerim-bolum" aria-labelledby="tekliflerim" className="scroll-mt-32">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>

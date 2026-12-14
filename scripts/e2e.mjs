@@ -270,6 +270,10 @@ await step("Çıkış sonrası yalnızca e-posta + kodla giriş", async () => {
   // Deleting an account needs the server; the preview build has no such button.
   await expectVisible(page.getByRole("button", { name: /Çıkış yap/ }));
   if (await page.getByRole("button", { name: "Hesabımı kalıcı olarak sil" }).count()) throw new Error("önizlemede hesap silme butonu var");
+  if (await page.getByRole("heading", { name: "Satın aldıklarım" }).count()) throw new Error("önizlemede Satın aldıklarım bölümü var");
+  await go("/");
+  await expectVisible(page.getByRole("heading", { name: "Merak edilenler" }));
+  if (await page.getByRole("heading", { name: "Alıcı yorumları" }).count()) throw new Error("önizlemede alıcı yorumları bölümü var");
 });
 
 await step("Teklif formu: doğrulama, fotoğraf, özet, gönderim", async () => {
@@ -438,6 +442,8 @@ await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
   await page.getByRole("button", { name: "Ekran kartı stres testi" }).click();
   await page.getByLabel("Ekran kartı stres testi: ölçülen değer").fill("En yüksek 68 °C");
   if (await page.getByRole("heading", { name: "Cihaz bilgisi (gizli)" }).count()) throw new Error("önizlemede cihaz bilgisi bölümü var");
+  // Sales, warranty claims and reviews live on the server; the preview panel has no such pages.
+  if (await page.getByRole("link", { name: /Garanti talepleri|Alıcı yorumları/ }).count()) throw new Error("önizleme panelinde satış sonrası sayfaları var");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
 });

@@ -14,6 +14,7 @@ import {
   Cpu,
   Menu,
   MessageSquareHeart,
+  MessageSquareQuote,
   MessagesSquare,
   PackageOpen,
   PackageSearch,
@@ -23,6 +24,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  ShieldPlus,
   Users,
   X,
 } from "lucide-react";
@@ -177,6 +179,20 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         key: "c",
         serverOnly: true,
       },
+      {
+        href: "/yonetim/garanti/",
+        label: "Garanti talepleri",
+        icon: ShieldPlus,
+        key: "w",
+        serverOnly: true,
+      },
+      {
+        href: "/yonetim/yorumlar/",
+        label: "Alıcı yorumları",
+        icon: MessageSquareQuote,
+        key: "r",
+        serverOnly: true,
+      },
     ],
   },
   {
@@ -227,6 +243,8 @@ const isActive = (item: NavItem, pathname: string) =>
 const crumbs = (pathname: string): Array<{ label: string; href?: string }> => {
   if (pathname.startsWith("/yonetim/teklif/"))
     return [{ label: "Teklifler", href: "/yonetim/teklifler/" }, { label: "Teklif" }];
+  if (pathname.startsWith("/yonetim/satis/"))
+    return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "Teslim tutanağı" }];
   if (pathname.startsWith("/yonetim/ilan/"))
     return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "İlan" }];
   const item = allItems.find((entry) => isActive(entry, pathname));
@@ -246,6 +264,8 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   ...(serverMode
     ? [
         { keys: ["G", "C"], label: "Müşteriler" },
+        { keys: ["G", "W"], label: "Garanti talepleri" },
+        { keys: ["G", "R"], label: "Alıcı yorumları" },
         { keys: ["G", "M"], label: "Mesajlar" },
         { keys: ["G", "U"], label: "Kullanıcılar" },
         { keys: ["G", "V"], label: "Güvenlik" },

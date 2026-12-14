@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  MessageSquareQuote,
+  ShieldPlus,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -95,6 +97,8 @@ const pages: Entry[] = [
   ...(serverMode
     ? [
         { id: "p-musteri", group: "Sayfalar", title: "Müşteriler", href: "/yonetim/musteriler/", icon: UserRound },
+        { id: "p-garanti", group: "Sayfalar", title: "Garanti talepleri", href: "/yonetim/garanti/", icon: ShieldPlus },
+        { id: "p-yorum", group: "Sayfalar", title: "Alıcı yorumları", href: "/yonetim/yorumlar/", icon: MessageSquareQuote },
         { id: "p-mesaj", group: "Sayfalar", title: "Mesajlar", href: "/yonetim/mesajlar/", icon: MessagesSquare },
         { id: "p-kullanici", group: "Sayfalar", title: "Kullanıcılar", href: "/yonetim/kullanicilar/", icon: Users },
         { id: "p-guvenlik", group: "Sayfalar", title: "Güvenlik", href: "/yonetim/guvenlik/", icon: ShieldCheck },

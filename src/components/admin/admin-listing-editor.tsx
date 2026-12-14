@@ -23,6 +23,7 @@ import type { Inspection, Listing, ListingCategory, ListingCondition, ListingSpe
 import { DEFAULT_WARRANTY_DAYS } from "@/lib/inspection";
 import { currentAdmin } from "@/lib/admin-session";
 import { cleanInspection, InspectionEditor, inspectionErrors } from "./inspection-editor";
+import { SaleEditor } from "./sale-editor";
 import { DeviceEditor } from "./device-editor";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
 import { attributeErrors, fromAttributeDraft, toAttributeDraft, type AttributeDraft } from "@/lib/attributes";
@@ -712,6 +713,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
             </fieldset>
           </Panel>
 
+          {serverMode && listing?.status === "satildi" && <SaleEditor listing={listing} />}
           {serverMode && listing && <DeviceEditor listingId={listing.id} />}
 
           <Panel title="Yayına hazır mı?">

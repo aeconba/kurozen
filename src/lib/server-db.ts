@@ -6,6 +6,7 @@ import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo, type Account
 import { emptyDb } from "./domain";
 import { forgetBuilds, forgetInterests, forgetOffers, forgetRequest, readMyRecords } from "./my-records";
 import { loadServerConfig } from "./server-config";
+import type { Purchase } from "./aftersale";
 import type { BuildProposalListing, BuildRequest, Db, Interest, Listing, Offer, PartRequest, Photo } from "./types";
 
 /**
@@ -34,9 +35,17 @@ export type ServerMeta = {
   notifications: ServerNotification[];
 };
 
-type State = { scope: Scope | null; db: Db | null; versions: Record<string, number>; sync: SyncStatus; meta: ServerMeta | null };
+type State = {
+  scope: Scope | null;
+  db: Db | null;
+  versions: Record<string, number>;
+  sync: SyncStatus;
+  meta: ServerMeta | null;
+  /** The signed-in customer's purchases (sales recorded with their account address). */
+  purchases: Purchase[];
+};
 
-let state: State = { scope: null, db: null, versions: {}, sync: "idle", meta: null };
+let state: State = { scope: null, db: null, versions: {}, sync: "idle", meta: null, purchases: [] };
 const listeners = new Set<() => void>();
 let loading: Promise<void> | null = null;
 let loadingScope: Scope | null = null;
@@ -102,6 +111,7 @@ type CustomerRecords = {
   missingInterests: string[];
   builds: CustomerBuild[];
   missingBuilds: string[];
+  purchases?: Purchase[];
 };
 
 /** The customer's view of a build request: no number; the proposal's listings as they are now. */
@@ -109,7 +119,7 @@ type CustomerBuild = Omit<BuildRequest, "phone" | "handled" | "proposal" | "prop
   proposal?: { text: string; at: string; listings: BuildProposalListing[] };
 };
 
-type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[]; builds: BuildRequest[] };
+type CustomerData = { offers: Offer[]; requests: PartRequest[]; interests: Interest[]; builds: BuildRequest[]; purchases: Purchase[] };
 
 export const customerBuild = ({ proposal, ...view }: CustomerBuild): BuildRequest => ({
   phone: "",
@@ -136,7 +146,7 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
   const interests = Object.entries(mine.interests).map(([id, key]) => ({ id, key }));
   const builds = Object.entries(mine.builds).map(([id, key]) => ({ id, key }));
   if (!offers.length && !requests.length && !interests.length && !builds.length && !(config.accounts && getSession())) {
-    return { offers: [], requests: [], interests: [], builds: [] };
+    return { offers: [], requests: [], interests: [], builds: [], purchases: [] };
   }
   try {
     const result = await apiPost<CustomerRecords>("customer/records", { offers, requests, interests, builds });
@@ -157,9 +167,10 @@ const loadCustomerRecords = async (): Promise<CustomerData> => {
       requests: result.requests,
       interests: (result.interests ?? []).map(customerInterest),
       builds: (result.builds ?? []).map(customerBuild),
+      purchases: result.purchases ?? [],
     };
   } catch {
-    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [], builds: [] };
+    return { offers: [], requests: mine.requests.map((item) => item.request), interests: [], builds: [], purchases: [] };
   }
 };
 
@@ -170,21 +181,22 @@ const loadScope = async (scope: Scope) => {
       db: { ...emptyDb(), ...snapshot, builds: snapshot.builds ?? [], version: 1 as const, stats: {} },
       versions: snapshot.versions,
       meta: meta ?? null,
+      purchases: [],
     };
   }
-  const [{ listings }, { offers, requests, interests, builds }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
-  return { db: { ...emptyDb(), listings, offers, requests, interests, builds }, versions: {}, meta: null };
+  const [{ listings }, { offers, requests, interests, builds, purchases }] = await Promise.all([apiGet<{ listings: Listing[] }>("data/public"), loadCustomerRecords()]);
+  return { db: { ...emptyDb(), listings, offers, requests, interests, builds }, versions: {}, meta: null, purchases };
 };
 
 const load = (scope: Scope): Promise<void> => {
   if (loading && loadingScope === scope) return loading;
   loadingScope = scope;
   const run = loadScope(scope)
-    .then(({ db, versions, meta }) => {
+    .then(({ db, versions, meta, purchases }) => {
       // A newer load for another scope (sign-in or sign-out) may have started meanwhile.
       if (loadingScope !== scope) return;
       lastLoad = Date.now();
-      setState({ scope, db, versions, meta, sync: pending ? state.sync : "idle" });
+      setState({ scope, db, versions, meta, purchases, sync: pending ? state.sync : "idle" });
     })
     .catch((error) => {
       if (scope === "admin" && error instanceof ApiError && (error.status === 401 || error.status === 403)) {
@@ -251,6 +263,19 @@ export const useSyncStatus = () =>
   );
 
 /* -------------------------------- Customer -------------------------------- */
+
+/** Hesabım: the signed-in customer's purchases; empty for visitors and admins. */
+export const useServerPurchases = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => state.purchases,
+    () => state.purchases,
+  );
+
+/** Applies a change the server already made to one purchase (delivery confirmed, a claim or a review sent). */
+export const updateServerPurchase = (id: string, update: (purchase: Purchase) => Purchase) => {
+  setState({ purchases: state.purchases.map((purchase) => (purchase.id === id ? update(purchase) : purchase)) });
+};
 
 /** Applies a change that the server already made (a customer's own offer or request) to what is on screen. */
 export const updateServerDb = (update: (db: Db) => Db) => {

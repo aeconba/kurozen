@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { decodeParts, startFakeSmtp } from "./fake-smtp.mjs";
+import { decodeParts, decodeSubject, startFakeSmtp } from "./fake-smtp.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -610,6 +610,96 @@ await step("Sistem topla: yönetici öneri yazar, müşteri öneriyi ve ilanı g
   await visible(page.getByRole("link", { name: picked }));
   await shotBoth(page, "sistem-oneri", page.locator("main"));
   await context.close();
+});
+
+await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırılır, alıcı Satın aldıklarım'da onaylar", async () => {
+  const { page, go } = admin;
+  await go(`/yonetim/ilan/?id=${listingId}`);
+  await page.getByRole("radio", { name: "Satıldı", exact: true }).check();
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await saved(page);
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Satış kaydı" }) });
+  await panel.getByLabel("Alıcının adı").fill("Satıcı Kişi");
+  await panel.getByLabel("Alıcının telefonu").fill("0532 111 22 33");
+  await panel.getByLabel("Alıcının e-postası").fill(SELLER_EMAIL);
+  for (const name of [/çalışırken gösterildi/, /raporu birlikte incelendi/, /Garanti koşulları anlatıldı/]) await panel.getByRole("checkbox", { name }).check();
+  await panel.getByLabel("Teslim edilen aksesuarlar").fill("Kutu, güç kablosu");
+  await shotBoth(page, "panel-satis-kaydi", panel);
+  await panel.getByRole("button", { name: "Satışı kaydet" }).click();
+  await visible(page.getByText("Satış kaydedildi"));
+  await visible(panel.getByText(/KZ-S-\d{4}-0001/));
+  await visible(panel.getByText(/hesabında görüyor/));
+  await panel.getByRole("link", { name: "Teslim tutanağını yazdır" }).click();
+  await page.waitForURL(/\/yonetim\/satis\/\?listingId=/);
+  await visible(page.getByRole("heading", { level: 1, name: "Teslim tutanağı" }));
+  await visible(page.getByText("Satıcı Kişi"));
+  await visible(page.getByText("Kutu, güç kablosu"));
+  await visible(page.getByText("Teslim alan"));
+  await shotBoth(page, "teslim-tutanagi");
+
+  const buyer = seller;
+  await buyer.go("/hesabim/");
+  const purchases = buyer.page.locator("section#satin-aldiklarim");
+  await visible(purchases.getByText(LISTING));
+  await visible(purchases.getByText(/30 gün kaldı/));
+  await purchases.getByRole("button", { name: "Teslim aldım, bilgiler doğru" }).click();
+  await visible(purchases.getByText(/Teslimi onayladın/));
+  await visible(purchases.getByRole("link", { name: "Kontrol raporu" }));
+  await shotBoth(buyer.page, "satin-aldiklarim", purchases);
+});
+
+await step("Garanti talebi: alıcı sorun bildirir, yönetici durumu günceller, alıcı e-postayla ve Hesabım'da görür", async () => {
+  const purchases = seller.page.locator("section#satin-aldiklarim");
+  await purchases.getByRole("button", { name: "Sorun bildir" }).click();
+  const dialog = seller.page.getByRole("dialog", { name: "Sorun bildir" });
+  await dialog.getByLabel("Sorunu anlat").fill("Oyunda 10 dakika sonra ekran kararıyor.");
+  await dialog.locator('input[type="file"]').setInputFiles(photo);
+  await visible(dialog.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  let before = smtp.messages.length;
+  await dialog.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(purchases.getByText("Alındı"));
+  for (let i = 0; i < 40 && !smtp.messages.slice(before).some((m) => m.to.includes(SELLER_EMAIL)); i++) await seller.page.waitForTimeout(250);
+  if (!smtp.messages.slice(before).some((m) => m.to.includes(SELLER_EMAIL) && /garanti talebini aldık/i.test(decodeSubject(m.data)))) throw new Error("talep alındı e-postası gitmedi");
+
+  const { page, go } = admin;
+  await go("/yonetim/garanti/");
+  const card = page.locator("article", { hasText: "Oyunda 10 dakika sonra" });
+  await visible(card.getByText("Satıcı Kişi"));
+  await card.getByLabel("Durum").selectOption("inceleniyor");
+  await card.getByLabel("Alıcıya not").fill("Yarın 14:00'te birlikte bakalım.");
+  before = smtp.messages.length;
+  await shotBoth(page, "panel-garanti-talebi", card);
+  await card.getByRole("button", { name: "Kaydet ve bildir" }).click();
+  await visible(page.getByText("Talep güncellendi"));
+  for (let i = 0; i < 40 && !smtp.messages.slice(before).some((m) => m.to.includes(SELLER_EMAIL)); i++) await page.waitForTimeout(250);
+  await seller.go("/hesabim/");
+  await visible(purchases.getByText("İnceleniyor"));
+  await visible(purchases.getByText(/Yarın 14:00/));
+});
+
+await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada 'Doğrulanmış alım' ile görünür", async () => {
+  const purchases = seller.page.locator("section#satin-aldiklarim");
+  await purchases.getByRole("button", { name: "Yorum yaz" }).click();
+  const dialog = seller.page.getByRole("dialog", { name: "Yorum yaz" });
+  await dialog.getByRole("radio", { name: "5 yıldız" }).check();
+  await dialog.getByLabel("Yorumun").fill("Kart rapordaki gibi tertemiz geldi, teslimde her şeyi birlikte denedik.");
+  await dialog.getByRole("button", { name: "Yorumu gönder" }).click();
+  await visible(purchases.getByText(/Onay bekliyor/));
+
+  const { page, go } = admin;
+  await go("/yonetim/yorumlar/");
+  const card = page.locator("article", { hasText: "rapordaki gibi tertemiz" });
+  await visible(card.getByText("Satıcı K."));
+  await card.getByRole("button", { name: "Yayımla" }).click();
+  await visible(page.getByText("Yorum yayımlandı"));
+
+  await visitor.go("/");
+  const reviews = visitor.page.locator("section[aria-labelledby='alici-yorumlari']");
+  await visible(reviews.getByText("rapordaki gibi tertemiz", { exact: false }));
+  await visible(reviews.getByText("Doğrulanmış alım"));
+  await visible(reviews.getByText("Satıcı K."));
+  if (await reviews.getByText(/ortalama/i).count()) throw new Error("tek yorumla ortalama gösteriliyor");
+  await shotBoth(visitor.page, "alici-yorumlari", reviews);
 });
 
 await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {

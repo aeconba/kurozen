@@ -17,6 +17,7 @@ import { BuildPromo } from "@/components/builds/build-promo";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
 import { RecentlyViewed } from "@/components/listings/recently-viewed";
+import { BuyerReviews } from "@/components/reviews/buyer-reviews";
 import { Container, SectionHeader } from "@/components/section";
 import { OfferStatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -267,6 +268,10 @@ export default function HomePage() {
           </ul>
         </Container>
       </section>
+
+      <Container>
+        <BuyerReviews className="py-12 sm:py-16" />
+      </Container>
 
       <section id="sss" aria-labelledby="sss-baslik" className="py-12 sm:py-16">
         <Container className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">

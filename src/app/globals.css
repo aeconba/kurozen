@@ -320,6 +320,8 @@
 @media print {
   body:has([data-print-page]) main ~ *,
   body:has([data-print-page]) *:has(~ main),
+  body:has([data-print-page]) *:has(~ :has(main)),
+  body:has([data-print-page]) :has(main) ~ *,
   [data-print-hide] {
     display: none !important;
   }
@@ -339,6 +341,9 @@
     --danger: #b91c1c;
     --danger-soft: #fee2e2;
     color-scheme: light;
+  }
+  body:has([data-print-page]) main {
+    padding: 0 !important;
   }
   @page {
     margin: 14mm;
