@@ -50,6 +50,26 @@ export type Photo =
   | { kind: "stored"; id: string; alt: string }
   | { kind: "server"; id: string; alt: string; key?: string };
 
+/** One check of the inspection report: the admin writes what was measured and how it went. */
+export type InspectionItem = {
+  id: string;
+  label: string;
+  result: "ok" | "note" | "fail";
+  value?: string;
+  note?: string;
+};
+
+/** Kurozen inspection report, public on the listing. Only checks that were actually done are in it. */
+export type Inspection = {
+  /** YYYY-MM-DD */
+  checkedAt: string;
+  checkedBy: string;
+  items: InspectionItem[];
+  /** Screens of the tests (stress test, SMART, battery…). */
+  photos: Photo[];
+  summary?: string;
+};
+
 export type OfferFields = {
   title: string;
   cpu: string;
@@ -131,6 +151,9 @@ export type Listing = {
   warranty?: boolean;
   /** Category details from the template (src/lib/attributes.ts). All optional. */
   attributes?: Record<string, string | number | boolean>;
+  inspection?: Inspection;
+  /** Kurozen warranty from the day of handover; 0 means sold as is. Older listings have none. */
+  kzWarrantyDays?: number;
   /** The price before the last drop, and when it dropped. Set when saving, never typed in. */
   previousPrice?: number;
   priceDroppedAt?: string;
