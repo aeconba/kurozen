@@ -315,3 +315,32 @@
     transform: none;
   }
 }
+
+/* Printable pages (inspection report): only the page itself, always in light colours. */
+@media print {
+  body:has([data-print-page]) main ~ *,
+  body:has([data-print-page]) *:has(~ main),
+  [data-print-hide] {
+    display: none !important;
+  }
+  .dark:has([data-print-page]) {
+    --canvas: #ffffff;
+    --surface: #f5f5f4;
+    --raised: #ebebea;
+    --line: #d4d4d2;
+    --line-strong: #bdbdbb;
+    --fg: #0a0a0a;
+    --muted: #3f3f3f;
+    --subtle: #5b5b5b;
+    --inverse: #0a0a0a;
+    --inverse-fg: #ffffff;
+    --warn: #854d0e;
+    --warn-soft: #fef3c7;
+    --danger: #b91c1c;
+    --danger-soft: #fee2e2;
+    color-scheme: light;
+  }
+  @page {
+    margin: 14mm;
+  }
+}

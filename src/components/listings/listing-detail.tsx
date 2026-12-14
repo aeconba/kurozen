@@ -12,6 +12,7 @@ import {
   PackageX,
   Pencil,
   Share2,
+  ShieldCheck,
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
@@ -42,6 +43,10 @@ import { InterestDialog } from "./interest-dialog";
 import { ListingCard } from "./listing-card";
 import { ListingGallery } from "./listing-gallery";
 import { ShareDialog } from "./share-dialog";
+import { DevicePassport } from "./device-passport";
+import { InspectionReport } from "./inspection-report";
+import { warrantyLabel } from "@/lib/inspection";
+import { serverMode } from "@/lib/api";
 
 const DetailSkeleton = () => (
   <div role="status" className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_400px]">
@@ -308,6 +313,27 @@ export const ListingDetail = () => {
               )}
 
               <ul className="mt-6 flex flex-col gap-3 border-t border-line pt-5 text-sm text-muted">
+                {listing.kzWarrantyDays !== undefined && (
+                  <li className="flex gap-3">
+                    <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
+                    {warrantyLabel(listing.kzWarrantyDays) ? (
+                      <span>
+                        <Link href="/garanti/" className="font-semibold text-fg underline underline-offset-4">
+                          {warrantyLabel(listing.kzWarrantyDays)}
+                        </Link>
+                        ; teslim gününden başlar.
+                      </span>
+                    ) : (
+                      <span>
+                        Garantisiz, olduğu gibi satılır.{" "}
+                        <Link href="/garanti/" className="underline underline-offset-4 hover:text-fg">
+                          Yasal hakların saklıdır
+                        </Link>
+                        .
+                      </span>
+                    )}
+                  </li>
+                )}
                 <li className="flex gap-3">
                   <MapPin className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
                   Satış ve teslim yalnızca {site.serviceArea} içinde.
@@ -350,6 +376,10 @@ export const ListingDetail = () => {
               {paragraphs.length > 0 ? paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>) : <p>Açıklama eklenmemiş.</p>}
             </div>
           </section>
+
+          <InspectionReport listing={listing} />
+
+          {serverMode && isPublic(listing) && <DevicePassport listingId={listing.id} />}
 
           <section aria-labelledby="ozellikler">
             <SectionTitle id="ozellikler">Teknik özellikler</SectionTitle>

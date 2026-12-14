@@ -53,6 +53,7 @@ const columns = [
     title: "Kurumsal",
     links: [
       { href: "/hakkimizda/", label: "Hakkımızda" },
+      { href: "/garanti/", label: "Garanti" },
       { href: "/iletisim/", label: "İletişim" },
       { href: "/iletisim/#isletme-bilgileri", label: "İşletme Bilgileri" },
     ],

@@ -1,6 +1,7 @@
 import { attributeSearchText, fieldsFor } from "./attributes";
 import type { AttributeFilter, AttributeFilters } from "./listing-filters";
 import { categoryLabel } from "./labels";
+import { hasReport } from "./inspection";
 import type {
   Db,
   Interest,
@@ -347,12 +348,18 @@ export const isPublic = (listing: Listing) =>
 export type ListingSort = "yeni" | "fiyat-artan" | "fiyat-azalan" | "eski";
 
 /** Yes/no details a listing may carry. */
-export type ListingExtra = "kutulu" | "faturali" | "garantili";
+export type ListingExtra = "raporlu" | "kutulu" | "faturali" | "garantili";
 
-export const listingExtras: ListingExtra[] = ["kutulu", "faturali", "garantili"];
+export const listingExtras: ListingExtra[] = ["raporlu", "kutulu", "faturali", "garantili"];
 
-const hasExtra = (listing: Listing, extra: ListingExtra) =>
-  extra === "kutulu" ? listing.hasBox === true : extra === "faturali" ? listing.hasInvoice === true : listing.warranty === true;
+const extraTest: Record<ListingExtra, (listing: Listing) => boolean> = {
+  raporlu: hasReport,
+  kutulu: (listing) => listing.hasBox === true,
+  faturali: (listing) => listing.hasInvoice === true,
+  garantili: (listing) => listing.warranty === true,
+};
+
+const hasExtra = (listing: Listing, extra: ListingExtra) => extraTest[extra](listing);
 
 export type ListingQuery = {
   q: string;
@@ -491,7 +498,7 @@ export const listingFacets = (listings: Listing[], query: ListingQuery): Listing
   const categories: ListingFacets["categories"] = {};
   const conditions: ListingFacets["conditions"] = {};
   const brands = new Map<string, { count: number; spellings: Map<string, number> }>();
-  const extras: Record<ListingExtra, number> = { kutulu: 0, faturali: 0, garantili: 0 };
+  const extras: Record<ListingExtra, number> = { raporlu: 0, kutulu: 0, faturali: 0, garantili: 0 };
   const unpriced = { ...query, minPrice: null, maxPrice: null };
   let min = Infinity;
   let max = -Infinity;

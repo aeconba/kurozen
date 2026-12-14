@@ -412,13 +412,14 @@ const returns = (
     <p>
       Satış uzaktan iletişim araçlarıyla kurulduysa, mevzuattaki şartlar çerçevesinde teslimden itibaren on dört günlük cayma
       hakkın vardır (ayrıntılar <Link href="/yasal/on-bilgilendirme/">ön bilgilendirme</Link> sayfasında). Yüz yüze kurulan
-      satışlarda kanuni cayma hakkı bulunmamakla birlikte Kurozen Gear&rsquo;ın iade politikası:{" "}
-      <Placeholder value={null} label="işletmenin iade politikası" />.
+      satışlarda kanuni cayma hakkı bulunmaz; Kurozen Gear sorunsuz çalışan üründe fikir değişikliği nedeniyle iade
+      yapmaz. Ayıplı veya kusurlu çıkan üründe onarım, değişim ya da geri alım yapılır.
     </p>
     <h2>Garanti ve ayıplı ürün</h2>
     <p>
       İkinci el ürünlerde üretici garantisinin devam edip etmediği ilan sayfasında belirtilir. Kurozen Gear&rsquo;ın kendi
-      sunduğu deneme veya garanti süresi: <Placeholder value={null} label="varsa işletme garantisi" />. Ürünün ilanda
+      sunduğu garanti, ilanda &ldquo;1 ay Kurozen garantisi&rdquo; yazan ürünlerde teslim gününden başlayarak 30 gündür;
+      kapsamı ve başvuru adımları <Link href="/garanti/">garanti</Link> sayfasındadır. Ürünün ilanda
       belirtilmeyen bir ayıbı ortaya çıkarsa, 6502 sayılı Tüketicinin Korunması Hakkında Kanun kapsamındaki yasal hakların
       saklıdır.
     </p>

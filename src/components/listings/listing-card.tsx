@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Heart } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Heart } from "lucide-react";
 import Link from "next/link";
 import { useListingStat } from "@/lib/listing-stats";
 import { categoryLabel, conditionLabel, formatPrice, listingExtraLabels } from "@/lib/labels";
@@ -12,6 +12,7 @@ import { CategoryPlaceholder } from "./category-tiles";
 import { CompareIconButton } from "./compare-toggle";
 import { FavoriteIconButton } from "./favorite-button";
 import { PreviousPrice, PriceDropBadge } from "./price-drop";
+import { hasReport } from "@/lib/inspection";
 
 export const ListingCard = ({
   listing,
@@ -42,6 +43,12 @@ export const ListingCard = ({
           {sold && <Badge tone="inverse">Satıldı</Badge>}
           {listing.status === "rezerve" && <Badge tone="warn">Rezerve</Badge>}
           <PriceDropBadge listing={listing} />
+          {hasReport(listing) && !sold && (
+            <Badge tone="inverse">
+              <ClipboardCheck className="size-3" aria-hidden />
+              Kontrol raporlu
+            </Badge>
+          )}
         </div>
         <FavoriteIconButton listing={listing} className={compact ? "absolute right-2 top-2" : "absolute right-3 top-3"} />
         {photoCount > 1 && !compact && (

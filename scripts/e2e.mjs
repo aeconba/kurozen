@@ -444,10 +444,19 @@ await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
 
 await step("Yeni ilan sitede görünür, ilgi bildirimi gönderilir", async () => {
   await go("/ilanlar/?q=RX%206600");
+  const card = page.locator("article", { hasText: LISTING }).first();
+  await expectVisible(card.getByText("Kontrol raporlu"));
   await page.getByRole("link", { name: new RegExp(LISTING) }).first().click();
   await page.waitForURL(/\/ilan\/\?id=/);
   await expectVisible(page.getByRole("heading", { name: LISTING }));
   await expectVisible(page.getByText("7.250"));
+  await expectVisible(page.getByRole("link", { name: /1 ay Kurozen garantisi/ }));
+  const report = page.locator("section[aria-labelledby='kontrol-raporu']");
+  await expectVisible(report.getByRole("heading", { name: "Kurozen kontrol raporu" }));
+  const row = report.locator("li", { hasText: "Ekran kartı stres testi" });
+  await expectVisible(row.getByText("En yüksek 68 °C"));
+  await expectVisible(row.getByText("Sorunsuz"));
+  await expectVisible(report.getByText(/Kontrol eden: Kurozen Gear/));
   await page.getByRole("button", { name: "İlgileniyorum" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Adın").fill("Deneme Kişi");
@@ -458,6 +467,38 @@ await step("Yeni ilan sitede görünür, ilgi bildirimi gönderilir", async () =
   await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
   await expectVisible(dialog.getByRole("button", { name: "Tamam" }));
   await dialog.getByRole("button", { name: "Tamam" }).click();
+});
+
+await step("Kontrol raporu yazdırılabilir sayfada QR ile açılır; garanti sayfası ve rapor filtresi çalışır", async () => {
+  await go("/ilanlar/?q=RX%206600");
+  await page.getByRole("link", { name: new RegExp(LISTING) }).first().click();
+  await page.waitForURL(/\/ilan\/\?id=/);
+  const id = new URL(page.url()).searchParams.get("id");
+  await page.getByRole("link", { name: "Raporu yazdır" }).click();
+  await page.waitForURL(/\/ilan\/rapor\/\?id=/);
+  await expectVisible(page.getByRole("heading", { level: 1, name: /Kontrol raporu/ }));
+  await expectVisible(page.getByText(LISTING).first());
+  await expectVisible(page.getByText("Ekran kartı stres testi"));
+  const qr = page.getByRole("img", { name: "İlan sayfasının QR kodu" });
+  await expectVisible(qr);
+  if (!(await qr.getAttribute("src"))?.startsWith("data:image/")) throw new Error("QR kodu çizilmedi");
+  const link = await page.getByTestId("rapor-ilan-baglantisi").innerText();
+  if (!link.includes(`/ilan/?id=${id}`)) throw new Error(`rapor sayfası ilana bağlanmıyor: ${link}`);
+  await go("/ilan/rapor/?id=yok-boyle-ilan");
+  await expectVisible(page.getByText("Rapor bulunamadı"));
+
+  await go("/garanti/");
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Kurozen garantisi" }));
+  await expectVisible(page.getByText(/teslim gününden başlar/i).first());
+  await expectVisible(page.getByText(/fikir değişikliği/i).first());
+  await expectVisible(page.getByText(/hukuki danışmanlık değildir/i).first());
+  await expectVisible(page.locator("footer").getByRole("link", { name: "Garanti" }));
+
+  await go("/ilanlar/?ozellik=raporlu");
+  await expectVisible(page.locator("article", { hasText: LISTING }).first());
+  const cards = await page.locator("main article").count();
+  const reported = await page.locator("main article", { hasText: "Kontrol raporlu" }).count();
+  if (cards !== reported) throw new Error(`rapor filtresi raporsuz ilan gösterdi (${reported}/${cards})`);
 });
 
 await step("Yönetim: ilgi bildirimi listelenir, ilan satıldı yapılır", async () => {

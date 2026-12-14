@@ -209,7 +209,16 @@ describe("listings", () => {
     add("k", { title: "Mekanik klavye", category: "klavye", brand: "Logitech", hasBox: true, condition: "cok-iyi", price: 1500 }, 1);
     add("m", { title: "Kablosuz mouse", category: "mouse", brand: "logitech ", hasBox: true, hasInvoice: true, price: 700 }, 2);
     add("t", { title: "iPhone 13 128 GB", category: "telefon", brand: "Apple", warranty: true, hasInvoice: true, price: 21000 }, 3);
-    add("g", { title: "RTX 3070", category: "ekran-karti", price: 14000 }, 4);
+    add(
+      "g",
+      {
+        title: "RTX 3070",
+        category: "ekran-karti",
+        price: 14000,
+        inspection: { checkedAt: "2026-12-01", checkedBy: "Kurozen", items: [{ id: "stres", label: "Stres testi", result: "ok" }], photos: [] },
+      },
+      4,
+    );
     const ids = (query: Partial<typeof emptyListingQuery>) => queryListings(db.listings, { ...emptyListingQuery, ...query }).map((l) => l.id);
 
     expect(ids({ categories: ["klavye", "mouse"] })).toEqual(["m", "k"]);
@@ -217,6 +226,7 @@ describe("listings", () => {
     expect(ids({ brands: ["logitech"] })).toEqual(["m", "k"]);
     expect(ids({ extras: ["kutulu", "faturali"] })).toEqual(["m"]);
     expect(ids({ extras: ["garantili"] })).toEqual(["t"]);
+    expect(ids({ extras: ["raporlu"] })).toEqual(["g"]);
     expect(ids({ q: "128 iphone" })).toEqual(["t"]);
     expect(ids({ q: "apple" })).toEqual(["t"]);
     expect(ids({ q: "IPHONE" })).toEqual(["t"]);
@@ -228,7 +238,7 @@ describe("listings", () => {
     expect(facets.categories).toEqual({ klavye: 1, mouse: 1 });
     // Brand counts ignore the brand filter: the spelling used most is shown.
     expect(facets.brands).toEqual([{ key: "logitech", label: "Logitech", count: 1 }]);
-    expect(facets.extras).toEqual({ kutulu: 1, faturali: 0, garantili: 0 });
+    expect(facets.extras).toEqual({ kutulu: 1, faturali: 0, garantili: 0, raporlu: 0 });
     expect(facets.price).toEqual({ min: 1500, max: 1500 });
     expect(listingFacets(db.listings, emptyListingQuery).price).toEqual({ min: 700, max: 21000 });
   });
