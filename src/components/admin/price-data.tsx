@@ -70,6 +70,8 @@ export const PriceData = ({ text, offerId, listingId }: { text: string; offerId?
   );
   const listedAt = (id: string) => db?.listings.find((listing) => listing.id === id)?.createdAt;
 
+  // Real purchases and sales only: the preview build has neither.
+  if (!serverMode) return null;
   return (
     <Panel title="Fiyat verisi">
       <div className="flex flex-col gap-4 p-5 text-sm">
@@ -95,27 +97,25 @@ export const PriceData = ({ text, offerId, listingId }: { text: string; offerId?
                 ))}
               </ul>
             </div>
-            {serverMode && (
-              <div className="flex flex-col gap-2 border-t border-line pt-4">
-                <p className="font-semibold">Sattıklarımız · {sold.length} satış</p>
-                <Range values={sold.map((sale) => sale.price)} label="Satış fiyatı" />
-                <ul className="flex flex-col divide-y divide-line">
-                  {sold.slice(0, SHOWN).map((sale) => {
-                    const listed = listedAt(sale.listingId);
-                    const days = listed ? daysBetween(listed, `${sale.deliveredAt}T12:00:00Z`) : null;
-                    return (
-                      <li key={sale.id} className="flex items-center justify-between gap-3 py-1.5">
-                        <span className="truncate">
-                          {sale.listingTitle}
-                          <span className="text-muted"> · {days === null ? formatDate(`${sale.deliveredAt}T12:00:00`) : `${days} günde satıldı`}</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums">{formatPrice(sale.price)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
+            <div className="flex flex-col gap-2 border-t border-line pt-4">
+              <p className="font-semibold">Sattıklarımız · {sold.length} satış</p>
+              <Range values={sold.map((sale) => sale.price)} label="Satış fiyatı" />
+              <ul className="flex flex-col divide-y divide-line">
+                {sold.slice(0, SHOWN).map((sale) => {
+                  const listed = listedAt(sale.listingId);
+                  const days = listed ? daysBetween(listed, `${sale.deliveredAt}T12:00:00Z`) : null;
+                  return (
+                    <li key={sale.id} className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="truncate">
+                        {sale.listingTitle}
+                        <span className="text-muted"> · {days === null ? formatDate(`${sale.deliveredAt}T12:00:00`) : `${days} günde satıldı`}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums">{formatPrice(sale.price)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
             {onSale.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-line pt-4">
                 <p className="font-semibold">Şu an satışta · {onSale.length}</p>

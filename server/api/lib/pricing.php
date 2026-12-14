@@ -7,25 +7,38 @@ declare(strict_types=1);
  * against scripts/fixtures/model-keys.json.
  */
 
-const VALUATION_MIN = 3;
+/*
+ * The public range needs five purchases and is rounded to 500 ₺, and it never says how many purchases it rests on:
+ * with fewer, or finer steps, comparing answers before and after one purchase would give away what one seller was
+ * paid. The panel (admin only) uses the finer TypeScript priceRange.
+ */
+const VALUATION_MIN = 5;
 const VALUATION_DAYS = 365;
-const VALUATION_ROUND = 250;
+const VALUATION_ROUND = 500;
 
-/** Every model key in a text, GPUs first. */
+/**
+ * Every model key in a text, GPUs first. A laptop graphics chip shares a desktop card's name but not its price, so
+ * its key ends in "laptop" and the two are never pooled.
+ */
 function model_keys(string $text): array
 {
-    $lower = mb_strtolower($text);
-    $keys = [];
+    $lower = str_replace('İ', 'i', $text);
+    $lower = str_replace("\u{0307}", '', mb_strtolower($lower));
+    $lower = (string) preg_replace('/[\s\x{00a0}\x{2000}-\x{200b}\x{202f}\x{205f}\x{3000}]+/u', ' ', $lower);
+    $mobile = preg_match('/(?<![a-z0-9])(laptop|mobile|max ?-?q|dizüstü|notebook)(?![a-z0-9])/u', $lower) === 1;
+    $gpu = [];
     if (preg_match('/\b(rtx|gtx)\s*(\d{3,4})\s*(ti\s*super|ti|super)?(?![a-z0-9])/', $lower, $m) === 1) {
         $suffix = isset($m[3]) && $m[3] !== '' ? ' ' . preg_replace('/\s+/', ' ', $m[3]) : '';
-        $keys[] = "{$m[1]} {$m[2]}$suffix";
+        $gpu[] = "{$m[1]} {$m[2]}$suffix";
     }
-    if (preg_match('/\brx\s*(\d{3,4})\s*(xtx|xt|gre)?(?![a-z0-9])/', $lower, $m) === 1) {
-        $keys[] = 'rx ' . $m[1] . (isset($m[2]) && $m[2] !== '' ? ' ' . $m[2] : '');
+    if (preg_match('/\brx\s*(\d{3,4})(m)?\s*(xtx|xt|gre)?(?![a-z0-9])/', $lower, $m) === 1) {
+        $mobile = $mobile || (isset($m[2]) && $m[2] !== '');
+        $gpu[] = 'rx ' . $m[1] . (isset($m[3]) && $m[3] !== '' ? ' ' . $m[3] : '');
     }
     if (preg_match('/\barc\s*([ab]\d{3})(?![a-z0-9])/', $lower, $m) === 1) {
-        $keys[] = 'arc ' . $m[1];
+        $gpu[] = 'arc ' . $m[1];
     }
+    $keys = array_map(static fn (string $key): string => $mobile ? "$key laptop" : $key, $gpu);
     if (preg_match('/\bi([3579])\s*-?\s*(\d{4,5})([a-z]{0,2})(?![a-z0-9])/', $lower, $m) === 1) {
         $keys[] = "i{$m[1]}-{$m[2]}{$m[3]}";
     }
@@ -40,7 +53,7 @@ function model_key(string $text): ?string
     return model_keys($text)[0] ?? null;
 }
 
-/** The middle half of the prices, rounded to 250 ₺; null below three prices so one deal never shows. */
+/** The middle half of the prices, rounded to 500 ₺; null below five prices. No count: see VALUATION_MIN. */
 function price_range(array $values): ?array
 {
     $count = count($values);
@@ -56,11 +69,10 @@ function price_range(array $values): ?array
     return [
         'low' => (int) (round($at(0.25) / VALUATION_ROUND) * VALUATION_ROUND),
         'high' => (int) (round($at(0.75) / VALUATION_ROUND) * VALUATION_ROUND),
-        'count' => $count,
     ];
 }
 
-/** What Kurozen paid in the last year: accepted offers with a price, as [gpuKey, cpuKey, price]. */
+/** What Kurozen paid in the last year: accepted offers with a price, as [gpuKey, price]. */
 function paid_prices(): array
 {
     $since = gmdate('Y-m-d\TH:i:s', time() - VALUATION_DAYS * 86400);
@@ -75,19 +87,19 @@ function paid_prices(): array
         if (!is_array($offer) || !is_int($price) || $price <= 0 || ($offer['isSample'] ?? false) === true) {
             continue;
         }
-        $result[] = [model_key((string) ($offer['fields']['gpu'] ?? '')), model_key((string) ($offer['fields']['cpu'] ?? '')), $price];
+        $result[] = [model_key((string) ($offer['fields']['gpu'] ?? '')), $price];
     }
     return $result;
 }
 
 /**
- * GET valuation&gpu=&cpu= : a non-binding range from what Kurozen paid for systems with the same graphics card
- * (and processor, when there are enough of those). Only totals, never a single deal.
+ * GET valuation&gpu= : a non-binding range from what Kurozen paid for systems with the same graphics card. Only
+ * the graphics card: narrowing by processor too would let two answers be compared down to a single deal.
  * GET valuation&keys=[...] : the model keys of up to 50 names (lets the tests compare with the site's rules).
  */
 function valuation(): array
 {
-    rate_limit('valuation', 120, 3600);
+    rate_limit('valuation', 60, 3600);
     if (isset($_GET['keys'])) {
         $names = json_decode((string) $_GET['keys'], true);
         if (!is_array($names) || count($names) > 50) {
@@ -96,18 +108,10 @@ function valuation(): array
         return ['keys' => array_map(static fn (mixed $name): ?string => model_key(mb_substr(is_string($name) ? $name : '', 0, 200)), $names)];
     }
     $gpu = model_key(mb_substr((string) ($_GET['gpu'] ?? ''), 0, 200));
-    $cpu = model_key(mb_substr((string) ($_GET['cpu'] ?? ''), 0, 200));
-    $result = ['key' => ['gpu' => $gpu, 'cpu' => $cpu], 'range' => null, 'basis' => null];
+    $result = ['key' => $gpu, 'range' => null, 'basis' => null];
     if ($gpu === null) {
         return $result;
     }
-    $sameGpu = array_values(array_filter(paid_prices(), static fn (array $row): bool => $row[0] === $gpu));
-    if ($cpu !== null) {
-        $both = price_range(array_column(array_filter($sameGpu, static fn (array $row): bool => $row[1] === $cpu), 2));
-        if ($both !== null) {
-            return ['range' => $both, 'basis' => 'gpu+cpu'] + $result;
-        }
-    }
-    $range = price_range(array_column($sameGpu, 2));
+    $range = price_range(array_column(array_filter(paid_prices(), static fn (array $row): bool => $row[0] === $gpu), 1));
     return $range === null ? $result : ['range' => $range, 'basis' => 'gpu'] + $result;
 }

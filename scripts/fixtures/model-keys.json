@@ -16,6 +16,13 @@
   ["AMD Ryzen 5 5600X", "ryzen 5 5600x"],
   ["Ryzen 7 7800X3D", "ryzen 7 7800x3d"],
   ["ryzen 5 3600", "ryzen 5 3600"],
+  ["RTX 3060 Laptop GPU", "rtx 3060 laptop"],
+  ["GeForce RTX 4060 Max-Q", "rtx 4060 laptop"],
+  ["RX 6800M Mobile", "rx 6800 laptop"],
+  ["Dizüstü RTX 3070", "rtx 3070 laptop"],
+  ["İ5-12400F", "i5-12400f"],
+  ["Core İ7 9700K", "i7-9700k"],
+  ["RTX\u00a03060", "rtx 3060"],
   ["yok", null],
   ["dahili", null],
   ["", null]

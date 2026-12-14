@@ -397,7 +397,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
       </Group>
 
       <Group id="fiyat" title="Fiyat ve açıklama">
-        <PreValuation gpu={fields.gpu} cpu={fields.cpu} />
+        <PreValuation gpu={fields.gpu} />
         <Field
           id={fieldId("expectedPrice")}
           label="Beklediğin fiyat"

@@ -293,20 +293,20 @@ const paid = (id, gpu, cpu, price, status = "kabul-edildi", daysBack = 10) =>
 const value = async (gpu, cpu = "") => (await anon.call(`valuation&gpu=${encodeURIComponent(gpu)}&cpu=${encodeURIComponent(cpu)}`)).data;
 await paid("v1", "MSI RTX 3060 12GB", "Ryzen 5 5600", 14000);
 await paid("v2", "RTX 3060", "i5-12400F", 15000);
-check("iki kayıtla ön değerleme yok", (await value("Asus RTX 3060 Dual")).range === null);
 await paid("v3", "Gigabyte RTX3060 Eagle", "Ryzen 5 3600", 13000);
 await paid("v4", "RTX 3060 Ti", "Ryzen 5 5600", 19000);
 await paid("v5", "RTX 3060", "Ryzen 5 5600", 99000, "reddedildi");
 await paid("v6", "RTX 3060", "Ryzen 5 5600", 1000, "kabul-edildi", 400);
+await paid("v9", "RTX 3060 Laptop GPU", "i7-12700H", 30000);
+await paid("v10", "RTX 3060", "Ryzen 5 5600", 16000);
+check("4 kayıtla ön değerleme yok (tekil fiyat çıkarılamasın)", (await value("Asus RTX 3060 Dual")).range === null);
+await paid("v11", "RTX 3060 12 GB", "Ryzen 5 5600", 15500);
 const v3060 = await value("Asus RTX 3060 Dual", "Ryzen 7 5800X");
-check("3 kabul edilmiş alışla aralık (3060 Ti, reddedilen ve eski hariç)",
-  v3060?.range?.count === 3 && v3060.range.low === 13500 && v3060.range.high === 14500 && v3060.basis === "gpu", JSON.stringify(v3060));
-check("ön değerleme tekil kayıt sızdırmaz", !/KZ-T-|v1|createdAt|ownerPhone/.test(JSON.stringify(v3060)));
+check("5 kabul edilmiş alışla aralık, 500'e yuvarlı (Ti, dizüstü, reddedilen ve eski hariç)",
+  v3060?.range?.low === 14000 && v3060.range.high === 15500 && v3060.basis === "gpu", JSON.stringify(v3060));
+check("ön değerleme kayıt sayısı ya da tekil kayıt döndürmez", v3060?.range && !("count" in v3060.range) && !/KZ-T-|v1|createdAt|ownerPhone/.test(JSON.stringify(v3060)), JSON.stringify(v3060));
+check("işlemciye göre alt küme yok (karşılaştırarak tekil fiyat çıkarılamaz)", JSON.stringify((await value("RTX 3060", "Ryzen 5 5600")).range) === JSON.stringify(v3060?.range));
 check("anlamsız girişte boş sonuç", (await value("yok", "")).range === null);
-await paid("v7", "RTX 3060", "AMD Ryzen 5 5600", 16000);
-await paid("v8", "RTX 3060 12 GB", "Ryzen 5 5600", 15500);
-const both = await value("RTX 3060", "Ryzen 5 5600");
-check("GPU + işlemci eşleşen 3 kayıt varsa onlar", both?.basis === "gpu+cpu" && both?.range?.count === 3, JSON.stringify(both));
 
 // ---- Deleting an account keeps the sale without personal data and removes the reviews
 const lateSale = (await late.call("customer/records", { body: {} })).data?.purchases?.[0];

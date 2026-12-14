@@ -582,6 +582,9 @@ await step("Yönetim: arama paleti, kısayollar ve ilan kopyalama", async () => 
 await step("Yönetici ilan ayrıntısı girer, detayda görünür", async () => {
   await go("/yonetim/ilan/?id=ornek-telefon");
   const details = page.getByRole("group", { name: "Ayrıntılar" });
+  await expectVisible(details);
+  // Price data reads real purchases and sales: there are none in the preview.
+  if (await page.getByRole("heading", { name: "Fiyat verisi" }).count()) throw new Error("önizlemede fiyat verisi görünüyor");
   await details.getByLabel("Batarya sağlığı").fill("120");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await expectVisible(details.getByText("0 ile 100 arasında bir değer yaz."));

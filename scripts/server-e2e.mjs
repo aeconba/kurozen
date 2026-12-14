@@ -705,7 +705,7 @@ await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada
   await shotBoth(visitor.page, "alici-yorumlari", reviews);
 });
 
-await step("Ön değerleme: 3 kabul edilmiş alıştan sonra teklif formunda aralık görünür, bilinmeyen kartta görünmez", async () => {
+await step("Ön değerleme: 5 kabul edilmiş alıştan sonra teklif formunda aralık görünür, bilinmeyen kartta görünmez", async () => {
   const at = new Date().toISOString();
   const offer = (id, gpu, price) => ({
     id, number: `KZ-T-E2E-${id}`, ownerPhone: "", createdAt: at, updatedAt: at, status: "kabul-edildi",
@@ -713,18 +713,26 @@ await step("Ön değerleme: 3 kabul edilmiş alıştan sonra teklif formunda ara
       knownIssues: "", hasBox: false, hasInvoice: false, accessories: "", expectedPrice: "", description: "" },
     photos: [], quotedPrice: price, events: [], isSample: false,
   });
-  const changes = [offer("pv1", "RTX 2070 Super", 9000), offer("pv2", "MSI RTX 2070 SUPER", 10000), offer("pv3", "rtx2070 super", 11000)]
+  const changes = [offer("pv1", "RTX 2070 Super", 9000), offer("pv2", "MSI RTX 2070 SUPER", 10000), offer("pv3", "rtx2070 super", 11000),
+    offer("pv5", "Gigabyte RTX 2070 Super", 9500), offer("pv6", "RTX 2070 Super 8 GB", 10500)]
     .map((data) => ({ kind: "offer", id: data.id, op: "put", base: null, data }));
   const synced = await admin.page.evaluate((body) =>
     fetch("/api/?r=admin/sync", { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(body) }).then((r) => r.status), { changes });
   if (synced !== 200) throw new Error(`alışlar yazılamadı: ${synced}`);
 
   await seller.go("/teklif-olustur/");
+  const asked = [];
+  seller.page.on("request", (request) => request.url().includes("r=valuation") && asked.push(request.url()));
   const card = seller.page.locator("[data-testid='on-degerleme']");
   await seller.page.getByLabel("Ekran kartı").fill("Asus RTX 2070 Super 8GB");
   await visible(card.getByText(/9\.500\s*–\s*10\.500/), 10000);
   await visible(card.getByText(/kesin teklif değildir/));
+  if (await card.getByText(/\d+ sistem/).count()) throw new Error("ön değerleme kayıt sayısını gösteriyor");
   await shotBoth(seller.page, "on-degerleme", card);
+  // Typing more of the same card's name asks nothing new.
+  await seller.page.getByLabel("Ekran kartı").fill("Asus RTX 2070 Super 8GB Dual OC");
+  await seller.page.waitForTimeout(1500);
+  if (asked.length !== 1) throw new Error(`aynı kart için ${asked.length} istek`);
   await seller.page.getByLabel("Ekran kartı").fill("RTX 5090");
   await seller.page.waitForTimeout(1500);
   if (await card.count()) throw new Error("verisi olmayan kartta ön değerleme gösteriliyor");
@@ -736,7 +744,7 @@ await step("Ön değerleme: 3 kabul edilmiş alıştan sonra teklif formunda ara
   await admin.go("/yonetim/teklif/?id=pv4");
   const data = admin.page.locator("section", { has: admin.page.getByRole("heading", { name: "Fiyat verisi" }) });
   await visible(data.getByText("rtx 2070 super"));
-  await visible(data.getByText(/3 alış/));
+  await visible(data.getByText(/5 alış/));
   await visible(data.getByText(/9\.500\s*–\s*10\.500/));
   await visible(data.getByRole("link", { name: /KZ-T-E2E-pv1/ }));
   await shotBoth(admin.page, "panel-fiyat-verisi", data);
