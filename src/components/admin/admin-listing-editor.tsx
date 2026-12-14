@@ -19,7 +19,11 @@ import {
 } from "@/lib/labels";
 import { removePhotos, uploadListingPhotos } from "@/lib/photos";
 import { serverMode } from "@/lib/api";
-import type { Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
+import type { Inspection, Listing, ListingCategory, ListingCondition, ListingSpec, ListingStatus, Photo } from "@/lib/types";
+import { DEFAULT_WARRANTY_DAYS } from "@/lib/inspection";
+import { currentAdmin } from "@/lib/admin-session";
+import { cleanInspection, InspectionEditor, inspectionErrors } from "./inspection-editor";
+import { DeviceEditor } from "./device-editor";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
 import { attributeErrors, fromAttributeDraft, toAttributeDraft, type AttributeDraft } from "@/lib/attributes";
 import { ListingCard } from "../listings/listing-card";
@@ -55,6 +59,8 @@ type Draft = {
   hasInvoice: boolean;
   warranty: boolean;
   attributes: AttributeDraft;
+  inspection: Inspection | null;
+  warrantyDays: number;
 };
 
 const toDraft = (listing?: Listing): Draft => ({
@@ -73,6 +79,9 @@ const toDraft = (listing?: Listing): Draft => ({
   hasInvoice: listing?.hasInvoice ?? false,
   warranty: listing?.warranty ?? false,
   attributes: toAttributeDraft(listing?.attributes),
+  inspection: listing?.inspection ?? null,
+  // Every sale carries the Kurozen warranty unless the listing says it is sold as is.
+  warrantyDays: listing?.kzWarrantyDays ?? DEFAULT_WARRANTY_DAYS,
 });
 
 /** Brand as typed, tidied; commas would break the filter link, so they become spaces. */
@@ -209,6 +218,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const attributes = fromAttributeDraft(draft.category, draft.attributes);
   const detailErrors = attributeErrors(draft.category, attributes);
   const hasDetailErrors = Object.keys(detailErrors).length > 0;
+  const reportErrors = inspectionErrors(draft.inspection);
 
   useEffect(() => {
     if (!dirty) return;
@@ -239,7 +249,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setAttempted(true);
-    if (Object.keys(errors).length > 0 || hasDetailErrors || saving) return;
+    if (Object.keys(errors).length > 0 || hasDetailErrors || reportErrors.length > 0 || saving) return;
     const id = listing?.id ?? newId("ilan");
     setSaving(true);
     setSaveError(undefined);
@@ -250,6 +260,16 @@ const Editor = ({ listing }: { listing?: Listing }) => {
         void removePhotos(draft.photos);
         setDraft((current) => ({ ...current, photos }));
       }
+      const reportPhotos = draft.inspection
+        ? serverMode
+          ? await uploadListingPhotos(draft.inspection.photos)
+          : draft.inspection.photos
+        : [];
+      if (serverMode && draft.inspection && reportPhotos !== draft.inspection.photos) {
+        void removePhotos(draft.inspection.photos);
+        setDraft((current) => (current.inspection ? { ...current, inspection: { ...current.inspection, photos: reportPhotos } } : current));
+      }
+      const inspection = cleanInspection(draft.inspection, reportPhotos);
       mutateDb(
         (db) =>
           saveListing(db, {
@@ -276,6 +296,8 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               hasInvoice: draft.hasInvoice || undefined,
               warranty: draft.warranty || undefined,
               attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
+              inspection,
+              kzWarrantyDays: draft.warrantyDays,
             },
           }).db,
       );
@@ -308,6 +330,8 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     hasInvoice: draft.hasInvoice,
     warranty: draft.warranty,
     attributes,
+    inspection: cleanInspection(draft.inspection, draft.inspection?.photos ?? []),
+    kzWarrantyDays: draft.warrantyDays,
     isSample: listing?.isSample ?? false,
     createdAt: listing?.createdAt ?? "",
     updatedAt: listing?.updatedAt ?? "",
@@ -384,9 +408,9 @@ const Editor = ({ listing }: { listing?: Listing }) => {
           {saveError}
         </Notice>
       )}
-      {attempted && (Object.keys(errors).length > 0 || hasDetailErrors) && (
+      {attempted && (Object.keys(errors).length > 0 || hasDetailErrors || reportErrors.length > 0) && (
         <Notice tone="danger" title="Kaydetmeden önce düzelt" live>
-          {[...Object.values(errors), ...(hasDetailErrors ? ["Ayrıntılarda düzeltilecek bilgi var."] : [])].join(" ")}
+          {[...Object.values(errors), ...(hasDetailErrors ? ["Ayrıntılarda düzeltilecek bilgi var."] : []), ...reportErrors].join(" ")}
         </Notice>
       )}
 
@@ -610,6 +634,14 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               />
             </div>
           </Panel>
+
+          <InspectionEditor
+            report={draft.inspection}
+            category={draft.category}
+            checkedBy={currentAdmin()?.displayName ?? ""}
+            onChange={(inspection) => set("inspection", inspection)}
+            onRemovePhoto={(photo) => setRemoved((current) => [...current, photo])}
+          />
         </div>
 
         <aside className="flex flex-col gap-6 xl:sticky xl:top-20">
@@ -644,6 +676,43 @@ const Editor = ({ listing }: { listing?: Listing }) => {
               </div>
             </fieldset>
           </Panel>
+
+          <Panel title="Kurozen garantisi">
+            <fieldset className="p-5">
+              <legend className="sr-only">Kurozen garantisi</legend>
+              <div className="flex flex-col gap-1">
+                {[
+                  { days: DEFAULT_WARRANTY_DAYS, label: "1 ay garanti" },
+                  { days: 0, label: "Garantisiz (olduğu gibi)" },
+                  ...(draft.warrantyDays !== DEFAULT_WARRANTY_DAYS && draft.warrantyDays !== 0
+                    ? [{ days: draft.warrantyDays, label: `${draft.warrantyDays} gün garanti` }]
+                    : []),
+                ].map((option) => (
+                  <label
+                    key={option.days}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg",
+                      draft.warrantyDays === option.days ? "bg-raised font-semibold" : "hover:bg-surface",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="garanti"
+                      checked={draft.warrantyDays === option.days}
+                      onChange={() => set("warrantyDays", option.days)}
+                      className="size-4 accent-[var(--fg)]"
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-muted">
+                Teslim gününden başlar. Garantisiz satışta kontrol raporundaki kusurlar açıkça yazılı olmalı.
+              </p>
+            </fieldset>
+          </Panel>
+
+          {serverMode && listing && <DeviceEditor listingId={listing.id} />}
 
           <Panel title="Yayına hazır mı?">
             <ul className="flex flex-col gap-2 p-5 text-sm">

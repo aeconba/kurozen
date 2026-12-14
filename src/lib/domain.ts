@@ -261,7 +261,7 @@ export type ListingInput = Pick<
   Listing,
   "title" | "category" | "condition" | "price" | "summary" | "description" | "specs" | "photos" | "status" | "featured"
 > &
-  Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty" | "attributes">>;
+  Partial<Pick<Listing, "brand" | "hasBox" | "hasInvoice" | "warranty" | "attributes" | "inspection" | "kzWarrantyDays">>;
 
 /* ------------------------------- Price history ------------------------------ */
 

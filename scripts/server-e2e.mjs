@@ -182,6 +182,36 @@ await step("Yönetici fotoğraflı ilan yayınlar (fotoğraf sunucuya yüklenir)
   listingId = new URL(page.url()).searchParams.get("id");
 });
 
+await step("Yönetici kontrol raporu yazar (şablon + özel madde + test ekranı), garanti 1 ay, seri no gizli kaydedilir", async () => {
+  const { page } = admin;
+  const report = page.locator("section", { has: page.getByRole("heading", { name: "Kontrol raporu" }) });
+  await report.getByRole("button", { name: "Kontrol raporu ekle" }).click();
+  if ((await report.getByLabel("Kontrol eden").inputValue()) !== "Ali Eren") throw new Error("kontrol eden yöneticinin adıyla dolmadı");
+  await report.getByRole("button", { name: "Ekran kartı stres testi" }).click();
+  await report.getByLabel("Ekran kartı stres testi: ölçülen değer").fill("En yüksek 71 °C");
+  await report.getByLabel("Özel madde").fill("4K video oynatma");
+  await report.getByRole("button", { name: "Ekle", exact: true }).click();
+  await report.locator('[data-inspection-item="4k-video-oynatma"]').getByText("Not var").click();
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await visible(page.getByText(/Not var ya da Sorunlu işaretli maddelere ne olduğunu yaz/));
+  await report.getByLabel("4K video oynatma: not").fill("Hafif fan sesi var");
+  await report.locator('input[type="file"]').setInputFiles(photo);
+  await visible(report.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
+  if (!(await page.getByRole("radio", { name: "1 ay garanti" }).isChecked())) throw new Error("garanti varsayılan 1 ay değil");
+  await shotBoth(page, "panel-kontrol-raporu", report);
+  await page.getByRole("button", { name: "Kaydet" }).first().click();
+  await saved(page);
+  const device = page.locator("section", { has: page.getByRole("heading", { name: "Cihaz bilgisi (gizli)" }) });
+  await device.getByLabel("Seri numarası").fill("GPU-TEST-98765");
+  await device.getByRole("button", { name: "Cihaz bilgisini kaydet" }).click();
+  await visible(page.getByText("Cihaz bilgisi kaydedildi"));
+  const data = await fetch(`${BASE}/api/?r=data/public`).then((r) => r.json());
+  const listing = data.listings.find((item) => item.id === listingId);
+  if (listing?.inspection?.items?.length !== 2 || listing.kzWarrantyDays !== 30) throw new Error(`rapor kaydedilmedi: ${JSON.stringify(listing?.inspection)}`);
+  if (listing.inspection.photos[0]?.kind !== "server") throw new Error("test ekranı sunucuya yüklenmedi");
+  if (JSON.stringify(data).includes("98765")) throw new Error("seri numarası herkese açık veride");
+});
+
 /** Link preview as a crawler sees it (.htaccess sends /ilan/?id= to api/share.php; php -S ignores .htaccess). */
 const sharePage = (id) => fetch(`${BASE}/api/share.php?id=${encodeURIComponent(id)}`).then((r) => r.text());
 const metaContent = (html, key) => html.match(new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`))?.[1];

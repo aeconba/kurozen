@@ -18,11 +18,13 @@ type PhotoPickerProps = {
   error?: string;
   label?: string;
   max?: number;
+  /** The first photo is the cover (listing and offer photos); off for test screens. */
+  cover?: boolean;
 };
 
 const photoKey = (photo: Photo, index: number) => (photo.kind === "url" ? `${photo.src}-${index}` : photo.id);
 
-export const PhotoPicker = ({ photos, onChange, onRemove, altPrefix, error, label = "Fotoğraflar", max = MAX_PHOTOS }: PhotoPickerProps) => {
+export const PhotoPicker = ({ photos, onChange, onRemove, altPrefix, error, label = "Fotoğraflar", max = MAX_PHOTOS, cover = true }: PhotoPickerProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const [processing, setProcessing] = useState(0);
@@ -118,7 +120,7 @@ export const PhotoPicker = ({ photos, onChange, onRemove, altPrefix, error, labe
           <span className="text-sm text-muted"> ya da buraya sürükle</span>
         </div>
         <p id={hintId} className="text-xs text-subtle">
-          JPG, PNG veya WebP · dosya başına en fazla {MAX_PHOTO_MB} MB · en fazla {max} fotoğraf. İlk fotoğraf kapak olur.
+          JPG, PNG veya WebP · dosya başına en fazla {MAX_PHOTO_MB} MB · en fazla {max} fotoğraf.{cover && " İlk fotoğraf kapak olur."}
         </p>
         <input
           ref={inputRef}
@@ -153,13 +155,13 @@ export const PhotoPicker = ({ photos, onChange, onRemove, altPrefix, error, labe
           {photos.map((photo, index) => (
             <li key={photoKey(photo, index)} className="group relative overflow-hidden rounded-lg border border-line">
               <PhotoView photo={photo} />
-              {index === 0 && (
+              {cover && index === 0 && (
                 <span className="absolute left-2 top-2 rounded-full bg-inverse px-2 py-0.5 text-[11px] font-semibold text-inverse-fg">
                   Kapak
                 </span>
               )}
               <div className="absolute right-1.5 top-1.5 flex gap-1">
-                {index > 0 && (
+                {cover && index > 0 && (
                   <IconButton label={`${index + 1}. fotoğrafı kapak yap`} onClick={() => makeCover(index)} className="size-8 bg-canvas/90 hover:bg-canvas">
                     <Star className="size-4" aria-hidden />
                   </IconButton>

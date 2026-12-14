@@ -432,6 +432,12 @@ await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
   await page.locator('input[type="file"]').setInputFiles(photo);
   await expectVisible(page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img"), 10000);
   await page.getByRole("radio", { name: "Yayında", exact: true }).check();
+  // Inspection report: the template only suggests titles; the value is typed in.
+  await page.getByRole("button", { name: "Kontrol raporu ekle" }).click();
+  await page.getByLabel("Kontrol eden").fill("Kurozen Gear");
+  await page.getByRole("button", { name: "Ekran kartı stres testi" }).click();
+  await page.getByLabel("Ekran kartı stres testi: ölçülen değer").fill("En yüksek 68 °C");
+  if (await page.getByRole("heading", { name: "Cihaz bilgisi (gizli)" }).count()) throw new Error("önizlemede cihaz bilgisi bölümü var");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
 });
