@@ -578,7 +578,7 @@ check("ön adımsız kod doğrulama reddedilir", (await browser().call("auth/2fa
 
 check("yedek yanlış şifreyle inmez", (await ali.call("admin/backup", { body: { password: "yanlis-sifre" } })).status === 422);
 const backup = await ali.call("admin/backup", { body: { password: "AliYeniSifre-2027" } });
-check("yedek doğru şifreyle iner", backup.status === 200 && backup.data.backup.format === "kurozen-backup" && Array.isArray(backup.data.backup.offers));
+check("yedek doğru şifreyle iner, cihaz maliyetleri de içinde", backup.status === 200 && backup.data.backup.format === "kurozen-backup" && Array.isArray(backup.data.backup.offers) && Array.isArray(backup.data.backup.costs));
 check("yedek oturumsuz alınamaz", (await browser().call("admin/backup", { body: { password: "AliYeniSifre-2027" } })).status === 401);
 
 const audit = (await ali.call("admin/audit")).data?.entries ?? [];

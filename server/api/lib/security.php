@@ -330,7 +330,7 @@ function users_reset_2fa(): array
 /* --------------------------------- Backup -------------------------------- */
 
 /**
- * All listings, offers, requests and interests as JSON, after re-entering the password. Photos are not
+ * All listings, offers, requests, interests and device costs as JSON, after re-entering the password. Photos are not
  * included (cPanel backups cover the database as a whole). Each download is logged.
  */
 function admin_backup(): array
@@ -357,6 +357,7 @@ function admin_backup(): array
             'offers' => $records['offer'] ?? [],
             'requests' => $records['request'] ?? [],
             'interests' => $records['interest'] ?? [],
+            'costs' => array_map('cost_out', db()->query('SELECT * FROM listing_costs ORDER BY listing_id')->fetchAll()),
         ],
     ];
 }

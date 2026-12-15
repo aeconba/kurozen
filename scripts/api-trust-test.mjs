@@ -308,6 +308,29 @@ check("ön değerleme kayıt sayısı ya da tekil kayıt döndürmez", v3060?.ra
 check("işlemciye göre alt küme yok (karşılaştırarak tekil fiyat çıkarılamaz)", JSON.stringify((await value("RTX 3060", "Ryzen 5 5600")).range) === JSON.stringify(v3060?.range));
 check("anlamsız girişte boş sonuç", (await value("yok", "")).range === null);
 
+// ---- Costs: admin only, never part of anything a customer can read
+check("yöneticisiz maliyet okunamaz", (await anon.call("admin/costs")).status === 401);
+check("yöneticisiz maliyet yazılamaz", (await anon.call("admin/cost", { body: { listingId: "r1", purchaseCost: 7777, extraCost: 0, note: "" } })).status === 401);
+for (const [name, body] of [
+  ["eksi maliyet reddedilir", { listingId: "r1", purchaseCost: -1, extraCost: 0, note: "" }],
+  ["yazıyla maliyet reddedilir", { listingId: "r1", purchaseCost: "7777", extraCost: 0, note: "" }],
+  ["kesirli maliyet reddedilir", { listingId: "r1", purchaseCost: 77.5, extraCost: 0, note: "" }],
+  ["10 milyonu aşan ek masraf reddedilir", { listingId: "r1", purchaseCost: 1, extraCost: 10_000_001, note: "" }],
+  ["uzun not reddedilir", { listingId: "r1", purchaseCost: 1, extraCost: 0, note: "x".repeat(201) }],
+]) check(name, (await ali.call("admin/cost", { body })).status === 422);
+check("bilinmeyen ilana maliyet yazılamaz", (await ali.call("admin/cost", { body: { listingId: "yok", purchaseCost: 1, extraCost: 0, note: "" } })).status === 404);
+const costSaved = await ali.call("admin/cost", { body: { listingId: "r1", purchaseCost: 7777, extraCost: 1234, note: "Fan değişti" } });
+check("maliyet kaydedilir", costSaved.status === 200 && costSaved.data?.cost?.purchaseCost === 7777 && costSaved.data.cost.extraCost === 1234 && costSaved.data.cost.note === "Fan değişti", JSON.stringify(costSaved.data));
+const costList = (await ali.call("admin/costs")).data?.costs ?? [];
+check("maliyet listesinde görünür", costList.length === 1 && costList[0].listingId === "r1" && costList[0].purchaseCost === 7777 && typeof costList[0].updatedAt === "string", JSON.stringify(costList));
+const zero = await ali.call("admin/cost", { body: { listingId: "r5", purchaseCost: 0, extraCost: 0, note: "Takastan geldi" } });
+check("0 ₺ maliyet geçerli bir maliyettir", zero.status === 200 && zero.data?.cost?.purchaseCost === 0);
+const publicText = JSON.stringify((await anon.call("data/public")).data) + JSON.stringify((await anon.call("passport/view&id=r1")).data);
+const sharePage = await (await fetch(`${BASE}/share.php?id=r1`)).text();
+check("maliyet herkese açık veride, pasaportta ve paylaşım sayfasında yok", !/7777|7\.777|1234|1\.234|Fan değişti|purchaseCost/.test(publicText + sharePage) && sharePage.includes("<"), publicText.slice(0, 200));
+const emptied = await ali.call("admin/cost", { body: { listingId: "r5", purchaseCost: null, extraCost: 0, note: "" } });
+check("maliyet boşaltılınca kayıt silinir", emptied.status === 200 && emptied.data?.cost === null && !(await ali.call("admin/costs")).data.costs.some((c) => c.listingId === "r5"));
+
 // ---- Deleting an account keeps the sale without personal data and removes the reviews
 const lateSale = (await late.call("customer/records", { body: {} })).data?.purchases?.[0];
 const lateReview = await late.call("customer/review", { body: review({ saleId: lateSale?.id }) });

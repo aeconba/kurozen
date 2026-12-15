@@ -251,6 +251,16 @@ function schema_statements(): array
             KEY by_serial (serial_key)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
 
+        // What a listed device cost (purchase, extra costs). Admin only; never part of the public listing record.
+        "CREATE TABLE IF NOT EXISTS listing_costs (
+            listing_id VARCHAR(64) NOT NULL PRIMARY KEY,
+            purchase_cost INT UNSIGNED NULL,
+            extra_cost INT UNSIGNED NOT NULL DEFAULT 0,
+            note VARCHAR(200) NOT NULL DEFAULT '',
+            updated_by INT UNSIGNED NULL,
+            updated_at DATETIME NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+
         // One pending sign-up or sign-in code per address (10 minutes, 5 tries). Only the code's hash is stored;
         // a sign-up keeps the name and number it was asked with until the code is confirmed.
         "CREATE TABLE IF NOT EXISTS email_codes (
@@ -320,7 +330,7 @@ function use_customer_accounts(PDO $pdo): void
     $pdo->exec('DELETE FROM customer_sessions WHERE customer_id IS NULL');
 }
 
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

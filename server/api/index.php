@@ -27,6 +27,7 @@ require __DIR__ . '/lib/sales.php';
 require __DIR__ . '/lib/aftersale.php';
 require __DIR__ . '/lib/reviews.php';
 require __DIR__ . '/lib/pricing.php';
+require __DIR__ . '/lib/costs.php';
 require __DIR__ . '/lib/security.php';
 
 $routes = [
@@ -38,6 +39,7 @@ $routes = [
         'passport/view' => 'passport_view',
         'admin/sale' => 'admin_sale_get',
         'admin/sales' => 'admin_sales',
+        'admin/costs' => 'admin_costs',
         'admin/issues' => 'admin_issues',
         'admin/reviews' => 'admin_reviews',
         'reviews/public' => 'reviews_public',
@@ -101,6 +103,7 @@ $routes = [
         'admin/ip-unblock' => 'admin_ip_unblock',
         'admin/device' => 'admin_device_save',
         'admin/sale' => 'admin_sale_save',
+        'admin/cost' => 'admin_cost_save',
         'customer/sale/confirm' => 'customer_sale_confirm',
         'customer/issue' => 'customer_issue',
         'customer/review' => 'customer_review',
