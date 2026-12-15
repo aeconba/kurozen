@@ -717,6 +717,14 @@ await step("Maliyet ve Raporlar: yönetici maliyeti girer, raporda bu ayın ciro
 
 await step("Garanti talebi: alıcı sorun bildirir, yönetici durumu günceller, alıcı e-postayla ve Hesabım'da görür", async () => {
   const purchases = seller.page.locator("section#satin-aldiklarim");
+  // On a desktop where the owner is also signed in to the panel, Hesabım still shows their own purchases.
+  await seller.page.setViewportSize({ width: 1280, height: 900 });
+  await seller.page.context().addCookies(await admin.page.context().cookies());
+  const panelFlag = await admin.page.evaluate(() => window.localStorage.getItem("kurozen:admin-demo"));
+  if (!panelFlag) throw new Error("panel girişi tarayıcıda işaretli değil");
+  await seller.page.evaluate((value) => window.localStorage.setItem("kurozen:admin-demo", value), panelFlag);
+  await seller.go("/hesabim/");
+  await visible(purchases.getByText(LISTING));
   await purchases.getByRole("button", { name: "Sorun bildir" }).click();
   const dialog = seller.page.getByRole("dialog", { name: "Sorun bildir" });
   await dialog.getByLabel("Sorunu anlat").fill("Oyunda 10 dakika sonra ekran kararıyor.");
@@ -742,6 +750,8 @@ await step("Garanti talebi: alıcı sorun bildirir, yönetici durumu günceller,
   await seller.go("/hesabim/");
   await visible(purchases.getByText("İnceleniyor"));
   await visible(purchases.getByText(/Yarın 14:00/));
+  await seller.page.evaluate(() => window.localStorage.removeItem("kurozen:admin-demo"));
+  await seller.page.setViewportSize({ width: 390, height: 844 });
 });
 
 await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada 'Doğrulanmış alım' ile görünür", async () => {
@@ -769,6 +779,13 @@ await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada
   await visible(reviews.getByText("Satıcı K."));
   if (await reviews.getByText(/ortalama/i).count()) throw new Error("tek yorumla ortalama gösteriliyor");
   await shotBoth(visitor.page, "alici-yorumlari", reviews);
+
+  // The same review under the listing it is about, marked as that item's buyer's.
+  await visitor.go(`/ilan/?id=${encodeURIComponent(listingId)}`);
+  const onListing = visitor.page.locator("section[aria-labelledby='alici-yorumlari']");
+  await visible(onListing.getByText("rapordaki gibi tertemiz", { exact: false }));
+  await visible(onListing.getByText("Bu ürünü alanın yorumu"));
+  await shotBoth(visitor.page, "ilan-alici-yorumu", onListing);
 });
 
 await step("Ön değerleme: 5 kabul edilmiş alıştan sonra teklif formunda aralık görünür, bilinmeyen kartta görünmez", async () => {

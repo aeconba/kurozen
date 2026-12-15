@@ -38,6 +38,7 @@ import { EmptyState, Notice, Skeleton } from "../ui/states";
 import { FavoriteButton } from "./favorite-button";
 import { CompareButton } from "./compare-toggle";
 import { PriceAlert } from "./price-alert";
+import { BuyerReviews } from "../reviews/buyer-reviews";
 import { RecentlyViewed } from "./recently-viewed";
 import { rememberViewed } from "@/lib/browser-lists";
 import { InterestDialog } from "./interest-dialog";
@@ -442,6 +443,8 @@ export const ListingDetail = () => {
         </div>
 
       </div>
+
+      <BuyerReviews listingId={listing.id} limit={3} className="border-t border-line py-12" />
 
       {similar.length > 0 && (
         <section aria-labelledby="benzer" className="border-t border-line py-12">

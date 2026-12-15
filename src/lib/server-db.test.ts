@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Purchase } from "./aftersale";
-import { diffDb, purchasesFor } from "./server-db";
+import { diffDb, isPanelPath, purchasesFor } from "./server-db";
 import { deleteListing, emptyDb, saveListing, setInterestHandled } from "./domain";
 import type { Db } from "./types";
 
@@ -62,5 +62,17 @@ describe("purchasesFor", () => {
     expect(purchasesFor({ purchases: [purchase], purchasesOf: "ayse@ornek.com" }, "mehmet@ornek.com")).toEqual([]);
     expect(purchasesFor({ purchases: [purchase], purchasesOf: "ayse@ornek.com" }, null)).toEqual([]);
     expect(purchasesFor({ purchases: [purchase], purchasesOf: null }, null)).toEqual([]);
+  });
+});
+
+describe("isPanelPath", () => {
+  it("uses the panel's data only on panel pages, so a signed-in team member's Hesabım stays their own", () => {
+    expect(isPanelPath("/yonetim/")).toBe(true);
+    expect(isPanelPath("/yonetim/ilan/")).toBe(true);
+    expect(isPanelPath("/yonetim")).toBe(true);
+    expect(isPanelPath("/hesabim/")).toBe(false);
+    expect(isPanelPath("/ilan/")).toBe(false);
+    expect(isPanelPath("/yonetimler/")).toBe(false);
+    expect(isPanelPath(null)).toBe(false);
   });
 });

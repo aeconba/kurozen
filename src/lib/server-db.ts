@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ApiError, apiGet, apiPost, errorText } from "./api";
 import { getSession, leaveAdminDemo, signIn, signOut, useAdminDemo, type Account } from "./client-store";
@@ -238,8 +239,14 @@ export const refreshServerDb = async (force = false) => {
   if (scope) await load(scope);
 };
 
+export const isPanelPath = (pathname: string | null) => pathname === "/yonetim" || (pathname ?? "").startsWith("/yonetim/");
+
 export const useServerDb = (): Db | null => {
-  const scope: Scope = useAdminDemo() ? "admin" : "public";
+  // The panel's data only on panel pages: on the site, a team member who is also signed in as a customer sees
+  // their own Hesabım (purchases, offers), never everyone's.
+  const admin = useAdminDemo();
+  const pathname = usePathname();
+  const scope: Scope = admin && isPanelPath(pathname) ? "admin" : "public";
   useEffect(() => {
     if (state.scope !== scope || !state.db) void load(scope);
   }, [scope]);

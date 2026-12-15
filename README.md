@@ -433,6 +433,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   hesap açmasını ister ("Hesap aç ve yorumla"); kayıt olunca satış hesabına kendiliğinden eklenir. Adres değişirse yeni
   adrese de bir kez gider; e-postalardan çıkmış adrese gitmez. Ayarlar'daki bildirimlerden kapatılabilir. Panelde
   gönderildiği an görünür.
+- **Yorumlar ilan sayfasında:** yayımlanan alıcı yorumları ana sayfa ve Hakkımızda'nın yanında her ilanın altında da
+  görünür (en fazla 3); o ilanı alan kişinin yorumu varsa en başta "Bu ürünü alanın yorumu" etiketiyle gelir.
+- **Panel ve Hesabım aynı tarayıcıda:** yönetim paneline girişliyken sitede (Hesabım dahil) her zaman müşterinin kendi
+  verisi görünür; panel verisi yalnızca `/yonetim/` sayfalarında yüklenir.
 - **Hesap önerisi:** satış hiçbir hesaba bağlanmadıysa ve alıcının telefonu kayıtlı tek bir hesabın numarasıysa panel o
   hesabı (ad ve e-posta) önerir; "Bu hesaba bağla" adresi doldurup kaydeder. Telefon numaraları doğrulanmadığı için
   satış kendiliğinden bağlanmaz.
