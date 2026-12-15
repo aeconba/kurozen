@@ -3,7 +3,7 @@
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiGet, apiPost, errorText } from "@/lib/api";
-import type { ListingCost } from "@/lib/business";
+import { parseAmount, type ListingCost } from "@/lib/business";
 import { useDb } from "@/lib/client-store";
 import type { Listing } from "@/lib/types";
 import { Button } from "../ui/button";
@@ -14,13 +14,6 @@ import { useToast } from "../ui/toast";
 import { Panel } from "./admin-ui";
 
 const number = new Intl.NumberFormat("tr-TR");
-
-/** "8.000", "8000 ₺" → 8000; empty → null; anything else → NaN. 0 is a real amount (a trade-in, a gift). */
-const amount = (text: string) => {
-  const cleaned = text.replace(/[₺\s.]/g, "");
-  if (cleaned === "") return null;
-  return /^\d+$/.test(cleaned) ? Number(cleaned) : Number.NaN;
-};
 
 /**
  * Live site only: what the device cost (purchase and extra costs). Saved on its own, in a table the site never
@@ -56,8 +49,8 @@ export const CostEditor = ({ listing }: { listing: Listing }) => {
     };
   }, [listing.id]);
 
-  const purchase = amount(form.purchase);
-  const extra = amount(form.extra) ?? 0;
+  const purchase = parseAmount(form.purchase);
+  const extra = parseAmount(form.extra) ?? 0;
   const source = sourceOfferId ? db?.offers.find((offer) => offer.id === sourceOfferId) : undefined;
   const paid = source?.status === "kabul-edildi" && source.quotedPrice ? source.quotedPrice : null;
   const profit = purchase !== null && Number.isFinite(purchase) && Number.isFinite(extra) ? listing.price - purchase - extra : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessReport, type ListingCost, type ReportListing, type ReportOffer, type ReportSale } from "./business";
+import { businessReport, parseAmount, profitCoverage, type ListingCost, type ReportListing, type ReportOffer, type ReportSale } from "./business";
 
 const now = new Date("2026-12-15T09:00:00Z");
 const listing = (id: string, over: Partial<ReportListing> = {}): ReportListing => ({
@@ -77,5 +77,30 @@ describe("businessReport", () => {
       { category: "ekran-karti", count: 2, medianDays: 17 },
       { category: "islemci", count: 1, medianDays: 10 },
     ]);
+  });
+});
+
+describe("parseAmount", () => {
+  it("reads whole lira amounts with or without thousands dots", () => {
+    expect(parseAmount("8.000")).toBe(8000);
+    expect(parseAmount("1.234.567")).toBe(1234567);
+    expect(parseAmount(" 8000 ₺")).toBe(8000);
+    expect(parseAmount("0")).toBe(0);
+    expect(parseAmount("")).toBeNull();
+  });
+
+  it("refuses a dot that is not a thousands separator, rather than guessing", () => {
+    expect(parseAmount("8.5")).toBeNaN();
+    expect(parseAmount("8.50")).toBeNaN();
+    expect(parseAmount("8,000")).toBeNaN();
+    expect(parseAmount("sekiz")).toBeNaN();
+  });
+});
+
+describe("profitCoverage", () => {
+  it("says on how many sales a profit rests when not all have a cost", () => {
+    expect(profitCoverage(3, 20)).toBe("3/20 satıştan");
+    expect(profitCoverage(1, 1)).toBeNull();
+    expect(profitCoverage(0, 5)).toBeNull();
   });
 });

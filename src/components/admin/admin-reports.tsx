@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Sale } from "@/lib/aftersale";
 import { apiGet, errorText, serverMode } from "@/lib/api";
-import { businessReport, type ListingCost, type MonthSummary } from "@/lib/business";
+import { businessReport, profitCoverage, type ListingCost, type MonthSummary } from "@/lib/business";
 import { useDb } from "@/lib/client-store";
 import { categoryLabel } from "@/lib/labels";
 import { Badge } from "../ui/badge";
@@ -180,7 +180,7 @@ export const AdminReports = () => {
                     <td className={cn(td, "text-right")}>{tl(month.revenue)}</td>
                     <td className={cn(td, "text-right", month.profit < 0 && "text-danger")}>
                       {month.profitSales ? tl(month.profit) : "—"}
-                      {month.profitSales > 0 && month.profitSales < month.sold && <span className="ml-1 text-xs text-subtle">({month.profitSales}/{month.sold})</span>}
+                      {profitCoverage(month.profitSales, month.sold) && <span className="ml-1 text-xs text-subtle">({profitCoverage(month.profitSales, month.sold)})</span>}
                     </td>
                     <td className={cn(td, "text-right")}>{month.bought}</td>
                     <td className={cn(td, "text-right")}>{tl(month.paid)}</td>
@@ -192,7 +192,10 @@ export const AdminReports = () => {
                   <th scope="row" className="px-4 py-2.5 text-left">12 ay</th>
                   <td className={cn(td, "text-right")}>{totals.sold}</td>
                   <td className={cn(td, "text-right")}>{tl(totals.revenue)}</td>
-                  <td className={cn(td, "text-right")}>{totals.profitSales ? tl(totals.profit) : "—"}</td>
+                  <td className={cn(td, "text-right")}>
+                    {totals.profitSales ? tl(totals.profit) : "—"}
+                    {profitCoverage(totals.profitSales, totals.sold) && <span className="ml-1 text-xs font-normal text-subtle">({profitCoverage(totals.profitSales, totals.sold)})</span>}
+                  </td>
                   <td className={cn(td, "text-right")}>{totals.bought}</td>
                   <td className={cn(td, "text-right")}>{tl(totals.paid)}</td>
                 </tr>

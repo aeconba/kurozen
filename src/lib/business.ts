@@ -117,3 +117,16 @@ export const businessReport = ({
     speed: { medianDays: median(soldIn.map((item) => item.days)), byCategory: categories.sort((a, b) => b.count - a.count || a.medianDays - b.medianDays) },
   };
 };
+
+/**
+ * A whole lira amount as typed: "8.000", "8000 ₺", "0". Empty is null (unknown). A dot that is not a thousands
+ * separator ("8.5") or a comma is NaN, so a typo is refused instead of saved as 85.
+ */
+export const parseAmount = (text: string): number | null => {
+  const cleaned = text.replace(/[₺\s]/g, "");
+  if (cleaned === "") return null;
+  return /^\d{1,3}(\.\d{3})+$|^\d+$/.test(cleaned) ? Number(cleaned.replace(/\./g, "")) : Number.NaN;
+};
+
+/** "3/20 satıştan" when a profit rests on only some of the sales; null when on all of them or none. */
+export const profitCoverage = (profitSales: number, sold: number) => (profitSales > 0 && profitSales < sold ? `${profitSales}/${sold} satıştan` : null);
