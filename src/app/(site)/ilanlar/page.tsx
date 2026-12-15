@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
-  title: "İlanlar",
+  title: "İlanlar: ikinci el bilgisayar, PC parçası, telefon, Antalya",
   description: `Kurozen Gear'ın ${site.serviceArea} içinde sattığı ikinci el bilgisayarlar, parçalar, telefon, tablet, kulaklık ve diğer aksesuarlar.`,
   path: "/ilanlar/",
 });

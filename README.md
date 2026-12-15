@@ -479,6 +479,34 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - Açık / koyu tema (ilk ziyarette cihaz ayarı, sonra tercih hatırlanır), klavye ile tam kullanım, ekran okuyucu
   etiketleri, mobil uyum, sayfa başlıkları / açıklamaları, `sitemap.xml`, `robots.txt`, Open Graph görseli.
 
+## Arama motorları (SEO) ve Google Haritalar
+
+- **Tek adres:** `.htaccess`, `www.kurozen.tr` ve `http://` isteklerini tek 301 ile `https://kurozen.tr`'ye taşır
+  (Cloudflare arkasında ziyaretçinin şeması `X-Forwarded-Proto` ile okunur). Cloudflare'de "Always Use HTTPS"
+  açıksa o da aynı işi yapar; ikisi birlikte döngü yapmaz.
+- **Demo sayfası canlıda yok:** cPanel paketinden `/demo-hakkinda/` çıkarılır (404) ve canlı site haritasında yer almaz.
+- **Kategori sayfaları:** `/ikinci-el/<kategori>/` (hazır sistem, dizüstü, monitör, ekran kartı, işlemci, anakart,
+  RAM, SSD, güç kaynağı, kasa, soğutma, telefon, konsol). Her birinin kendi başlığı ("İkinci el ekran kartı,
+  Antalya"), açıklaması, kısa metni ve o kategorinin yayındaki ilanları vardır. Metinler `src/lib/seo-pages.ts`
+  içindedir; yalnızca sitenin gerçekten yaptığını söyler.
+- **Takas sayfası:** `/takas/` bilgisayar ve parça takasının adımlarını anlatır.
+- **Yapısal veri:** ana sayfada kurum (ad, logo, Instagram, hizmet bölgesi) ve site bilgisi; kategori ve takas
+  sayfalarında içerik yolu (breadcrumb); ilan sayfalarında ürün bilgisi (sunucu ekler). Adres ve telefon
+  `src/lib/site-config.ts` içinde doldurulunca kurum verisine kendiliğinden girer.
+- **Site haritası:** `/sitemap.xml` sabit sayfaları, kategori sayfalarını ve yayındaki her ilanı içerir.
+
+Kurulumdan sonra yapılacaklar (site sahibinin hesabıyla; kod bunları yapamaz):
+
+1. **Google Search Console:** search.google.com/search-console → "Alan adı" mülkü → `kurozen.tr`. Verilen TXT
+   kaydını Cloudflare DNS'e ekle, doğrula. Sonra Site haritaları → `https://kurozen.tr/sitemap.xml` gönder ve URL
+   denetimi ile ana sayfa için "Dizine eklenmesini iste".
+2. **Google İşletme Profili (Haritalar):** business.google.com → işletme adı "Kurozen Gear", kategori olarak örneğin
+   "Bilgisayar mağazası" / "Kullanılmış bilgisayar mağazası". Müşteri gelen bir adres yoksa "hizmet bölgesi
+   işletmesi" seçip adresi gizle, hizmet bölgesi Antalya. Web sitesi `https://kurozen.tr`, Instagram bağlantısı.
+   Google doğrulaması (video ya da kod) zorunludur. Profil açılınca yorum bağlantısını panelde Ayarlar → Google
+   alanına gir.
+3. **Bing Webmaster Tools:** Search Console'dan içe aktararak ekle.
+
 ## Düzenlenecek yerler
 
 | Ne | Nerede |

@@ -4,6 +4,11 @@ ErrorDocument 404 /404.html
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # One address for search engines: www and plain http move to https://kurozen.tr in a single 301. Behind
+  # Cloudflare the visitor's scheme arrives in X-Forwarded-Proto, so a "Flexible" SSL setting cannot loop.
+  RewriteCond %{HTTP_HOST} ^www\.kurozen\.tr$ [NC,OR]
+  RewriteCond %{HTTP:X-Forwarded-Proto} ^http$ [NC]
+  RewriteRule ^ https://kurozen.tr%{REQUEST_URI} [R=301,L]
   # http → https. Cloudflare kullanıyorsanız bunun yerine Cloudflare'de "Always Use HTTPS" açın ve bu satırları
   # kapalı bırakın. Açarsanız X-Forwarded-Proto koşulu, Cloudflare "Flexible" modunda sonsuz yönlendirmeyi önler.
   # RewriteCond %{HTTPS} off

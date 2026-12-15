@@ -18,6 +18,9 @@ delete env.NEXT_PUBLIC_BASE_PATH;
 const build = spawnSync("npx", ["next", "build"], { cwd: root, env, stdio: "inherit", shell: process.platform === "win32" });
 if (build.status !== 0) process.exit(build.status ?? 1);
 
+// The live site is not a demo: the page that explains the browser-only demo is left out (it answers 404).
+rmSync(join(root, "out", "demo-hakkinda"), { recursive: true, force: true });
+
 const target = join(root, "out", "api");
 rmSync(target, { recursive: true, force: true });
 cpSync(join(root, "server", "api"), target, {

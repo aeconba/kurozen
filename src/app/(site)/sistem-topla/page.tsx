@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
-  title: "Bana sistem topla",
+  title: "Bana sistem topla: ikinci el parçalarla PC toplama, Antalya",
   description: `Bütçeni ve ne için kullanacağını yaz; Kurozen Gear eldeki ikinci el parçalardan sana uygun bir sistem önersin. ${site.serviceArea} içi.`,
   path: "/sistem-topla/",
 });

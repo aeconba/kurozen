@@ -7,7 +7,7 @@ import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
-  title: "Sistemini sat",
+  title: "Sistemini sat: ikinci el bilgisayar ve parça alımı, Antalya",
   description: `Bilgisayar sistemini Kurozen Gear'a sun: parçaları, kullanım durumunu ve fotoğrafları gönder, teklifinin durumunu hesabından takip et. ${site.serviceArea} içi.`,
   path: "/sistemini-sat/",
 });

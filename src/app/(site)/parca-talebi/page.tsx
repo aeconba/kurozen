@@ -8,7 +8,7 @@ import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 
 export const metadata: Metadata = pageMeta({
-  title: "Bu parçayı arıyorum",
+  title: "Parça talebi: aradığın ikinci el PC parçası, Antalya",
   description: `Aradığın ikinci el bilgisayar parçası ilanlarda yoksa talep bırak; Kurozen Gear eline geçtiğinde sana haber versin. ${site.serviceArea} içi.`,
   path: "/parca-talebi/",
 });

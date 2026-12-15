@@ -14,7 +14,7 @@
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { decodeParts, decodeSubject, startFakeSmtp } from "./fake-smtp.mjs";
 
 const require = createRequire(import.meta.url);
@@ -180,6 +180,26 @@ await step("Yönetici fotoğraflı ilan yayınlar (fotoğraf sunucuya yüklenir)
   const src = await page.getByRole("list", { name: "Eklenen fotoğraflar" }).locator("img").first().getAttribute("src");
   if (!src?.includes("r=photos%2Fget") && !src?.includes("r=photos/get")) throw new Error(`fotoğraf sunucudan gelmiyor: ${src}`);
   listingId = new URL(page.url()).searchParams.get("id");
+});
+
+await step("Arama: kategori sayfası ilanı gösterir; takas sayfası, kurumsal yapısal veri; demo sayfası canlıda yok", async () => {
+  const { page, go } = visitor;
+  const category = await page.evaluate((id) =>
+    fetch("/api/?r=data/public").then((r) => r.json()).then((data) => data.listings.find((item) => item.id === id).category), listingId);
+  await go(`/ikinci-el/${category}/`);
+  await visible(page.getByRole("heading", { level: 1, name: /^İkinci el .+, Antalya$/ }));
+  await visible(page.getByText(LISTING));
+  if (!/· Kurozen Gear$/.test(await page.title())) throw new Error(`başlık: ${await page.title()}`);
+  const crumbs = await page.locator('script[type="application/ld+json"]').allTextContents();
+  if (!crumbs.some((text) => text.includes('"BreadcrumbList"'))) throw new Error("kategori sayfasında içerik yolu verisi yok");
+  await shotBoth(page, "ikinci-el-kategori");
+  await go("/takas/");
+  await visible(page.getByRole("heading", { level: 1, name: "Bilgisayar ve parça takası" }));
+  await go("/");
+  const home = (await page.locator('script[type="application/ld+json"]').allTextContents()).join("");
+  if (!home.includes('"Organization"') || !home.includes("instagram.com/kurozen.gear")) throw new Error("ana sayfada kurum verisi yok");
+  // php -S answers missing folders with the home page, so the package itself is checked (Apache answers 404).
+  if (existsSync(path.join(root, "out", "demo-hakkinda"))) throw new Error("demo sayfası canlı pakette duruyor");
 });
 
 await step("Yönetici kontrol raporu yazar (şablon + özel madde + test ekranı), garanti 1 ay, seri no gizli kaydedilir", async () => {

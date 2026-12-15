@@ -3,6 +3,7 @@ import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { legalDocs } from "@/content/legal-index";
 import { categoryGroups } from "@/lib/labels";
+import { seoCategory } from "@/lib/seo-pages";
 import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
@@ -17,6 +18,9 @@ const titleCase = (text: string) =>
       index > 0 && lowerWords.has(word) ? word : word.charAt(0).toLocaleUpperCase("tr") + word.slice(1),
     )
     .join(" ");
+
+/** Landing pages linked from every page, so search engines find them. The rest link from each other. */
+const FOOTER_CATEGORIES = ["hazir-sistem", "dizustu", "ekran-karti", "islemci", "anakart", "ram", "monitor"] as const;
 
 const columns = [
   {
@@ -33,11 +37,19 @@ const columns = [
     title: "Satış",
     links: [
       { href: "/sistemini-sat/", label: "Sistemini Sat" },
+      { href: "/takas/", label: "PC Takas" },
       { href: "/parca-talebi/", label: "Parça Talebi Bırak" },
       { href: "/sistem-topla/", label: "Bana Sistem Topla" },
       { href: "/#nasil-isler", label: "Nasıl İşler?" },
       { href: "/#sss", label: "Sık Sorulan Sorular" },
     ],
+  },
+  {
+    title: "İkinci El",
+    links: FOOTER_CATEGORIES.map((category) => {
+      const page = seoCategory(category)!;
+      return { href: `/ikinci-el/${category}/`, label: titleCase(page.heading.replace(/^İkinci el /, "")) };
+    }),
   },
   {
     title: "Hesap",
@@ -101,7 +113,7 @@ export const SiteFooter = () => (
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4 lg:col-span-8">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:col-span-8 xl:grid-cols-5">
         {columns.map((column) => (
           <nav key={column.title} aria-label={column.title}>
             <h2 className="eyebrow">{column.title}</h2>

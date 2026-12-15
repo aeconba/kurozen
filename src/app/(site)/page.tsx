@@ -21,6 +21,7 @@ import { BuyerReviews } from "@/components/reviews/buyer-reviews";
 import { Container, SectionHeader } from "@/components/section";
 import { OfferStatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
+import { JsonLd, organizationLd } from "@/components/seo/json-ld";
 import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 import { faqs } from "@/content/faq";
@@ -28,7 +29,7 @@ import { faqs } from "@/content/faq";
 export const metadata: Metadata = {
   ...pageMeta({
     title: "İkinci el PC sistemleri ve parçaları, Antalya",
-    description: site.description,
+    description: `Kurozen Gear, ${site.serviceArea}'da ikinci el bilgisayar, ekran kartı ve PC parçası alır, satar ve takas eder. Hazır sistemler, bana sistem topla ve kontrol raporlu ilanlar.`,
     path: "/",
   }),
   title: { absolute: "Kurozen Gear · İkinci el PC sistemleri ve parçaları, Antalya" },
@@ -150,6 +151,7 @@ const Hero = () => (
 export default function HomePage() {
   return (
     <>
+      <JsonLd data={organizationLd()} />
       <Hero />
 
       <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
