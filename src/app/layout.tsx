@@ -31,6 +31,8 @@ export const metadata: Metadata = {
     apple: withBase("/apple-touch-icon.png"),
   },
   formatDetection: { telephone: false },
+  // Google Search Console ownership (HTML tag method). Public by design: it only proves the site is ours.
+  verification: { google: "C5N7pgymQRARqwElTZnl00BRk5jtQHcIM6KcIvX1PnU" },
 };
 
 // Pinch and double-tap zoom are off on phones (owner's choice); text and inputs stay at least 16 px so nothing
