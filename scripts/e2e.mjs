@@ -464,7 +464,8 @@ await step("Yönetim: ilan oluşturulur ve yayınlanır", async () => {
   await page.getByLabel("Ekran kartı stres testi: ölçülen değer").fill("En yüksek 68 °C");
   if (await page.getByRole("heading", { name: "Cihaz bilgisi (gizli)" }).count()) throw new Error("önizlemede cihaz bilgisi bölümü var");
   // Sales, warranty claims and reviews live on the server; the preview panel has no such pages.
-  if (await page.getByRole("link", { name: /Garanti talepleri|Alıcı yorumları/ }).count()) throw new Error("önizleme panelinde satış sonrası sayfaları var");
+  if (await page.getByRole("link", { name: /Garanti talepleri|Alıcı yorumları|Raporlar/ }).count()) throw new Error("önizleme panelinde satış sonrası sayfaları ya da raporlar var");
+  if (await page.getByRole("heading", { name: "Maliyet (gizli)" }).count()) throw new Error("önizlemede maliyet bölümü var");
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await page.waitForURL(/\/yonetim\/ilan\/\?id=/);
 });

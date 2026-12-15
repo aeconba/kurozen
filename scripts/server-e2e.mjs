@@ -675,6 +675,39 @@ await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırıl�
   await shotBoth(buyer.page, "satin-aldiklarim", purchases);
 });
 
+await step("Maliyet ve Raporlar: yönetici maliyeti girer, raporda bu ayın cirosu ve brüt kârı görünür; maliyet sitede yok", async () => {
+  const { page, go } = admin;
+  await go(`/yonetim/ilan/?id=${listingId}`);
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: "Maliyet (gizli)" }) });
+  await panel.getByLabel("Alış maliyeti (₺)").fill("8.000");
+  await panel.getByLabel(/Ek masraf/).fill("500");
+  await panel.getByLabel("Not").fill("Termal macun yenilendi");
+  await panel.getByRole("button", { name: "Maliyeti kaydet" }).click();
+  await visible(page.getByText("Maliyet kaydedildi"));
+  await shotBoth(page, "panel-maliyet", panel);
+
+  const salePrice = await page.evaluate((id) =>
+    fetch(`/api/?r=admin/sale&listingId=${encodeURIComponent(id)}`, { headers: { "x-kurozen": "1" } }).then((r) => r.json()).then((data) => data.sale.price), listingId);
+  const tl = (value) => `${new Intl.NumberFormat("tr-TR").format(value)} ₺`;
+  await page.getByRole("link", { name: "Raporlar" }).first().click();
+  await page.waitForURL(/\/yonetim\/raporlar\//);
+  await visible(page.getByRole("heading", { level: 1, name: "Raporlar" }));
+  const month = page.locator("section", { has: page.getByRole("heading", { name: "Bu ay" }) });
+  await visible(month.getByText(tl(salePrice), { exact: true }));
+  await visible(month.getByText(tl(salePrice - 8500), { exact: true }));
+  await visible(month.getByText(/1 satıştan/));
+  await visible(page.getByRole("heading", { name: "Aylık özet" }));
+  await visible(page.getByRole("heading", { name: "Stokta bekleyenler" }));
+  await visible(page.getByRole("heading", { name: "Satış hızı" }));
+  await visible(page.getByText(/kira, vergi/i));
+  await shotBoth(page, "raporlar", page.locator("main"));
+
+  // The cost never reaches the site.
+  const text = await visitor.page.evaluate((id) =>
+    Promise.all([fetch("/api/?r=data/public").then((r) => r.text()), fetch(`/api/?r=passport/view&id=${id}`).then((r) => r.text()), fetch(`/ilan/?id=${id}`).then((r) => r.text())]).then((parts) => parts.join(" ")), listingId);
+  if (/Termal macun|purchaseCost|extraCost/.test(text)) throw new Error("maliyet sitede görünüyor");
+});
+
 await step("Garanti talebi: alıcı sorun bildirir, yönetici durumu günceller, alıcı e-postayla ve Hesabım'da görür", async () => {
   const purchases = seller.page.locator("section#satin-aldiklarim");
   await purchases.getByRole("button", { name: "Sorun bildir" }).click();

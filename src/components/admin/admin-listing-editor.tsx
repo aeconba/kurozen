@@ -26,6 +26,7 @@ import { cleanInspection, InspectionEditor, inspectionErrors } from "./inspectio
 import { PriceData } from "./price-data";
 import { SaleEditor } from "./sale-editor";
 import { DeviceEditor } from "./device-editor";
+import { CostEditor } from "./cost-editor";
 import { parsePrice, validateListingDraft } from "@/lib/validation";
 import { attributeErrors, fromAttributeDraft, toAttributeDraft, type AttributeDraft } from "@/lib/attributes";
 import { ListingCard } from "../listings/listing-card";
@@ -719,6 +720,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
           )}
           {serverMode && listing?.status === "satildi" && <SaleEditor listing={listing} />}
           {serverMode && listing && <DeviceEditor listingId={listing.id} />}
+          {serverMode && listing && <CostEditor listing={listing} />}
 
           <Panel title="Yayına hazır mı?">
             <ul className="flex flex-col gap-2 p-5 text-sm">

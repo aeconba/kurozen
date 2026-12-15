@@ -15,6 +15,7 @@ import {
   Menu,
   MessageSquareHeart,
   MessageSquareQuote,
+  ChartColumn,
   MessagesSquare,
   PackageOpen,
   PackageSearch,
@@ -119,6 +120,13 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         icon: LayoutDashboard,
         key: "o",
         exact: true,
+      },
+      {
+        href: "/yonetim/raporlar/",
+        label: "Raporlar",
+        icon: ChartColumn,
+        key: "f",
+        serverOnly: true,
       },
     ],
   },
@@ -263,6 +271,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["G", "Y"], label: "Sistem talepleri" },
   ...(serverMode
     ? [
+        { keys: ["G", "F"], label: "Raporlar" },
         { keys: ["G", "C"], label: "Müşteriler" },
         { keys: ["G", "W"], label: "Garanti talepleri" },
         { keys: ["G", "R"], label: "Alıcı yorumları" },

@@ -17,6 +17,7 @@ import {
   UserRound,
   Users,
   MessageSquareQuote,
+  ChartColumn,
   ShieldPlus,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -96,6 +97,7 @@ const pages: Entry[] = [
   },
   ...(serverMode
     ? [
+        { id: "p-rapor", group: "Sayfalar", title: "Raporlar", href: "/yonetim/raporlar/", icon: ChartColumn },
         { id: "p-musteri", group: "Sayfalar", title: "Müşteriler", href: "/yonetim/musteriler/", icon: UserRound },
         { id: "p-garanti", group: "Sayfalar", title: "Garanti talepleri", href: "/yonetim/garanti/", icon: ShieldPlus },
         { id: "p-yorum", group: "Sayfalar", title: "Alıcı yorumları", href: "/yonetim/yorumlar/", icon: MessageSquareQuote },

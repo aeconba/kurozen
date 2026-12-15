@@ -451,6 +451,15 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Takasla yükselt:** yayındaki her ilanda "Takasla yükselt" bağlantısı teklif formunu o ilan takas için seçili
   açar (`/teklif-olustur/?takas=<ilan>`); satılmış ya da bilinmeyen ilan yok sayılır. Sistem önerisi sayfasında da
   "Eski sistemini teklif et" bağlantısı var.
+- **Maliyet ve Raporlar (yalnızca canlı site, yalnızca yönetici):** ilan düzenlerken "Maliyet (gizli)" bölümüne alış
+  maliyeti, ek masraf (tamir, parça, temizlik) ve not girilir. Bunlar ayrı bir tabloda (`listing_costs`) durur, ilan
+  kaydına yazılmaz; sitede, cihaz pasaportunda, paylaşım sayfasında ve e-postalarda hiç görünmez. Cihaz bilgisinde
+  kaynak teklif seçiliyse o teklifte ödenen tutar öneri olarak çıkar. Takastan gelen cihaz için 0 yazılabilir; boş
+  bırakılan maliyet "bilinmiyor" sayılır. Yönetim → Raporlar (kısayol G F): bu ayın satışı, cirosu, brüt kârı, alımı
+  ve ortanca satış süresi; son 12 ayın ciro grafiği ve aylık özet tablosu; stokta bekleyen ilanlar (en uzun bekleyen
+  üstte, 60 gün ve üstü işaretli) ve kategoriye göre satış hızı. Brüt kâr = satış fiyatı − alış maliyeti − ek masraf,
+  yalnızca alış maliyeti girilmiş satışlardan; kira, vergi gibi giderler dahil değildir. Maliyetler yedek dosyasında da
+  var.
 - **Yasal sayfalar (taslak):** KVKK aydınlatma, gizlilik, çerez (tercih / silme kontrolüyle), kullanım koşulları, ön
   bilgilendirme ve mesafeli satış, iptal-iade-teslimat-garanti, ticari elektronik ileti izni. Her sayfa bu iş modelinde
   gerekli olup olmadığını belirtir.
