@@ -39,6 +39,15 @@ describe("compatibility", () => {
     expect(statusOf([gpu, part("p", "guc-kaynagi", { psuWatt: 750 })], "power")).toEqual(["problem"]);
   });
 
+  it("trusts the model field over a card the title only compares with", () => {
+    const gpu: CompatPart = { id: "g", title: "Sapphire RX 6600 – RTX 3060 dengi", category: "ekran-karti", attributes: { gpuModel: "RX 6600" } };
+    expect(statusOf([gpu, part("p", "guc-kaynagi", { psuWatt: 500 })], "power")).toEqual(["ok"]);
+  });
+
+  it("gives no figure for a name that covers cards with different power needs", () => {
+    expect(statusOf([part("g", "ekran-karti", { gpuModel: "RTX 3050" }), part("p", "guc-kaynagi", { psuWatt: 450 })], "power")).toEqual(["unknown"]);
+  });
+
   it("fits the motherboard into the case", () => {
     const board = (formFactor: string) => part("m", "anakart", { formFactor });
     const box = (caseForm: string) => part("k", "kasa", { caseForm });

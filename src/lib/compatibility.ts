@@ -11,13 +11,14 @@ export type CompatCheck = { key: string; label: string; status: CompatStatus; de
 
 /**
  * The card makers' published "recommended system power" (NVIDIA, AMD product pages), by model key. Cards not here
- * get no number rather than an estimate.
+ * get no number rather than an estimate. The RTX 3050 is left out on purpose: its 8 GB and 6 GB versions share the
+ * name but not the figure (550 W against 300 W).
  */
 const RECOMMENDED_PSU: Record<string, number> = {
   "gtx 1060": 400, "gtx 1070": 500, "gtx 1070 ti": 500, "gtx 1080": 500, "gtx 1080 ti": 600,
   "gtx 1650": 300, "gtx 1650 super": 350, "gtx 1660": 450, "gtx 1660 super": 450, "gtx 1660 ti": 450,
   "rtx 2060": 500, "rtx 2060 super": 550, "rtx 2070": 550, "rtx 2070 super": 650, "rtx 2080": 650, "rtx 2080 super": 650, "rtx 2080 ti": 650,
-  "rtx 3050": 550, "rtx 3060": 550, "rtx 3060 ti": 600, "rtx 3070": 650, "rtx 3070 ti": 750, "rtx 3080": 750, "rtx 3080 ti": 750, "rtx 3090": 750, "rtx 3090 ti": 850,
+  "rtx 3060": 550, "rtx 3060 ti": 600, "rtx 3070": 650, "rtx 3070 ti": 750, "rtx 3080": 750, "rtx 3080 ti": 750, "rtx 3090": 750, "rtx 3090 ti": 850,
   "rtx 4060": 550, "rtx 4060 ti": 550, "rtx 4070": 650, "rtx 4070 super": 650, "rtx 4070 ti": 700, "rtx 4070 ti super": 700, "rtx 4080": 750, "rtx 4080 super": 750, "rtx 4090": 850,
   "rtx 5070": 650, "rtx 5070 ti": 750, "rtx 5080": 850, "rtx 5090": 1000,
   "rx 570": 450, "rx 580": 500, "rx 5600 xt": 550, "rx 5700": 600, "rx 5700 xt": 600,
@@ -69,7 +70,9 @@ export const compatibility = (parts: CompatPart[]): CompatCheck[] => {
 
   for (const [gpu, psu] of pairs(parts, "ekran-karti", "guc-kaynagi")) {
     const label = `Güç: ${gpu.title} ↔ ${psu.title}`;
-    const need = recommendedPsu(`${text(gpu, "gpuModel") ?? ""} ${gpu.title}`);
+    // The model field first: a title may also name a card it only compares with ("RX 6600 – RTX 3060 dengi").
+    const model = text(gpu, "gpuModel");
+    const need = recommendedPsu(model && modelKey(model) ? model : gpu.title);
     const watt = psu.attributes?.psuWatt;
     if (need === null) add(`power:${gpu.id}:${psu.id}`, label, "unknown", "Bu kart için üreticinin önerdiği güç bilgisi bizde yok.");
     else if (typeof watt !== "number") add(`power:${gpu.id}:${psu.id}`, label, "unknown", missing);
