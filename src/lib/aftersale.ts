@@ -66,6 +66,10 @@ export type Sale = Omit<Purchase, "issues" | "review"> & {
   updatedAt: string;
   /** The buyer's address belongs to an account, so they see the sale in Hesabım. */
   customer: boolean;
+  /** When the thank-you mail (with the review call) went to the buyer's address. */
+  thanksAt?: string | null;
+  /** An account whose number is the buyer's phone, while the sale joined no account. Linked only by the admin. */
+  suggestion?: { name: string; email: string };
 };
 
 export type PublicReview = { id: string; name: string; title: string; listingId: string; rating: number; text: string; at: string };

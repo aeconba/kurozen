@@ -646,14 +646,21 @@ await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırıl�
   const panel = page.locator("section", { has: page.getByRole("heading", { name: "Satış kaydı" }) });
   await panel.getByLabel("Alıcının adı").fill("Satıcı Kişi");
   await panel.getByLabel("Alıcının telefonu").fill("0532 111 22 33");
-  await panel.getByLabel("Alıcının e-postası").fill(SELLER_EMAIL);
   for (const name of [/çalışırken gösterildi/, /raporu birlikte incelendi/, /Garanti koşulları anlatıldı/]) await panel.getByRole("checkbox", { name }).check();
   await panel.getByLabel("Teslim edilen aksesuarlar").fill("Kutu, güç kablosu");
   await shotBoth(page, "panel-satis-kaydi", panel);
   await panel.getByRole("button", { name: "Satışı kaydet" }).click();
   await visible(page.getByText("Satış kaydedildi"));
   await visible(panel.getByText(/KZ-S-\d{4}-0001/));
+  // No address typed: the buyer's number is an account's, so the panel suggests it; nothing is linked on its own.
+  await visible(panel.getByText(/E-posta yazılmadı/));
+  await visible(panel.getByText("Bu telefonla kayıtlı bir hesap var"));
+  await visible(panel.getByText(SELLER_EMAIL, { exact: false }));
+  await shotBoth(page, "panel-satis-hesap-onerisi", panel);
+  await panel.getByRole("button", { name: "Bu hesaba bağla" }).click();
   await visible(panel.getByText(/hesabında görüyor/));
+  if ((await panel.getByLabel("Alıcının e-postası").inputValue()) !== SELLER_EMAIL) throw new Error("öneri e-postayı doldurmadı");
+  if (await panel.getByText("Bu telefonla kayıtlı bir hesap var").count()) throw new Error("bağlandıktan sonra öneri duruyor");
   await panel.getByRole("link", { name: "Teslim tutanağını yazdır" }).click();
   await page.waitForURL(/\/yonetim\/satis\/\?listingId=/);
   await visible(page.getByRole("heading", { level: 1, name: "Teslim tutanağı" }));
@@ -739,7 +746,8 @@ await step("Garanti talebi: alıcı sorun bildirir, yönetici durumu günceller,
 
 await step("Yorum: alıcı puan ve yorum yazar, yönetici yayımlar, ana sayfada 'Doğrulanmış alım' ile görünür", async () => {
   const purchases = seller.page.locator("section#satin-aldiklarim");
-  await purchases.getByRole("button", { name: "Yorum yaz" }).click();
+  // "Ürünü yorumla" in the thank-you mail: Hesabım opens this purchase's review form by itself.
+  await seller.go(`/hesabim/?yorum=s-${encodeURIComponent(listingId)}#satin-aldiklarim`);
   const dialog = seller.page.getByRole("dialog", { name: "Yorum yaz" });
   await dialog.getByRole("radio", { name: "5 yıldız" }).check();
   await dialog.getByLabel("Yorumun").fill("Kart rapordaki gibi tertemiz geldi, teslimde her şeyi birlikte denedik.");

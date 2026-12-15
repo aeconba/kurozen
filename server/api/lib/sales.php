@@ -8,6 +8,8 @@ declare(strict_types=1);
  */
 
 const SALE_CHECKLIST = ['shown', 'reportReviewed', 'warrantyExplained'];
+/** The thank-you mail goes only for deliveries in the last 30 days. */
+const SALE_THANKS_UNTIL_DAYS = 30;
 
 /** A YYYY-MM-DD date that is not in the future (one day of slack for time zones). */
 function sale_date(mixed $value, string $what): string
@@ -44,10 +46,60 @@ function buyer_owner(?string $email): ?string
     return $customer === null ? null : 'c:' . $customer['id'];
 }
 
-/** What the admin sees of a sale. */
+/**
+ * What the admin sees of a sale. A sale that joined no account, whose phone is an account's number, suggests that
+ * account; the admin links it by using its address (numbers are not verified, so nothing is linked on its own).
+ */
 function admin_sale_view(array $sale, ?string $owner): array
 {
-    return $sale + ['customer' => $owner !== null];
+    $view = $sale + ['customer' => $owner !== null];
+    $phone = (string) ($sale['phone'] ?? '');
+    if ($owner === null && $phone !== '') {
+        $stmt = db()->prepare('SELECT name, email FROM customers WHERE phone = ? AND email IS NOT NULL AND deleted_at IS NULL LIMIT 2');
+        $stmt->execute([$phone]);
+        $matches = $stmt->fetchAll();
+        if (count($matches) === 1 && $matches[0]['email'] !== ($sale['email'] ?? '')) {
+            $view['suggestion'] = ['name' => (string) $matches[0]['name'], 'email' => (string) $matches[0]['email']];
+        }
+    }
+    return $view;
+}
+
+/** "13.01.2027" for a YYYY-MM-DD date. */
+function day_tr(string $date): string
+{
+    return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1 ? "$m[3].$m[2].$m[1]" : $date;
+}
+
+/** The buyer's address as a contact the thank-you mail may go to, or null when mail is off or they unsubscribed. */
+function sale_thanks_contact(?string $email): ?array
+{
+    if ($email === null || !event_channel_on('sale-thanks', 'mail') || !customer_mail_enabled()) {
+        return null;
+    }
+    $contactId = contact_id_for($email);
+    $stmt = db()->prepare('SELECT unsubscribed_at FROM contacts WHERE id = ?');
+    $stmt->execute([$contactId]);
+    return $stmt->fetchColumn() === null ? ['id' => $contactId, 'email' => $email] : null;
+}
+
+/**
+ * The thank-you mail, sent once to each address a sale is saved with: it asks for a review, and asks a buyer
+ * without an account to open one with that address (the sale then joins it).
+ */
+function send_sale_thanks(array $sale, ?string $owner, array $contact): void
+{
+    // Hesabım opens the review form of this purchase straight away.
+    $review = '/hesabim/?yorum=' . rawurlencode((string) $sale['id']) . '#satin-aldiklarim';
+    $link = $owner !== null ? panel_url($review) : panel_url('/kayit/?sonra=' . rawurlencode($review));
+    $target = sale_target($sale) + ['contacts' => [$contact]];
+    // array_merge, not sale_vars' "+": the link here replaces the usual one.
+    notify_event('sale-thanks', 'sale:' . $sale['id'], $target, array_merge(sale_vars($sale), [
+        'link' => $link,
+        'warrantyUntil' => ($sale['warrantyUntil'] ?? null) === null ? '' : day_tr((string) $sale['warrantyUntil']),
+        'account' => $owner !== null,
+        'email' => (string) $sale['email'],
+    ]));
 }
 
 /**
@@ -109,6 +161,8 @@ function admin_sale_save(): array
             'note' => text_field($in, 'note', 500),
             'confirmedAt' => $before['confirmedAt'] ?? null,
             'followupAt' => $before['followupAt'] ?? null,
+            // When the thank-you mail went to this address; a changed address gets its own.
+            'thanksAt' => ($before['email'] ?? null) === ($email ?? '') ? ($before['thanksAt'] ?? null) : null,
             'createdAt' => $before['createdAt'] ?? $now,
             'updatedAt' => $now,
         ];
@@ -116,6 +170,12 @@ function admin_sale_save(): array
         $owner = ($before['email'] ?? null) === $sale['email'] && $current !== null && $current['owner'] !== null
             ? (string) $current['owner']
             : buyer_owner($email);
+        // Old deliveries written down later (or edited after this mail existed) are not thanked months on.
+        $recent = $deliveredAt >= gmdate('Y-m-d', time() - SALE_THANKS_UNTIL_DAYS * 86400);
+        $thanksTo = $sale['thanksAt'] === null && $recent ? sale_thanks_contact($email) : null;
+        if ($thanksTo !== null) {
+            $sale['thanksAt'] = $now;
+        }
         write_record('sale', $id, $sale, $current, $owner);
         if ($current !== null && $owner === null) {
             $pdo->prepare("UPDATE records SET owner = NULL WHERE kind = 'sale' AND id = ?")->execute([$id]);
@@ -129,6 +189,9 @@ function admin_sale_save(): array
     } catch (Throwable $error) {
         $pdo->rollBack();
         throw $error;
+    }
+    if ($thanksTo !== null) {
+        send_sale_thanks($sale, $owner, $thanksTo);
     }
     return ['sale' => admin_sale_view($sale, $owner)];
 }

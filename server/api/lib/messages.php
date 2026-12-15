@@ -272,6 +272,9 @@ function event_message(string $event, array $vars): array
     $place = trim((string) ($vars['place'] ?? ''));
     $reply = trim((string) ($vars['reply'] ?? ''));
     $warranty = ($vars['warranty'] ?? true) !== false;
+    $warrantyUntil = (string) ($vars['warrantyUntil'] ?? '');
+    $account = ($vars['account'] ?? true) !== false;
+    $buyerEmail = (string) ($vars['email'] ?? '');
     $card = is_array($vars['listing'] ?? null) ? [$vars['listing']] : [];
     $cards = is_array($vars['listings'] ?? null) ? array_values($vars['listings']) : $card;
     $offerRows = array_values(array_filter([['Kayıt numarası', $number], $title === '' ? null : ['Teklif', $title]]));
@@ -401,6 +404,18 @@ function event_message(string $event, array $vars): array
             "$number: garanti talebin $decision", 'Garanti · ' . $number, "Garanti talebin: $decision",
             array_values(array_filter(['Garanti talebinin durumu güncellendi.', $reply === '' ? null : "Notumuz: $reply"])),
             [['Satış numarası', $number], ['Ürün', $listing], ['Durum', $decision]], 'Talebimi gör',
+        ],
+        'sale-thanks' => [
+            "Kurozen Gear: $listing için teşekkürler. Yorum bırakmak istersen: $link",
+            'Teşekkürler, ürünün hayırlı olsun', 'Satış · ' . $number, 'Bizi tercih ettiğin için teşekkürler',
+            array_values(array_filter([
+                "\"$listing\" artık senin. Kurozen Gear'dan aldığın için teşekkür ederiz.",
+                $warrantyUntil === '' ? null : "Kurozen garantin $warrantyUntil tarihine kadar sürer. Bir sorun olursa Hesabım sayfasından bize bildirebilirsin.",
+                'Memnun kaldıysan ürünü yorumlaman diğer alıcılara çok yardımcı olur. Yorumun onaydan sonra sitede görünür.',
+                $account ? null : "Yorum bırakmak ve garantini takip etmek için bu adresle ($buyerEmail) ücretsiz hesap aç; satın aldığın ürün hesabına kendiliğinden eklenir.",
+            ])),
+            array_values(array_filter([['Satış numarası', $number], ['Ürün', $listing], $warrantyUntil === '' ? null : ['Garanti son gün', $warrantyUntil]])),
+            $account ? 'Ürünü yorumla' : 'Hesap aç ve yorumla',
         ],
         'sale-followup' => [
             "Kurozen Gear: $listing nasıl gidiyor? Bir sorun varsa ya da yorum bırakmak istersen: $link",

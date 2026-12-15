@@ -26,6 +26,7 @@ const NOTIFY_EVENTS = [
     'build-ready' => ['Sistem topla: öneri hazır', 'customer', true, true],
     'issue-received' => ['Garanti talebi alındı', 'customer', false, true],
     'issue-update' => ['Garanti talebi güncellendi', 'customer', false, true],
+    'sale-thanks' => ['Satış: teşekkür ve yorum daveti', 'customer', false, true],
     'sale-followup' => ['Satıştan 7 gün sonra: nasıl gidiyor', 'customer', false, true],
     'admin-new-offer' => ['Yeni teklif', 'admin', false, true],
     'admin-new-issue' => ['Yeni garanti talebi', 'admin', false, true],

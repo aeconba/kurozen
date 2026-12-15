@@ -42,7 +42,7 @@ export const RequireSession = ({
   useServerSessionCheck(Boolean(session));
   if (!ready) return <LoadingBlock rows={2} />;
   if (!session) {
-    const here = typeof window === "undefined" ? pathname : `${pathname}${window.location.search}`;
+    const here = typeof window === "undefined" ? pathname : `${pathname}${window.location.search}${window.location.hash}`;
     return (
       <EmptyState
         icon={LogIn}

@@ -427,6 +427,15 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Garanti talepleri (panel):** `/yonetim/garanti/` sayfasında açık talepler önce gelir; durum (Alındı, İnceleniyor,
   Onarımda, Değişim yapılacak, Geri alım yapılacak, Garanti kapsamı dışında, Çözüldü) ve alıcıya not seçilip
   kaydedilince alıcıya e-posta gider ve Hesabım'da görünür. Yeni talep, Ayarlar'daki yönetici bildirimlerine düşer.
+- **Teşekkür ve yorum e-postası:** satış kaydına e-posta yazılınca (teslim son 30 gün içindeyse) alıcıya bir kez
+  "Bizi tercih ettiğin için teşekkürler" e-postası gider: satış numarası, ürün, garanti son günü ve "Ürünü yorumla"
+  düğmesi. Düğme Hesabım'da o ürünün yorum formunu doğrudan açar. Alıcının o adresle hesabı yoksa e-posta aynı adresle
+  hesap açmasını ister ("Hesap aç ve yorumla"); kayıt olunca satış hesabına kendiliğinden eklenir. Adres değişirse yeni
+  adrese de bir kez gider; e-postalardan çıkmış adrese gitmez. Ayarlar'daki bildirimlerden kapatılabilir. Panelde
+  gönderildiği an görünür.
+- **Hesap önerisi:** satış hiçbir hesaba bağlanmadıysa ve alıcının telefonu kayıtlı tek bir hesabın numarasıysa panel o
+  hesabı (ad ve e-posta) önerir; "Bu hesaba bağla" adresi doldurup kaydeder. Telefon numaraları doğrulanmadığı için
+  satış kendiliğinden bağlanmaz.
 - **Satış sonrası e-postası:** teslimden 7 gün sonra hesabı olan alıcıya bir kez "Ürünün nasıl gidiyor?" e-postası
   gider (Ayarlar'daki bildirimlerden kapatılabilir). Zamanlanmış görev gerekmez: site trafiği olduğu sürece sunucu en
   fazla 10 dakikada bir bekleyen işleri yanıttan sonra çalıştırır.

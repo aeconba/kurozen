@@ -204,6 +204,32 @@ await ali.call("admin/sale", { body: saleBody({ listingId: "r2", email: "sonra@o
 const late = await signUp("sonra@ornek.com", "Sonra Gelen", "0536 444 55 66");
 check("hesap sonradan açılınca satış hesaba bağlanır", (await late.call("customer/records", { body: {} })).data?.purchases?.[0]?.listingId === "r2");
 
+// ---- Thank-you mail on the sale, with a review call; buyers without an account are asked to open one
+await wait(300);
+const thanksFor = (address, title) => mailsTo(address).filter((m) => /teşekkür/i.test(decodeSubject(m.data)) && decodeParts(m.data).text.includes(title));
+const thanks = thanksFor("alici@ornek.com", "Test r1");
+check("satışta alıcıya teşekkür e-postası gider, güncellemelerde tekrar gitmez", thanks.length === 1, mailsTo("alici@ornek.com").map((m) => decodeSubject(m.data)).join(" | "));
+const thanksText = thanks[0] ? decodeParts(thanks[0].data).text : "";
+check("teşekkür e-postası yorum ister ve Satın aldıklarım'a götürür", /yorum/i.test(thanksText) && thanksText.includes(`/hesabim/?yorum=${saleId}#satin-aldiklarim`) && thanksText.includes(sale.data?.sale?.number ?? "?"), thanksText.slice(0, 800));
+check("teşekkür e-postasında garanti son günü yazar", thanksText.includes("garanti"), thanksText.slice(0, 800));
+check("panel teşekkür e-postasının gittiğini görür", typeof (await ali.call("admin/sale&listingId=r1")).data?.sale?.thanksAt === "string");
+const lateThanks = thanksFor("sonra@ornek.com", "Test r2");
+const lateText = lateThanks[0] ? decodeParts(lateThanks[0].data).text : "";
+check("hesabı olmayan alıcıya hesap açma çağrısı gider", lateThanks.length === 1 && lateText.includes("/kayit/") && lateText.includes("sonra@ornek.com"), JSON.stringify(lateText.slice(0, 1200)));
+check("e-postasız satışta teşekkür kaydı yok", (await ali.call("admin/sale&listingId=r8")).data?.sale?.thanksAt == null);
+check("teşekkür kaydı alıcıya gösterilmez", (await buyer.call("customer/records", { body: {} })).data?.purchases?.every((p) => p.thanksAt === undefined));
+
+// The buyer's phone matches an account: the panel suggests it, but never links it on its own (phones are not verified).
+await sync("listing", "r6", listingBase("r6", { status: "satildi", soldAt: new Date().toISOString() }));
+const byPhone = (await ali.call("admin/sale", { body: saleBody({ listingId: "r6", name: "Başka Kişi", phone: "0535 999 88 77", email: "" }) })).data?.sale;
+check("telefonu eşleşen hesap önerilir, kendiliğinden bağlanmaz", byPhone?.customer === false && byPhone?.suggestion?.email === "baskasi@ornek.com" && byPhone.suggestion.name === "Başka Kişi", JSON.stringify(byPhone));
+check("önerilen hesap alıcıda görünmez", ((await stranger.call("customer/records", { body: {} })).data?.purchases ?? []).length === 0);
+const linked = (await ali.call("admin/sale", { body: saleBody({ listingId: "r6", name: "Başka Kişi", phone: "0535 999 88 77", email: "baskasi@ornek.com" }) })).data?.sale;
+check("öneri kabul edilince satış hesaba bağlanır, öneri kalkar", linked?.customer === true && linked.suggestion === undefined, JSON.stringify(linked));
+check("bağlanan satış alıcının hesabında görünür", (await stranger.call("customer/records", { body: {} })).data?.purchases?.[0]?.listingId === "r6");
+await wait(300);
+check("e-posta eklenince teşekkür e-postası o adrese gider", thanksFor("baskasi@ornek.com", "Test r6").length === 1);
+
 // ---- Warranty claims
 const issueText = "Ekran kartı oyunda 10 dakika sonra görüntü veriyor, sonra kararıyor.";
 check("başkası sorun bildiremez", (await stranger.call("customer/issue", { body: { saleId, text: issueText } })).status === 404);

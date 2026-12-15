@@ -2,7 +2,7 @@
 
 import { CheckCircle2, FileText, MessageSquareText, ShieldAlert, ShieldCheck, Star } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { issueOpen, issueStatusLabel, warrantyLeft, type Issue, type Purchase } from "@/lib/aftersale";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { useDb } from "@/lib/client-store";
@@ -228,6 +228,17 @@ const PurchaseCard = ({ purchase }: { purchase: Purchase }) => {
   const listing = db?.listings.find((item) => item.id === purchase.listingId);
   const left = warrantyLeft(purchase.warrantyUntil);
   const openIssue = purchase.issues.some((issue) => issueOpen(issue.status));
+  const card = useRef<HTMLElement>(null);
+
+  // "Ürünü yorumla" in the thank-you mail links here with ?yorum=<sale id>: the review form opens at once.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("yorum") !== purchase.id) return;
+    url.searchParams.delete("yorum");
+    window.history.replaceState(window.history.state, "", url);
+    card.current?.scrollIntoView({ block: "start" });
+    if (!purchase.review) setDialog("review");
+  }, [purchase.id, purchase.review]);
 
   const confirm = () => {
     setConfirming(true);
@@ -242,7 +253,7 @@ const PurchaseCard = ({ purchase }: { purchase: Purchase }) => {
   };
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border border-line p-5">
+    <article ref={card} className="flex scroll-mt-32 flex-col gap-4 rounded-xl border border-line p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-xs text-subtle">{purchase.number}</p>

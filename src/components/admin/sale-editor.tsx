@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Printer, UserRound } from "lucide-react";
+import { CheckCircle2, Mail, Printer, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { localDate, saleChecklistLabel, type Sale, type SaleChecklist } from "@/lib/aftersale";
@@ -84,24 +84,25 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((current) => ({ ...current, [key]: value }));
 
-  const save = () => {
-    const price = Number(form.price.replace(/\D/g, ""));
-    const warrantyDays = Number(form.warrantyDays);
-    if (!form.name.trim()) return setError("Alıcının adını yaz.");
-    if (!form.price.trim() || !Number.isFinite(price)) return setError("Satış fiyatını yaz.");
+  const save = (override: Partial<Form> = {}) => {
+    const values = { ...form, ...override };
+    const price = Number(values.price.replace(/\D/g, ""));
+    const warrantyDays = Number(values.warrantyDays);
+    if (!values.name.trim()) return setError("Alıcının adını yaz.");
+    if (!values.price.trim() || !Number.isFinite(price)) return setError("Satış fiyatını yaz.");
     setSaving(true);
     setError(undefined);
     apiPost<{ sale: Sale }>("admin/sale", {
       listingId: listing.id,
-      name: form.name,
-      phone: form.phone,
-      email: form.email,
+      name: values.name,
+      phone: values.phone,
+      email: values.email,
       price,
-      deliveredAt: form.deliveredAt,
+      deliveredAt: values.deliveredAt,
       warrantyDays,
-      checklist: form.checklist,
-      accessories: form.accessories,
-      note: form.note,
+      checklist: values.checklist,
+      accessories: values.accessories,
+      note: values.note,
     })
       .then(({ sale: saved }) => {
         setSale(saved);
@@ -132,17 +133,37 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
                     <UserRound className="size-4 shrink-0" aria-hidden />
                     Alıcı bu satışı hesabında görüyor; teslim onayı bekleniyor.
                   </p>
-                ) : (
+                ) : sale.email ? (
                   <p className="text-muted">
-                    Alıcının hesabı yok. Bu e-postayla kayıt olursa satış hesabına eklenir.
+                    Bu e-postayla açılmış bir hesap yok. Alıcı aynı adresle kayıt olunca satış hesabına eklenir.
+                  </p>
+                ) : (
+                  <p className="text-muted">E-posta yazılmadı: alıcı satışı Hesabım&apos;da göremez, yorum bırakamaz.</p>
+                )}
+                {sale.thanksAt && (
+                  <p className="flex items-center gap-1.5 text-muted">
+                    <Mail className="size-4 shrink-0" aria-hidden />
+                    Teşekkür ve yorum e-postası gönderildi · {formatDateTime(sale.thanksAt)}
                   </p>
                 )}
               </div>
             ) : (
               <p className="text-xs leading-relaxed text-muted">
-                Teslimde doldur. Alıcı e-postasıyla hesap açtıysa satışı Hesabım&apos;da görür, garanti talebi ve yorum
-                bırakabilir. Bilgiler sitede görünmez.
+                Teslimde doldur. E-posta yazarsan alıcıya teşekkür ve yorum e-postası gider; o adresle hesabı varsa (ya da
+                sonra açarsa) satışı Hesabım&apos;da görür, garanti talebi ve yorum bırakabilir. Bilgiler sitede görünmez.
               </p>
+            )}
+            {sale?.suggestion && (
+              <Notice tone="info" title="Bu telefonla kayıtlı bir hesap var">
+                <span className="flex flex-col items-start gap-2">
+                  <span>
+                    {sale.suggestion.name} · {sale.suggestion.email}. Alıcı bu kişiyse satışı hesabına bağla; teşekkür e-postası bu adrese gider.
+                  </span>
+                  <Button size="sm" variant="secondary" disabled={saving} onClick={() => save({ email: sale.suggestion!.email })}>
+                    Bu hesaba bağla
+                  </Button>
+                </span>
+              </Notice>
             )}
             <Field label="Alıcının adı">
               {(props) => (
@@ -154,7 +175,7 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
                 <input {...props} type="tel" inputMode="tel" autoComplete="off" value={form.phone} onChange={(event) => set("phone", event.target.value)} className={inputClass(false)} />
               )}
             </Field>
-            <Field label="Alıcının e-postası" optional hint="Hesabındaki adresle aynıysa satış Hesabım'a düşer.">
+            <Field label="Alıcının e-postası" optional hint="Teşekkür ve yorum e-postası buraya gider. Hesabındaki adresle aynıysa satış Hesabım'a düşer.">
               {(props) => (
                 <input {...props} type="email" autoComplete="off" value={form.email} onChange={(event) => set("email", event.target.value)} className={inputClass(false)} />
               )}
@@ -201,7 +222,7 @@ export const SaleEditor = ({ listing }: { listing: Listing }) => {
             {error && <Notice tone="danger">{error}</Notice>}
             <div className="flex flex-col gap-2">
               {/* A sale that could not be loaded is never overwritten with the blank form. */}
-              <Button type="button" onClick={save} disabled={saving || failed}>
+              <Button type="button" onClick={() => save()} disabled={saving || failed}>
                 {saving ? "Kaydediliyor…" : "Satışı kaydet"}
               </Button>
               {sale && (
