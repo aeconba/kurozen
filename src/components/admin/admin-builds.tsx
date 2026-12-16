@@ -17,6 +17,7 @@ import { useToast } from "../ui/toast";
 import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
 import { ContactActions } from "./admin-ui";
+import { WizardParts } from "../builds/wizard-parts";
 
 const listingLabel = (listing: Listing) => `${listing.title} · ${formatPrice(listing.price)}`;
 
@@ -263,7 +264,12 @@ export const AdminBuilds = () => {
                       </div>
                     }
                     message={[build.apps && `Oyunlar / programlar: ${build.apps}`, build.note].filter(Boolean).join("\n\n")}
-                    extra={<ProposalPanel build={build} listings={db.listings} />}
+                    extra={
+                      <>
+                        <WizardParts build={build} />
+                        <ProposalPanel build={build} listings={db.listings} />
+                      </>
+                    }
                     contact={<ContactActions phone={build.phone} name={build.name} verified={build.phoneVerified} />}
                     menu={
                       <IconButton label={`${build.name} talebini sil`} onClick={() => setToDelete(build)} className="size-8 text-danger">

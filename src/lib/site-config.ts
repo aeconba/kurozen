@@ -46,6 +46,7 @@ export type NavItem = { href: string; label: string; description?: string; serve
 export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
   primary: [
     { href: "/ilanlar/", label: "İlanlar" },
+    { href: "/pc-toplama/", label: "PC Sihirbazı" },
     { href: "/sistem-topla/", label: "Sistem Topla" },
     { href: "/takas/", label: "PC Takas" },
     { href: "/blog/", label: "Blog", serverOnly: true },

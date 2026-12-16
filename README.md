@@ -488,6 +488,16 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 - Hesap silinince o müşterinin yorumları ve beğenileri de silinir.
 - Blog yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
 
+### PC Toplama Sihirbazı
+
+`kurozen.tr/pc-toplama/` adresinde ziyaretçi işlemciden kasaya parça seçer; site uyumsuzlukları (soket, BIOS, bellek türü, görüntü çıkışı, soğutucu, kasa boyutu, güç), 100 üzerinden **sistem skorunu** ve 16 popüler oyunda **tahmini FPS**'i anında gösterir. Seçim adres çubuğunda durur, bağlantı paylaşılabilir.
+
+- Hazır katalogda 400'ü aşkın gerçek model var (`src/lib/pc-catalog.ts`), **fiyatsız**. Panelde **PC Sihirbazı** sekmesinden kendi parçanı eklersin; işlemci ve ekran kartında "performansça benzer model" seçilir, skor ve FPS o modelden hesaplanır. Eklediğin parça sihirbazda "Mağazadan" etiketiyle görünür.
+- FPS değerleri performans endekslerinden hesaplanan **tahminlerdir**, ölçüm değildir; sayfada da öyle yazar.
+- Oyun kartlarında logo yok (markalar sahiplerinindir); oyun kısaltmasıyla sade bir kart çıkar. Panelden kullanma hakkın olan bir görsel (örneğin kendi ekran görüntün) yükleyebilirsin.
+- Hesabıyla giren müşteri sistemi **Hesabım → Kayıtlı Sistemlerim**'e kaydeder (en fazla 20). "Bu Sistemi Talep Et" seçilen parçalarla birlikte **Sistem Talepleri**'ne düşer; panelde "Sihirbazda Seçilen Parçalar" ve "Sihirbazda aç" bağlantısı görünür.
+- Hesap silinince kayıtlı sistemler de silinir. Hesaba kaydetme ve panel kısmı yalnızca sunucu sürümünde çalışır; demoda sihirbazın kendisi açıktır.
+
 ## Arama motorları (SEO) ve Google Haritalar
 
 - **Tek adres:** `.htaccess`, `www.kurozen.tr` ve `http://` isteklerini tek 301 ile `https://kurozen.tr`'ye taşır

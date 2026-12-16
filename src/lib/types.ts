@@ -218,6 +218,9 @@ export type BuildProposalListing = {
   attributes?: Record<string, string | number | boolean>;
 };
 
+/** A part chosen in the PC Toplama Sihirbazı, sent with the build request. */
+export type BuildPart = { slot: string; name: string };
+
 export type BuildRequest = {
   id: string;
   budget: number;
@@ -232,6 +235,9 @@ export type BuildRequest = {
   handled: boolean;
   phoneVerified?: boolean;
   proposal?: BuildProposal;
+  /** Sent from the PC Toplama Sihirbazı: the chosen parts and the wizard address (query) that reopens them. */
+  parts?: BuildPart[];
+  wizard?: string;
   /** Server build, customer view only: the proposal's listings as they are now. */
   proposalListings?: BuildProposalListing[];
 };

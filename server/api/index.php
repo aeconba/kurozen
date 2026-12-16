@@ -30,6 +30,7 @@ require __DIR__ . '/lib/pricing.php';
 require __DIR__ . '/lib/costs.php';
 require __DIR__ . '/lib/security.php';
 require __DIR__ . '/lib/blog.php';
+require __DIR__ . '/lib/wizard.php';
 
 $routes = [
     'GET' => [
@@ -45,6 +46,8 @@ $routes = [
         'admin/reviews' => 'admin_reviews',
         'reviews/public' => 'reviews_public',
         'blog/list' => 'blog_list',
+        'wizard/catalog' => 'wizard_catalog',
+        'wizard/builds' => 'wizard_builds',
         'blog/post' => 'blog_post',
         'admin/posts' => 'admin_posts',
         'admin/blog-comments' => 'admin_blog_comments',
@@ -114,6 +117,11 @@ $routes = [
         'customer/review' => 'customer_review',
         'admin/review' => 'admin_review_save',
         'blog/like' => 'blog_like',
+        'wizard/save' => 'wizard_save',
+        'wizard/delete' => 'wizard_delete',
+        'admin/pc-part' => 'admin_pc_part',
+        'admin/pc-part-delete' => 'admin_pc_part_delete',
+        'admin/game-image' => 'admin_game_image',
         'blog/comment' => 'blog_comment',
         'admin/post' => 'admin_post_save',
         'admin/post-delete' => 'admin_post_delete',

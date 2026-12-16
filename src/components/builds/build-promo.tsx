@@ -2,7 +2,7 @@ import { Cpu } from "lucide-react";
 import { ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 
-/** Points undecided visitors to "Bana sistem topla" (home page and listings). */
+/** Points undecided visitors to the PC Toplama Sihirbazı and "Bana sistem topla" (home page and listings). */
 export const BuildPromo = ({ title, text, className }: { title: string; text: string; className?: string }) => (
   <div
     className={cn(
@@ -17,8 +17,13 @@ export const BuildPromo = ({ title, text, className }: { title: string; text: st
         <p className="mt-1 text-sm text-muted">{text}</p>
       </div>
     </div>
-    <ButtonLink href="/sistem-topla/" variant="secondary" className="shrink-0">
-      Bana sistem topla
-    </ButtonLink>
+    <div className="flex shrink-0 flex-wrap gap-2">
+      <ButtonLink href="/pc-toplama/" variant="secondary">
+        PC Sihirbazı
+      </ButtonLink>
+      <ButtonLink href="/sistem-topla/" variant="secondary">
+        Bana sistem topla
+      </ButtonLink>
+    </div>
   </div>
 );

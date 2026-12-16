@@ -20,6 +20,7 @@ import type {
   Photo,
   BuildRequest,
   BuildProposalListing,
+  BuildPart,
   BuildUsage,
 } from "./types";
 import type { VisitTime } from "./visits";
@@ -604,6 +605,8 @@ type BuildRequestInput = {
   note: string;
   name: string;
   phone: string;
+  parts?: BuildPart[];
+  wizard?: string;
   now: string;
 };
 

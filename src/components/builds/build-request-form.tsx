@@ -9,7 +9,7 @@ import { rememberBuild } from "@/lib/my-records";
 import { customerBuild, updateServerDb } from "@/lib/server-db";
 import { addBuildRequest, BUILD_MAX_BUDGET, BUILD_MIN_BUDGET, newId } from "@/lib/domain";
 import { buildUsageLabels } from "@/lib/labels";
-import type { BuildRequest, BuildUsage } from "@/lib/types";
+import type { BuildPart, BuildRequest, BuildUsage } from "@/lib/types";
 import { formatTrPhone, normalizeContactPhone, OFFER_LONG_TEXT_LIMIT, parsePrice } from "@/lib/validation";
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
 import { EmailOptIn, noEmail } from "../email-opt-in";
@@ -48,11 +48,11 @@ const validate = (values: Values): Errors => {
   return errors;
 };
 
-const initialValues = (): Values => {
+const initialValues = (usage: BuildUsage | null): Values => {
   const session = typeof window === "undefined" ? null : getSession();
   return {
     budget: "",
-    usage: null,
+    usage,
     apps: "",
     includeMonitor: false,
     includePeripherals: false,
@@ -63,9 +63,16 @@ const initialValues = (): Values => {
   };
 };
 
+type FormProps = {
+  /** From the PC Toplama Sihirbazı: the parts the visitor picked, shown on the form and sent with it. */
+  parts?: BuildPart[];
+  /** The wizard address (query) that reopens those parts, for the panel. */
+  wizard?: string;
+};
+
 /** "Bana sistem topla": budget, what it is for, the programs; the admin answers with a proposal. */
-export const BuildRequestForm = () => {
-  const [values, setValues] = useState<Values>(initialValues);
+export const BuildRequestForm = ({ parts, wizard }: FormProps = {}) => {
+  const [values, setValues] = useState<Values>(() => initialValues(parts ? "oyun" : null));
   const [errors, setErrors] = useState<Errors>({});
   const [attempted, setAttempted] = useState(false);
   const [email, setEmail] = useState(noEmail);
@@ -98,6 +105,7 @@ export const BuildRequestForm = () => {
       note: current.note,
       name: current.name,
       phone,
+      ...(parts && parts.length > 0 ? { parts, wizard: wizard ?? "" } : {}),
     };
     if (serverMode) {
       setSending(true);
@@ -170,6 +178,17 @@ export const BuildRequestForm = () => {
         <Notice tone="danger" live>
           {errors.form}
         </Notice>
+      )}
+      {parts && parts.length > 0 && (
+        <div className="rounded-xl border border-line bg-raised/50 p-4">
+          <p className="text-sm font-semibold">Seçtiğin Parçalar</p>
+          <ul className="mt-2 flex flex-col gap-1 text-sm text-muted">
+            {parts.map((part) => (
+              <li key={`${part.slot}-${part.name}`}>{part.name}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-subtle">Bu listeyle birlikte gönderilir; eldeki ilanlara ve bütçene göre önerimizi hazırlarız.</p>
+        </div>
       )}
       <Field label="Bütçen (₺)" hint="Kasa ve bileşenler için ayırdığın toplam tutar." error={shown("budget")}>
         {(props) => (

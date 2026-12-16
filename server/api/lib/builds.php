@@ -48,7 +48,7 @@ function builds_create(): array
         'createdAt' => iso_now(),
         'handled' => false,
         'phoneVerified' => false,
-    ];
+    ] + wizard_request_parts($in);
     $pdo = db();
     $pdo->beginTransaction();
     try {
@@ -81,7 +81,7 @@ const BUILD_COMPAT_ATTRIBUTES = ['socket', 'memoryType', 'psuWatt', 'formFactor'
 /** What the customer sees: no number, no admin fields; the proposal's listings as they are now. */
 function customer_build_view(array $build): array
 {
-    $view = array_intersect_key($build, array_flip(['id', 'budget', 'usage', 'apps', 'includeMonitor', 'includePeripherals', 'note', 'name', 'createdAt']));
+    $view = array_intersect_key($build, array_flip(['id', 'budget', 'usage', 'apps', 'includeMonitor', 'includePeripherals', 'note', 'name', 'createdAt', 'parts', 'wizard']));
     $proposal = $build['proposal'] ?? null;
     if (is_array($proposal)) {
         $listings = [];

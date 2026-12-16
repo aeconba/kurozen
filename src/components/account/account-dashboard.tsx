@@ -23,6 +23,7 @@ import { MyInterests } from "./my-interests";
 import { MyBuilds } from "../builds/my-builds";
 import { useServerPurchases } from "@/lib/server-db";
 import { MyPurchases } from "./my-purchases";
+import { MySavedBuilds } from "../wizard/my-saved-builds";
 
 const sections = [
   { href: "#satin-aldiklarim", label: "Satın aldıklarım" },
@@ -30,6 +31,7 @@ const sections = [
   { href: "#parca-taleplerim", label: "Parça Talepleri" },
   { href: "#ilgilerim", label: "İlgilendiğim ilanlar" },
   { href: "#sistem-taleplerim", label: "Sistem taleplerim" },
+  { href: "#kayitli-sistemlerim", label: "Kayıtlı sistemlerim" },
   { href: "#profil", label: "Profil ve izinler" },
 ];
 
@@ -173,7 +175,8 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
     (section) =>
       (section.href !== "#ilgilerim" || hasInterests) &&
       (section.href !== "#sistem-taleplerim" || hasBuilds) &&
-      (section.href !== "#satin-aldiklarim" || hasPurchases),
+      (section.href !== "#satin-aldiklarim" || hasPurchases) &&
+      (section.href !== "#kayitli-sistemlerim" || serverMode),
   );
   const waiting = offers?.filter((offer) => offer.status === "bilgi-bekleniyor") ?? [];
   const priced = offers?.filter((offer) => offer.status === "teklif-verildi") ?? [];
@@ -286,6 +289,7 @@ export const AccountDashboard = ({ session }: { session: Session }) => {
           <MyPartRequests phone={session.phone} />
           <MyInterests phone={session.phone} />
           <MyBuilds phone={session.phone} />
+          <MySavedBuilds />
           <MyAlerts phone={session.phone} />
         </div>
 

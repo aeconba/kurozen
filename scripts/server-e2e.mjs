@@ -932,6 +932,105 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   await visible(visitor.page.getByText("Satıcı K."));
 });
 
+await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oyun görseli ekler; müşteri sistemi hesabına kaydeder ve talep gönderir; yönetici parçaları görür", async () => {
+  const CUSTOM_GPU = "Sunucu Testi RX 9999";
+  // Admin: a store part and a game image.
+  await admin.go("/yonetim/sihirbaz/");
+  await visible(admin.page.getByRole("heading", { name: "PC Sihirbazı", exact: true }));
+  await admin.page.getByRole("button", { name: "Parça Ekle" }).first().click();
+  const form = admin.page.getByRole("dialog");
+  await form.getByLabel("Parça türü").selectOption("gpu");
+  await form.getByLabel("Model adı").fill(CUSTOM_GPU);
+  await form.getByLabel("Video belleği (GB)").fill("16");
+  await form.getByLabel("Kart gücü (W)").fill("250");
+  await form.getByLabel("Performansça benzer model").selectOption("radeon-rx-7700-xt");
+  await form.getByRole("button", { name: "Kaydet" }).click();
+  await visible(admin.page.getByText("Parça eklendi"));
+  await visible(admin.page.getByText(CUSTOM_GPU));
+  await admin.page.getByRole("button", { name: /^Oyun Görselleri/ }).click();
+  await admin.page.getByLabel("Counter-Strike 2 görseli seç").setInputFiles(photo);
+  await visible(admin.page.getByText("Görsel kaydedildi"));
+  await shotBoth(admin.page, "panel-sihirbaz");
+
+  // Desktop and mobile menus both carry the wizard.
+  await visitor.page.setViewportSize({ width: 1280, height: 900 });
+  await visitor.go("/");
+  await visitor.page.getByRole("navigation", { name: "Ana menü" }).getByRole("link", { name: "PC Sihirbazı", exact: true }).click();
+  await visitor.page.waitForURL(/\/pc-toplama\/$/);
+  await visible(visitor.page.getByRole("link", { name: "Kaydetmek İçin Giriş Yap" }));
+  const phone = await open({ width: 390, height: 844 });
+  await phone.go("/");
+  await phone.page.getByRole("button", { name: "Menüyü aç" }).click();
+  const mobileNav = phone.page.getByRole("navigation", { name: "Mobil menü" });
+  await visible(mobileNav.getByRole("link", { name: "PC Sihirbazı", exact: true }));
+  if (SHOTS) await phone.page.screenshot({ path: `${SHOTS}/menu-sihirbaz-telefon.png` });
+  await mobileNav.getByRole("link", { name: "PC Sihirbazı", exact: true }).click();
+  await phone.page.waitForURL(/\/pc-toplama\/$/);
+
+  // The signed-in customer builds a system with the store part.
+  const { page, go } = seller;
+  await go("/pc-toplama/");
+  const pick = async (slot, search, name) => {
+    await page.getByRole("button", { name: new RegExp(`^${slot} (seç|değiştir)$`) }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("searchbox").fill(search);
+    const option = dialog.getByRole("button", { name: new RegExp(`^${name}`) }).first();
+    await visible(option);
+    await option.click();
+    await dialog.waitFor({ state: "hidden" });
+  };
+  await pick("İşlemci", "5600", "AMD Ryzen 5 5600 ");
+  await pick("Anakart", "B550 Tomahawk", "MSI MAG B550 Tomahawk");
+  await pick("Bellek \\(RAM\\)", "Fury Beast 16", "Kingston Fury Beast 16");
+  await page.getByRole("button", { name: "Ekran Kartı seç" }).click();
+  const gpuDialog = page.getByRole("dialog");
+  await gpuDialog.getByRole("searchbox").fill("Sunucu Testi");
+  await visible(gpuDialog.getByText("Mağazadan"));
+  await gpuDialog.getByRole("button", { name: new RegExp(`^${CUSTOM_GPU}`) }).click();
+  await gpuDialog.waitFor({ state: "hidden" });
+  await pick("Depolama", "990 Pro", "Samsung 990 Pro");
+  await pick("Güç Kaynağı", "RM750e", "Corsair RM750e");
+  await visible(page.getByText("Uyumsuzluk yok"));
+  await visible(page.locator("[data-game=cs2] img"));
+  await shotBoth(page, "sihirbaz-sunucu");
+
+  await page.getByRole("button", { name: "Hesabıma Kaydet" }).click();
+  await page.getByRole("dialog").getByLabel("Sistemin adı").fill("Test Oyun Sistemim");
+  await page.getByRole("dialog").getByRole("button", { name: "Kaydet" }).click();
+  await visible(page.getByText("Sistem hesabına kaydedildi"));
+  await visible(page.getByRole("button", { name: "Kaydı Güncelle" }));
+
+  await go("/hesabim/");
+  const savedList = page.locator("#kayitli-sistemlerim");
+  await visible(savedList.getByRole("link", { name: "Test Oyun Sistemim" }));
+  await shotBoth(page, "kayitli-sistemler", savedList);
+  await savedList.getByRole("link", { name: "Test Oyun Sistemim" }).click();
+  await page.waitForURL(/\/pc-toplama\/\?/);
+  await visible(page.locator("[data-slot=gpu]").getByText(CUSTOM_GPU));
+
+  await page.getByRole("button", { name: "Bu Sistemi Talep Et" }).first().click();
+  const request = page.getByRole("dialog");
+  await visible(request.getByText("Seçtiğin Parçalar"));
+  await request.getByLabel("Bütçen (₺)").fill("38000");
+  if (!(await request.getByLabel("Adın").inputValue())) await request.getByLabel("Adın").fill("Satıcı Kişi");
+  if (!(await request.getByLabel("Cep telefonu").inputValue())) await request.getByLabel("Cep telefonu").fill("0533 111 22 33");
+  await request.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
+  await request.getByRole("button", { name: "Talebi gönder" }).click();
+  await visible(page.getByRole("heading", { name: "Talebin alındı" }));
+
+  await admin.go("/yonetim/sistem/");
+  const card = admin.page.locator("article", { hasText: "₺38.000" });
+  await visible(card.getByText("Sihirbazda Seçilen Parçalar"));
+  await visible(card.getByText(CUSTOM_GPU));
+  await shotBoth(admin.page, "yonetim-sistem-sihirbaz", card);
+
+  // The customer removes the saved build.
+  await go("/hesabim/");
+  await savedList.getByRole("button", { name: "Sil: Test Oyun Sistemim" }).click();
+  await savedList.getByRole("link", { name: "Test Oyun Sistemim" }).waitFor({ state: "detached", timeout: 8000 });
+  await phone.context.close();
+});
+
 await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {
   const GONE = "silinecek@ornek.com";
   const { context, page, go } = await open({ width: 390, height: 844 });

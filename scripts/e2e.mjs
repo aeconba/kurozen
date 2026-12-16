@@ -818,7 +818,7 @@ await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her 
   await page.setViewportSize({ width: 1280, height: 900 });
   await go("/");
   const bar = page.getByRole("navigation", { name: "Ana menü" });
-  for (const name of ["İlanlar", "Sistem Topla", "PC Takas"]) await expectVisible(bar.getByRole("link", { name, exact: true }));
+  for (const name of ["İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas"]) await expectVisible(bar.getByRole("link", { name, exact: true }));
   const more = bar.getByRole("button", { name: "Daha Fazla" });
   await more.click();
   const menu = page.locator("#daha-fazla-menu");
@@ -835,11 +835,53 @@ await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her 
   await go("/");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
   const mobile = page.getByRole("navigation", { name: "Mobil menü" });
-  for (const name of ["Ana Sayfa", "İlanlar", "Sistem Topla", "PC Takas", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
+  for (const name of ["Ana Sayfa", "İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
     await expectVisible(mobile.getByRole("link", { name, exact: true }));
   }
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-mobile.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor ve tahmini FPS görünür, bağlantıyla geri gelir", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  await page.getByRole("navigation", { name: "Ana menü" }).getByRole("link", { name: "PC Sihirbazı", exact: true }).click();
+  await page.waitForURL(/\/pc-toplama\/$/);
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Kendi Sistemini Topla" }));
+  const pick = async (slot, search, name) => {
+    await page.getByRole("button", { name: new RegExp(`^${slot} (seç|değiştir)$`) }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("searchbox").fill(search);
+    await dialog.getByRole("button", { name: new RegExp(`^${name.replace(/[()]/g, "\\$&")}`) }).first().click();
+    await dialog.waitFor({ state: "hidden" });
+  };
+  await pick("İşlemci", "5600", "AMD Ryzen 5 5600 ");
+  await expectVisible(page.getByTestId("sistem-skoru"));
+  await pick("Ekran Kartı", "3060 12", "GeForce RTX 3060 12GB");
+  const cs2 = page.locator("[data-game=cs2]");
+  await expectVisible(cs2.getByText("~220"));
+  await page.getByRole("radio", { name: "4K" }).click();
+  if (await cs2.getByText("~220").count()) throw new Error("4K seçilince FPS değişmedi");
+  // An AM5 board under an AM4 processor: the picker hides it by default, the check flags it once chosen.
+  await page.getByRole("button", { name: "Anakart seç" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("searchbox").fill("B650M-A");
+  await expectVisible(dialog.getByText("Bu filtrelere uyan model yok").or(dialog.getByText(/uyumlu model yok/)));
+  await dialog.getByRole("checkbox", { name: /Yalnızca seçtiklerimle uyumlu/ }).uncheck();
+  await dialog.getByRole("button", { name: /^MSI PRO B650M-A WiFi/ }).click();
+  await expectVisible(page.locator("[data-check=socket][data-status=problem]"));
+  await expectVisible(page.getByText("1 uyumsuzluk var"));
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/sihirbaz.png`, fullPage: true });
+  const url = page.url();
+  await go("/");
+  await page.goto(url, { waitUntil: "networkidle" });
+  await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce RTX 3060 12GB"));
+  await page.getByRole("button", { name: "Bu Sistemi Talep Et" }).click();
+  await expectVisible(page.getByRole("dialog").getByText("Seçtiğin Parçalar"));
+  await page.keyboard.press("Escape");
+  await go("/pc-toplama/?cpu=yok-boyle-islemci&gpu=geforce-rtx-4060");
+  await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce RTX 4060"));
+  await expectVisible(page.locator("[data-slot=cpu]").getByText("Seçilmedi"));
 });
 
 await step("Ana sayfa hızlı filtreleri ilanları süzer", async () => {
@@ -864,7 +906,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/pc-toplama/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

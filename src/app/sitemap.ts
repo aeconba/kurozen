@@ -6,7 +6,7 @@ import { site } from "@/lib/site-config";
 
 export const dynamic = "force-static";
 
-const pages = ["/", "/ilanlar/", "/sistemini-sat/", "/takas/", "/sistem-topla/", "/parca-talebi/", "/hakkimizda/", "/garanti/", "/iletisim/", "/yasal/"];
+const pages = ["/", "/ilanlar/", "/sistemini-sat/", "/takas/", "/sistem-topla/", "/pc-toplama/", "/parca-talebi/", "/hakkimizda/", "/garanti/", "/iletisim/", "/yasal/"];
 
 /** The live sitemap (the server adds every published listing and blog post); the demo build lists "Demo hakkında" instead of the blog. */
 export const sitemapPaths = (live: boolean) => [

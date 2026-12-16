@@ -36,6 +36,7 @@ const Summary = ({ build }: { build: BuildRequest }) => {
   const rows: Array<[string, string]> = [
     ["Kullanım", buildUsageLabels[build.usage]],
     ["Oyunlar / programlar", build.apps],
+    ["Sihirbazda seçilen parçalar", (build.parts ?? []).map((part) => part.name).join("\n")],
     ["Ek istekler", extras],
     ["Not", build.note],
   ];

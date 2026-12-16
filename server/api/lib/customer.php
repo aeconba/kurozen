@@ -192,7 +192,7 @@ function delete_customer(array $customer): void
     $pdo->beginTransaction();
     try {
         // Reviews, blog comments and likes are the customer's own: they go with the account.
-        $pdo->prepare("DELETE FROM records WHERE kind IN ('review', 'post-comment', 'post-like') AND owner = ?")->execute([$owner]);
+        $pdo->prepare("DELETE FROM records WHERE kind IN ('review', 'post-comment', 'post-like', 'pc-build') AND owner = ?")->execute([$owner]);
         $rows = $pdo->prepare('SELECT * FROM records WHERE owner = ? FOR UPDATE');
         $rows->execute([$owner]);
         foreach ($rows->fetchAll() as $row) {
