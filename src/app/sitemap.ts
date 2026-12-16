@@ -8,11 +8,11 @@ export const dynamic = "force-static";
 
 const pages = ["/", "/ilanlar/", "/sistemini-sat/", "/takas/", "/sistem-topla/", "/parca-talebi/", "/hakkimizda/", "/garanti/", "/iletisim/", "/yasal/"];
 
-/** The live sitemap (the server adds every published listing); the demo build also lists its "Demo hakkında" page. */
+/** The live sitemap (the server adds every published listing and blog post); the demo build lists "Demo hakkında" instead of the blog. */
 export const sitemapPaths = (live: boolean) => [
   ...pages,
   ...seoCategories.map((page) => `/ikinci-el/${page.category}/`),
-  ...(live ? [] : ["/demo-hakkinda/"]),
+  ...(live ? ["/blog/"] : ["/demo-hakkinda/"]),
   ...legalDocs.map((doc) => `/yasal/${doc.slug}/`),
 ];
 

@@ -29,6 +29,7 @@ require __DIR__ . '/lib/reviews.php';
 require __DIR__ . '/lib/pricing.php';
 require __DIR__ . '/lib/costs.php';
 require __DIR__ . '/lib/security.php';
+require __DIR__ . '/lib/blog.php';
 
 $routes = [
     'GET' => [
@@ -43,6 +44,10 @@ $routes = [
         'admin/issues' => 'admin_issues',
         'admin/reviews' => 'admin_reviews',
         'reviews/public' => 'reviews_public',
+        'blog/list' => 'blog_list',
+        'blog/post' => 'blog_post',
+        'admin/posts' => 'admin_posts',
+        'admin/blog-comments' => 'admin_blog_comments',
         'valuation' => 'valuation',
         'users/list' => 'users_list',
         'messages/conversations' => 'messages_conversations',
@@ -108,6 +113,11 @@ $routes = [
         'customer/issue' => 'customer_issue',
         'customer/review' => 'customer_review',
         'admin/review' => 'admin_review_save',
+        'blog/like' => 'blog_like',
+        'blog/comment' => 'blog_comment',
+        'admin/post' => 'admin_post_save',
+        'admin/post-delete' => 'admin_post_delete',
+        'admin/blog-comment' => 'admin_blog_comment',
         'admin/issue' => 'admin_issue_save',
         'admin/run-jobs' => 'admin_run_jobs',
         'customer/logout' => 'customer_logout',

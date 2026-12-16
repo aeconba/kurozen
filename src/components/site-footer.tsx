@@ -2,6 +2,7 @@ import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { InstagramIcon } from "@/components/icons";
 import { legalDocs } from "@/content/legal-index";
+import { serverMode } from "@/lib/api";
 import { categoryGroups } from "@/lib/labels";
 import { seoCategory } from "@/lib/seo-pages";
 import { site } from "@/lib/site-config";
@@ -57,6 +58,7 @@ const columns = [
     title: "Kurumsal",
     links: [
       { href: "/hakkimizda/", label: "Hakkımızda" },
+      ...(serverMode ? [{ href: "/blog/", label: "Blog" }] : []),
       { href: "/garanti/", label: "Garanti" },
       { href: "/iletisim/", label: "İletişim" },
       { href: "/iletisim/#isletme-bilgileri", label: "İşletme Bilgileri" },

@@ -479,6 +479,15 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - Açık / koyu tema (ilk ziyarette cihaz ayarı, sonra tercih hatırlanır), klavye ile tam kullanım, ekran okuyucu
   etiketleri, mobil uyum, sayfa başlıkları / açıklamaları, `sitemap.xml`, `robots.txt`, Open Graph görseli.
 
+### Blog
+
+Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yayımlanır. Editörde bölüm başlığı, kalın/eğik, liste, alıntı, bağlantı ve görsel düğmeleri ile önizleme var; kapak görseli ve kısa özet eklenebilir. İlk açılışta 4 hazır rehber **taslak** olarak gelir: okuyup düzenledikten sonra sen yayımlarsın, kendiliğinden hiçbiri yayına çıkmaz.
+
+- Yayımlanan yazılar `kurozen.tr/blog/<adres>/` altında açılır, site haritasına girer ve Google için başlık, açıklama ve `BlogPosting` yapısal verisi taşır. Taslak ya da kaldırılan yazının adresi 404 verir.
+- Hesabıyla giriş yapan müşteri yazıyı beğenir ve yorum yazar. Yorumlar **onayından sonra** görünür (Blog → Yorumlar). Bildirim merkezinde "Blog: onay bekleyen yorum" açıksa yeni yorumda e-posta gelir.
+- Hesap silinince o müşterinin yorumları ve beğenileri de silinir.
+- Blog yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
+
 ## Arama motorları (SEO) ve Google Haritalar
 
 - **Tek adres:** `.htaccess`, `www.kurozen.tr` ve `http://` isteklerini tek 301 ile `https://kurozen.tr`'ye taşır

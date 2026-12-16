@@ -9,6 +9,8 @@ describe("sitemap", () => {
     expect(live).not.toContain("/demo-hakkinda/");
     expect(sitemapPaths(false)).toContain("/demo-hakkinda/");
     expect(live).toContain("/takas/");
+    expect(live).toContain("/blog/");
+    expect(sitemapPaths(false)).not.toContain("/blog/");
     for (const page of seoCategories) expect(live).toContain(`/ikinci-el/${page.category}/`);
     expect(new Set(live).size).toBe(live.length);
   });

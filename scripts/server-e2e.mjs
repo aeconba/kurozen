@@ -853,6 +853,85 @@ await step("Ön değerleme: 5 kabul edilmiş alıştan sonra teklif formunda ara
   await shotBoth(admin.page, "panel-fiyat-verisi", data);
 });
 
+await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Blog, hesaplı müşteri beğenir ve yorum yapar, yorum onaydan sonra görünür", async () => {
+  const BLOG_TITLE = "Sunucu Testi Blog Yazısı";
+  const { page, go } = admin;
+  await go("/yonetim/blog/");
+  await visible(page.getByRole("heading", { name: "Blog", exact: true }));
+  // The four ready guides arrive as drafts on the first visit; nothing is published on its own.
+  await visible(page.getByText("Ekran kartı", { exact: false }));
+  if ((await page.getByText("Taslak", { exact: true }).count()) < 4) throw new Error("hazır taslaklar listede yok");
+  await shotBoth(page, "panel-blog");
+  await page.getByRole("link", { name: "Yeni Yazı" }).click();
+  await page.waitForURL(/\/yonetim\/blog\/yazi\//);
+  await page.getByRole("textbox", { name: "Başlık", exact: true }).fill(BLOG_TITLE);
+  await page.getByLabel("Yazı", { exact: true }).fill("## İlk bölüm\n\nBu yazı **sunucu testinde** yazıldı.\n\n- birinci madde\n- ikinci madde");
+  await page.locator("input[type=file][aria-label='Kapak görseli seç']").setInputFiles(photo);
+  await page.getByLabel("Görsel açıklaması").fill("Test kapak görseli");
+  await page.getByRole("tab", { name: "Önizleme" }).click();
+  await visible(page.getByRole("heading", { name: "İlk Bölüm" }).or(page.getByRole("heading", { name: "İlk bölüm" })));
+  await shotBoth(page, "panel-blog-editor");
+  await page.getByRole("button", { name: "Yayımla" }).click();
+  await visible(page.getByText("Yazı yayımlandı"));
+  await visible(page.getByText("Yayında", { exact: true }));
+
+  // Desktop header: Blog is a top-level button.
+  await visitor.page.setViewportSize({ width: 1280, height: 900 });
+  await visitor.go("/");
+  const desktopNav = visitor.page.getByRole("navigation", { name: "Ana menü" });
+  await visible(desktopNav.getByRole("link", { name: "Blog", exact: true }));
+  await desktopNav.getByRole("link", { name: "Blog", exact: true }).click();
+  await visitor.page.waitForURL(/\/blog\/$/);
+  const card = visitor.page.getByRole("link", { name: new RegExp(BLOG_TITLE) }).first();
+  await visible(card);
+  if (!(await imagesLoaded(visitor.page, "main"))) throw new Error("blog listesinde kapak görseli yüklenmedi");
+  await shotBoth(visitor.page, "blog-liste");
+  await card.click();
+  await visitor.page.waitForURL(/\/blog\/sunucu-testi-blog-yazisi\/$/);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: BLOG_TITLE }));
+  await visible(visitor.page.getByText("sunucu testinde"));
+  await visible(visitor.page.getByRole("link", { name: /Beğenmek için giriş yap/ }));
+  await visible(visitor.page.getByText("Yorum yazmak için Kurozen hesabınla giriş yap."));
+  const title = await visitor.page.title();
+  if (!title.startsWith(BLOG_TITLE)) throw new Error(`yazı sayfası başlığı: ${title}`);
+
+  // Mobile menu: Blog is listed too.
+  const phone = await open({ width: 390, height: 844 });
+  await phone.go("/");
+  await phone.page.getByRole("button", { name: "Menüyü aç" }).click();
+  const mobileNav = phone.page.getByRole("navigation", { name: "Mobil menü" });
+  await visible(mobileNav.getByRole("link", { name: "Blog", exact: true }));
+  if (SHOTS) await phone.page.screenshot({ path: `${SHOTS}/menu-blog-telefon.png` });
+  await mobileNav.getByRole("link", { name: "Blog", exact: true }).click();
+  await phone.page.waitForURL(/\/blog\/$/);
+  await phone.context.close();
+
+  // A signed-in customer likes and comments.
+  await seller.go("/blog/sunucu-testi-blog-yazisi/");
+  await seller.page.getByRole("button", { name: /^Beğen/ }).click();
+  await visible(seller.page.getByRole("button", { name: /Beğendin/ }));
+  await seller.page.getByLabel(/Yorumun/).fill("Çok faydalı bir yazı olmuş, teşekkürler.");
+  await seller.page.getByRole("button", { name: /Yorumu gönder/i }).click();
+  const comments = seller.page.locator("section[aria-labelledby='yorumlar']");
+  await visible(comments.getByText("Çok faydalı bir yazı olmuş"));
+  await visible(comments.getByText("Onay bekliyor"));
+  await shotBoth(seller.page, "blog-yazi");
+
+  await visitor.go("/blog/sunucu-testi-blog-yazisi/");
+  await visible(visitor.page.getByRole("heading", { level: 1, name: BLOG_TITLE }));
+  if (await visitor.page.getByText("Çok faydalı bir yazı olmuş").count()) throw new Error("onaysız yorum ziyaretçiye görünüyor");
+
+  await go("/yonetim/blog/?sekme=yorumlar");
+  const row = page.locator("article", { hasText: "Çok faydalı bir yazı olmuş" });
+  await visible(row.getByText(BLOG_TITLE));
+  await row.getByRole("button", { name: "Yayımla" }).click();
+  await visible(page.getByText("Yorum yayımlandı"));
+
+  await visitor.go("/blog/sunucu-testi-blog-yazisi/");
+  await visible(visitor.page.getByText("Çok faydalı bir yazı olmuş"));
+  await visible(visitor.page.getByText("Satıcı K."));
+});
+
 await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {
   const GONE = "silinecek@ornek.com";
   const { context, page, go } = await open({ width: 390, height: 844 });

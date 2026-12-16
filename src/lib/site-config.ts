@@ -37,7 +37,7 @@ export const site = {
   },
 } as const;
 
-export type NavItem = { href: string; label: string; description?: string };
+export type NavItem = { href: string; label: string; description?: string; serverOnly?: boolean };
 
 /**
  * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists both.
@@ -48,6 +48,7 @@ export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
     { href: "/ilanlar/", label: "İlanlar" },
     { href: "/sistem-topla/", label: "Sistem Topla" },
     { href: "/takas/", label: "PC Takas" },
+    { href: "/blog/", label: "Blog", serverOnly: true },
   ],
   more: [
     { href: "/parca-talebi/", label: "Parça Talebi", description: "Aradığın parçayı bulunca haber verelim" },

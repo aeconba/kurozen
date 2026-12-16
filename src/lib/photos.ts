@@ -139,3 +139,9 @@ export const uploadOfferPhotos = async (photos: Photo[]) => {
   }
   return result;
 };
+
+/** Admin: shrinks a picked file and uploads it as a public photo (blog covers and pictures in a post). */
+export const uploadPublicPhoto = async (file: File, alt: string): Promise<{ kind: "server"; id: string; alt: string }> => {
+  const { id } = await uploadBlob(await downscale(file), "listing");
+  return { kind: "server", id, alt };
+};

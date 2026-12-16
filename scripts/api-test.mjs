@@ -621,12 +621,12 @@ check("yeniden şifre girmek kod tahminini sıfırlamaz (hesap kilitlenir)", cod
   const initial = await ali.call("admin/settings");
   check(
     "ayarlar olay listesini varsayılanlarla verir",
-    initial.status === 200 && initial.data.events.length === 26 && initial.data.events.some((e) => e.key === "build-ready" && e.sms && e.mail) && initial.data.events.some((e) => e.key === "visit-proposed" && e.sms && e.mail)
+    initial.status === 200 && initial.data.events.length === 27 && initial.data.events.some((e) => e.key === "build-ready" && e.sms && e.mail) && initial.data.events.some((e) => e.key === "visit-proposed" && e.sms && e.mail)
       && initial.data.events.some((e) => e.key === "alert-sold" && !e.sms && e.mail) && initial.data.events.some((e) => e.key === "price-drop" && e.sms && e.mail)
       && initial.data.events.find((e) => e.key === "offer-received")?.sms === false && initial.data.events.find((e) => e.key === "offer-price")?.sms === true
       && initial.data.events.find((e) => e.key === "admin-new-offer")?.audience === "admin"
       && ["issue-received", "issue-update", "sale-thanks", "sale-followup"].every((key) => initial.data.events.some((e) => e.key === key && e.audience === "customer" && !e.sms && e.mail))
-      && initial.data.events.find((e) => e.key === "admin-new-issue")?.audience === "admin",
+      && initial.data.events.find((e) => e.key === "admin-new-issue")?.audience === "admin" && initial.data.events.find((e) => e.key === "admin-blog-comment")?.audience === "admin",
     JSON.stringify(initial.data?.events?.[0]),
   );
   check("ayarlarda SMS ve e-posta durumu var", typeof initial.data?.sms?.configured === "boolean" && typeof initial.data?.mail?.configured === "boolean" && Array.isArray(initial.data?.log));

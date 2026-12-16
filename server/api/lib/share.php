@@ -161,6 +161,104 @@ function share_listing_page(string $staticFile): never
     exit;
 }
 
+/* ------------------------------- Blog posts ------------------------------- */
+
+/** The published post with this slug, or null (drafts and unknown slugs look the same). */
+function share_post(string $slug): ?array
+{
+    if (!preg_match('/^[a-z0-9-]{1,80}$/', $slug)) {
+        return null;
+    }
+    $stmt = db()->prepare("SELECT data FROM records WHERE kind = 'post' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.slug')) = ? LIMIT 1");
+    $stmt->execute([$slug]);
+    $post = json_decode((string) ($stmt->fetchColumn() ?: ''), true);
+    return is_array($post) && ($post['status'] ?? '') === 'yayinda' ? $post : null;
+}
+
+/** Replaces the static page's generic title, description, social and canonical tags with $tags. */
+function share_head(string $html, string $tags): string
+{
+    $patterns = [
+        '#<title>.*?</title>#s',
+        '#<meta (?:name|property)="(?:description|robots|og:[^"]*|twitter:[^"]*|product:[^"]*|article:[^"]*)"[^>]*/?>#',
+        '#<link rel="canonical"[^>]*/?>#',
+    ];
+    $head = preg_replace($patterns, '', $html, -1) ?? $html;
+    return preg_replace('#</head>#', $tags . '</head>', $head, 1) ?? $html;
+}
+
+/**
+ * /blog/<slug>/: the static post page with this post's title, description, cover and BlogPosting data in its head.
+ * An unknown slug or a draft gets the page with a 404 and noindex; the page itself then says it was not found.
+ */
+function share_post_page(string $staticFile, string $slug): never
+{
+    $html = is_file($staticFile) ? (string) file_get_contents($staticFile) : '';
+    if ($html === '') {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    try {
+        $post = share_post($slug);
+    } catch (Throwable) {
+        $post = null;
+    }
+    if ($post === null) {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        echo share_head($html, '<title>Yazı bulunamadı · Kurozen Gear</title><meta name="robots" content="noindex"/>');
+        exit;
+    }
+    header('Cache-Control: public, max-age=300');
+    $title = share_text($post['title'] ?? '', 120);
+    $plain = share_text(preg_replace(['/!\[[^\]]*\]\([^)]*\)/', '/\[([^\]]+)\]\([^)]*\)/', '/[#*>]+/'], ['', '$1', ''], (string) ($post['body'] ?? '')) ?? '', 5000);
+    $description = share_text(($post['excerpt'] ?? '') !== '' ? $post['excerpt'] : $plain, 200);
+    $url = SITE_URL . '/blog/' . $post['slug'] . '/';
+    $coverId = is_array($post['cover'] ?? null) && is_string($post['cover']['id'] ?? null) ? $post['cover']['id'] : null;
+    $image = $coverId !== null ? SITE_URL . '/api/?r=photos/get&id=' . rawurlencode($coverId) : SITE_URL . '/og-image.png';
+    $published = (string) ($post['publishedAt'] ?? $post['createdAt'] ?? '');
+    $modified = (string) ($post['updatedAt'] ?? $published);
+    $meta = [
+        ['name', 'description', $description],
+        ['property', 'og:type', 'article'],
+        ['property', 'og:title', $title],
+        ['property', 'og:description', $description],
+        ['property', 'og:url', $url],
+        ['property', 'og:site_name', 'Kurozen Gear'],
+        ['property', 'og:locale', 'tr_TR'],
+        ['property', 'og:image', $image],
+        ['property', 'article:published_time', $published],
+        ['property', 'article:modified_time', $modified],
+        ['name', 'twitter:card', 'summary_large_image'],
+        ['name', 'twitter:title', $title],
+        ['name', 'twitter:description', $description],
+        ['name', 'twitter:image', $image],
+    ];
+    $tags = '<title>' . share_attr("$title · Kurozen Gear") . '</title><link rel="canonical" href="' . share_attr($url) . '"/>';
+    foreach ($meta as [$key, $name, $content]) {
+        $tags .= '<meta ' . $key . '="' . $name . '" content="' . share_attr($content) . '"/>';
+    }
+    $schema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'BlogPosting',
+        'headline' => $title,
+        'description' => $description,
+        'image' => $image,
+        'datePublished' => $published,
+        'dateModified' => $modified,
+        'mainEntityOfPage' => $url,
+        'articleBody' => $plain,
+        'author' => ['@type' => 'Organization', 'name' => 'Kurozen Gear', 'url' => SITE_URL . '/'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Kurozen Gear', 'logo' => ['@type' => 'ImageObject', 'url' => SITE_URL . '/icon-512.png']],
+    ];
+    $tags .= '<script type="application/ld+json">'
+        . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+        . '</script>';
+    echo share_head($html, $tags);
+    exit;
+}
+
 /* -------------------------------- Sitemap -------------------------------- */
 
 /** sitemap.xml: the static pages from the built file plus every published listing. */
@@ -184,6 +282,21 @@ function share_sitemap(string $staticFile): never
         $entries .= '<url><loc>' . share_attr(SITE_URL . '/ilan/?id=' . rawurlencode((string) $row['id'])) . '</loc>'
             . (preg_match('/^\d{4}-\d{2}-\d{2}$/', $modified) ? "<lastmod>$modified</lastmod>" : '')
             . '<changefreq>weekly</changefreq><priority>0.8</priority></url>';
+    }
+    try {
+        $posts = db()->query("SELECT data FROM records WHERE kind = 'post' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'yayinda'")->fetchAll();
+    } catch (Throwable) {
+        $posts = [];
+    }
+    foreach ($posts as $row) {
+        $post = json_decode((string) $row['data'], true);
+        if (!is_array($post) || !preg_match('/^[a-z0-9-]{1,80}$/', (string) ($post['slug'] ?? ''))) {
+            continue;
+        }
+        $modified = substr((string) ($post['updatedAt'] ?? ''), 0, 10);
+        $entries .= '<url><loc>' . share_attr(SITE_URL . '/blog/' . $post['slug'] . '/') . '</loc>'
+            . (preg_match('/^\d{4}-\d{2}-\d{2}$/', $modified) ? "<lastmod>$modified</lastmod>" : '')
+            . '<changefreq>monthly</changefreq><priority>0.7</priority></url>';
     }
     if ($static !== '' && str_contains($static, '</urlset>')) {
         echo str_replace('</urlset>', $entries . '</urlset>', $static);

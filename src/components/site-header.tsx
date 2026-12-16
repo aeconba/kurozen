@@ -5,7 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFavorites, useSession } from "@/lib/client-store";
-import { nav, type NavItem } from "@/lib/site-config";
+import { serverMode } from "@/lib/api";
+import { nav as allNav, type NavItem } from "@/lib/site-config";
+
+/** Pages that only exist on the live site (the blog) are left out of the demo build's menus. */
+const nav = {
+  primary: allNav.primary.filter((item) => serverMode || !item.serverOnly),
+  more: allNav.more.filter((item) => serverMode || !item.serverOnly),
+};
 import { Logo } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 import { ButtonLink, IconButton } from "./ui/button";

@@ -20,6 +20,9 @@ ErrorDocument 404 /404.html
   RewriteCond %{QUERY_STRING} (^|&)id=[A-Za-z0-9_-]+(&|$)
   RewriteRule ^ilan/?$ /api/share.php [L,QSA]
   RewriteRule ^sitemap\.xml$ /api/share.php?page=sitemap [L]
+  # Blog yazısı: /blog/<adres>/ adresi yazının başlığı, açıklaması ve kapağıyla açılır.
+  RewriteCond %{REQUEST_URI} !^/blog/yazi/?$
+  RewriteRule ^blog/([a-z0-9-]{1,80})/?$ /api/share.php?page=post&slug=$1 [L]
 </IfModule>
 
 <IfModule mod_headers.c>
