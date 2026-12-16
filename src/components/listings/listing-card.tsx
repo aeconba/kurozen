@@ -18,13 +18,17 @@ export const ListingCard = ({
   listing,
   headingLevel = "h3",
   compact = false,
+  showcase = false,
 }: {
   listing: Listing;
   headingLevel?: "h2" | "h3";
   /** Two cards side by side on a phone: smaller text, no spec table. */
   compact?: boolean;
+  /** Son Satılanlar: a sold item shown as a sale, in full colour and with its price as it sold. */
+  showcase?: boolean;
 }) => {
   const sold = listing.status === "satildi";
+  const dimmed = sold && !showcase;
   const Heading = headingLevel;
   const keySpecs = listing.specs.slice(0, 2);
   const { favorites } = useListingStat(listing.id);
@@ -36,7 +40,7 @@ export const ListingCard = ({
           photo={listing.photos[0]}
           className="bg-[#0d0d0e]"
           fallback={<CategoryPlaceholder category={listing.category} className={compact ? "[&>span]:hidden" : undefined} />}
-          imgClassName={cn("transition-transform duration-500 ease-out group-hover:scale-[1.04]", sold && "grayscale opacity-60")}
+          imgClassName={cn("transition-transform duration-500 ease-out group-hover:scale-[1.04]", dimmed && "grayscale opacity-60")}
         />
         <div className={cn("absolute flex flex-wrap gap-1.5", compact ? "left-2 top-2" : "left-3 top-3")}>
           {listing.isSample && <SampleBadge />}
@@ -92,7 +96,7 @@ export const ListingCard = ({
         <div className={cn("mt-auto flex items-end justify-between gap-3", compact ? "pt-2" : "pt-5")}>
           <div className="min-w-0">
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className={cn("font-display font-bold tabular-nums", compact ? "text-base" : "text-xl", sold && "text-subtle line-through decoration-1")}>
+              <span className={cn("font-display font-bold tabular-nums", compact ? "text-base" : "text-xl", dimmed && "text-subtle line-through decoration-1")}>
                 {formatPrice(listing.price)}
               </span>
               <PreviousPrice listing={listing} className={compact ? "text-xs" : "text-sm"} />

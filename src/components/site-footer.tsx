@@ -20,10 +20,12 @@ const columns = [
     title: "Alışveriş",
     links: [
       { href: "/ilanlar/", label: "Tüm İlanlar" },
+      { href: "/butceye-gore/", label: "Bütçeye Göre" },
       ...categoryGroups
         .filter((group) => group.id !== "diger")
         .map((group) => ({ href: `/ilanlar/?grup=${group.id}`, label: titleCase(group.label) })),
       { href: "/favoriler/", label: "Favorilerim" },
+      { href: "/son-satilanlar/", label: "Son Satılanlar" },
     ],
   },
   {

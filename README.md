@@ -498,6 +498,12 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 - Hesabıyla giren müşteri sistemi **Hesabım → Kayıtlı Sistemlerim**'e kaydeder (en fazla 20). "Bu Sistemi Talep Et" seçilen parçalarla birlikte **Sistem Talepleri**'ne düşer; panelde "Sihirbazda Seçilen Parçalar" ve "Sihirbazda aç" bağlantısı görünür.
 - Hesap silinince kayıtlı sistemler de silinir. Hesaba kaydetme ve panel kısmı yalnızca sunucu sürümünde çalışır; demoda sihirbazın kendisi açıktır.
 
+### Bütçeye Göre, Görmeye Gel, Son Satılanlar
+
+- **Bütçeye Göre** (`/butceye-gore/`): ziyaretçi bütçesini ve türü (masaüstü / dizüstü) seçer; yayındaki hazır sistem ve dizüstü ilanlarından bütçeye uyanlar, en fazla %15 üstündekiler ayrıca listelenir. "Oyun için" seçilirse ilandaki ekran kartı alanı sihirbaz kataloğuyla eşleştirilip güçlü olan öne alınır; işlemci de eşleşirse "Tahmini FPS'i gör" bağlantısı çıkar. Uygun ilan yoksa "Bu Bütçeyle Sistem Toplayalım" bütçe dolu olarak Sistem Topla formunu açar.
+- **Görmeye Gel**: Ayarlar → Buluşma'da gün ve saat seçiliyse ilan sayfasında görünür; ilgi formunu zaman seçimi açık hâlde açar. Talep panelde İlgi Bildirimleri'ne düşer, onay akışı aynıdır.
+- **Son Satılanlar** (`/son-satilanlar/`): satıldı olarak işaretlenen gerçek ilanlar, satış günüyle, en yeni önce (en fazla 24). Örnek ilanlar burada gösterilmez.
+
 ## Arama motorları (SEO) ve Google Haritalar
 
 - **Tek adres:** `.htaccess`, `www.kurozen.tr` ve `http://` isteklerini tek 301 ile `https://kurozen.tr`'ye taşır

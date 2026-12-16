@@ -61,7 +61,8 @@ const AccountLinks = ({ className, prominent }: { className?: string; prominent?
         <LogIn className="size-4" aria-hidden />
         Giriş yap
       </ButtonLink>
-      <ButtonLink href="/kayit/" variant="secondary" size={prominent ? "md" : "sm"} className={className}>
+      {/* In the bar only where it fits; the sign-in page and the mobile menu link to it too. */}
+      <ButtonLink href="/kayit/" variant="secondary" size={prominent ? "md" : "sm"} className={prominent ? className : "hidden min-[1400px]:inline-flex"}>
         <UserPlus className="size-4" aria-hidden />
         Kayıt ol
       </ButtonLink>
@@ -108,7 +109,7 @@ const MoreMenu = ({ pathname }: { pathname: string }) => {
         aria-controls="daha-fazla-menu"
         onClick={() => setOpen((value) => !value)}
         className={cn(
-          "relative inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+          "relative inline-flex items-center gap-1 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
           active || open ? "text-fg" : "text-muted hover:text-fg",
           active && "after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:bg-fg",
         )}
@@ -179,7 +180,7 @@ export const SiteHeader = () => {
           <Logo label="" />
         </Link>
 
-        <nav aria-label="Ana menü" className="ml-6 hidden lg:block">
+        <nav aria-label="Ana menü" className="ml-4 hidden xl:block">
           <ul className="flex items-center gap-1">
             {nav.primary.map((item) => (
               <li key={item.href}>
@@ -187,7 +188,7 @@ export const SiteHeader = () => {
                   href={item.href}
                   aria-current={isActive(pathname, item.href) ? "page" : undefined}
                   className={cn(
-                    "relative rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "relative whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
                     isActive(pathname, item.href)
                       ? "text-fg after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:bg-fg"
                       : "text-muted hover:text-fg",
@@ -215,14 +216,14 @@ export const SiteHeader = () => {
             aria-expanded={menuOpen}
             aria-controls="mobil-menu"
             onClick={() => setMenuOpen((open) => !open)}
-            className="lg:hidden"
+            className="xl:hidden"
           >
             {menuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </IconButton>
         </div>
       </div>
 
-      <div id="mobil-menu" hidden={!menuOpen} className="border-t border-line bg-canvas lg:hidden">
+      <div id="mobil-menu" hidden={!menuOpen} className="border-t border-line bg-canvas xl:hidden">
         <nav aria-label="Mobil menü" className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           <ul className="flex flex-col">
             <MobileLink item={{ href: "/", label: "Ana Sayfa" }} pathname={pathname} />

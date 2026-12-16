@@ -3,6 +3,8 @@
  * these conjunctions when they are not the first word. The rest of each word is left as written (PC, RTX, iPhone).
  */
 const SMALL_WORDS = new Set(["ve", "ile", "veya", "ya", "da", "de", "ki", "için"]);
+/** The question particle and its personal / tense endings (mı, misin, muyuz, mıydı…) are written apart and stay small. */
+const QUESTION_PARTICLE = /^m[ıiuü](s[ıiuü]n|s[ıiuü]n[ıiuü]z|y[ıiuü]m|y[ıiuü]z|yd[ıiuü]|ym[ıiuü]ş)?$/u;
 
 const LETTER = /\p{L}/u;
 const LOWER = /\p{Ll}/u;
@@ -18,7 +20,7 @@ const capitaliseSegment = (segment: string, first: boolean): string => {
   // A word that already has a capital inside (iPhone, eSIM) is a name, one with a digit a code (v0.21, m.2): keep it.
   if (UPPER.test(rest) || DIGIT.test(segment)) return segment;
   const bare = segment.slice(start).replace(/[^\p{L}]+$/u, "").toLocaleLowerCase("tr");
-  if (!first && SMALL_WORDS.has(bare)) return segment;
+  if (!first && (SMALL_WORDS.has(bare) || QUESTION_PARTICLE.test(bare))) return segment;
   return segment.slice(0, start) + head.toLocaleUpperCase("tr") + rest;
 };
 

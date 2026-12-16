@@ -13,6 +13,12 @@ describe("titleCase", () => {
     expect(titleCase("Kargo ya da elden teslim için")).toBe("Kargo ya da Elden Teslim için");
   });
 
+  it("keeps the question particle small", () => {
+    expect(titleCase("Aradığını bulamadın mı?")).toBe("Aradığını Bulamadın mı?");
+    expect(titleCase("Hazır mısın?")).toBe("Hazır mısın?");
+    expect(titleCase("Takas var mı")).toBe("Takas Var mı");
+  });
+
   it("uses the Turkish dotted capital I", () => {
     expect(titleCase("ikinci el ilanlar")).toBe("İkinci El İlanlar");
   });

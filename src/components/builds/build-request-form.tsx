@@ -50,8 +50,10 @@ const validate = (values: Values): Errors => {
 
 const initialValues = (usage: BuildUsage | null): Values => {
   const session = typeof window === "undefined" ? null : getSession();
+  // "Bütçeye Göre" sends the visitor here with the budget they typed (?butce=25000).
+  const fromAddress = typeof window === "undefined" ? null : parsePrice(new URLSearchParams(window.location.search).get("butce") ?? "");
   return {
-    budget: "",
+    budget: fromAddress ? fromAddress.toLocaleString("tr-TR") : "",
     usage,
     apps: "",
     includeMonitor: false,

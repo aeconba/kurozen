@@ -52,6 +52,8 @@ export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
     { href: "/blog/", label: "Blog", serverOnly: true },
   ],
   more: [
+    { href: "/butceye-gore/", label: "Bütçeye Göre", description: "Bütçene uyan hazır sistemler" },
+    { href: "/son-satilanlar/", label: "Son Satılanlar", description: "Yeni sahiplerine ulaşanlar" },
     { href: "/parca-talebi/", label: "Parça Talebi", description: "Aradığın parçayı bulunca haber verelim" },
     { href: "/garanti/", label: "Garanti", description: "1 ay Kurozen garantisi ve başvuru" },
     { href: "/hakkimizda/", label: "Hakkımızda", description: "Kurozen Gear kimdir, nasıl çalışır" },

@@ -3,6 +3,7 @@
 import {
   ArrowLeftRight,
   ArrowRight,
+  CalendarClock,
   CalendarDays,
   Check,
   ChevronRight,
@@ -29,7 +30,7 @@ import { categoryLabel, conditionLabel, formatDate, formatPrice, listingExtraLab
 import { usePhone } from "@/lib/use-media";
 import { site } from "@/lib/site-config";
 import { whatsappLink } from "@/lib/contact-links";
-import { useSiteContact } from "@/lib/server-config";
+import { useMeeting, useSiteContact } from "@/lib/server-config";
 import { InstagramIcon } from "../icons";
 import { Badge, ListingStatusBadge, SampleBadge } from "../ui/badge";
 import { Button, ButtonAnchor, ButtonLink } from "../ui/button";
@@ -85,6 +86,8 @@ export const ListingDetail = () => {
   const stats = useListingStat(id);
   const listing = db?.listings.find((item) => item.id === id);
   const [interestOpen, setInterestOpen] = useState(false);
+  const [visitOpen, setVisitOpen] = useState(false);
+  const meeting = useMeeting();
   const [shareOpen, setShareOpen] = useState(false);
   const phone = usePhone();
   const listingId = listing?.id;
@@ -282,6 +285,12 @@ export const ListingDetail = () => {
                   <Button size="lg" className="w-full" onClick={() => setInterestOpen(true)}>
                     {reserved ? "Sıraya gir" : "İlgileniyorum"}
                   </Button>
+                  {meeting && listing.status === "yayinda" && (
+                    <Button size="lg" variant="secondary" className="w-full" onClick={() => setVisitOpen(true)}>
+                      <CalendarClock className="size-4" aria-hidden />
+                      Görmeye Gel
+                    </Button>
+                  )}
                   <div className={cn("grid gap-2.5", whatsapp && "grid-cols-2")}>
                     <ButtonAnchor href={site.instagram.dm} variant="secondary" className="w-full">
                       <InstagramIcon className="size-4" />
@@ -490,6 +499,7 @@ export const ListingDetail = () => {
 
       <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />
       {!sold && <InterestDialog listing={listing} open={interestOpen} onClose={() => setInterestOpen(false)} />}
+      {!sold && meeting && <InterestDialog listing={listing} open={visitOpen} onClose={() => setVisitOpen(false)} visit />}
     </div>
   );
 };

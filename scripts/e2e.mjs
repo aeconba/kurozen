@@ -100,9 +100,12 @@ await step("Başlıkta ayrı Giriş yap / Kayıt ol; giriş yalnızca e-posta is
   await page.waitForURL(/\/giris\//);
   await expectVisible(page.locator('[aria-current="step"]', { hasText: "E-posta" }));
   if (await page.getByLabel("Cep telefonu numaran").count()) throw new Error("giriş sayfası telefon istiyor");
+  // "Kayıt ol" sits in the bar on wide screens; narrower, the sign-in page and the mobile menu carry it.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await go("/");
-  await header.getByRole("link", { name: "Kayıt ol" }).first().click();
+  await header.getByRole("link", { name: "Kayıt ol" }).filter({ visible: true }).first().click();
   await page.waitForURL(/\/kayit\//);
+  await page.setViewportSize({ width: 1280, height: 900 });
 });
 
 await step("Kayıt: ad, e-posta, telefon; telefon için reklam/kod gitmez notu; ülke kodu", async () => {
@@ -818,11 +821,16 @@ await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her 
   await page.setViewportSize({ width: 1280, height: 900 });
   await go("/");
   const bar = page.getByRole("navigation", { name: "Ana menü" });
-  for (const name of ["İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas"]) await expectVisible(bar.getByRole("link", { name, exact: true }));
+  for (const name of ["İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas"]) {
+    const link = bar.getByRole("link", { name, exact: true });
+    await expectVisible(link);
+    // One line each: a wrapped menu item ("PC / Sihirbazı") means the bar is out of room.
+    if ((await link.boundingBox()).height > 40) throw new Error(`menü öğesi iki satıra kaydı: ${name}`);
+  }
   const more = bar.getByRole("button", { name: "Daha Fazla" });
   await more.click();
   const menu = page.locator("#daha-fazla-menu");
-  for (const name of ["Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) await expectVisible(menu.getByRole("link", { name: new RegExp(`^${name}`) }));
+  for (const name of ["Bütçeye Göre", "Son Satılanlar", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) await expectVisible(menu.getByRole("link", { name: new RegExp(`^${name}`) }));
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-desktop.png` });
   await page.keyboard.press("Escape");
   if (await menu.isVisible()) throw new Error("Daha Fazla menüsü Escape ile kapanmadı");
@@ -835,7 +843,7 @@ await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her 
   await go("/");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
   const mobile = page.getByRole("navigation", { name: "Mobil menü" });
-  for (const name of ["Ana Sayfa", "İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
+  for (const name of ["Ana Sayfa", "İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas", "Bütçeye Göre", "Son Satılanlar", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
     await expectVisible(mobile.getByRole("link", { name, exact: true }));
   }
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-mobile.png` });
@@ -884,6 +892,44 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   await expectVisible(page.locator("[data-slot=cpu]").getByText("Seçilmedi"));
 });
 
+await step("Bütçeye Göre: Daha Fazla menüsünden açılır, bütçeye uyanlar ve biraz üstündekiler, türe göre süzülür, boşsa sistem topla bütçeyle açılır", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  await page.getByRole("navigation", { name: "Ana menü" }).getByRole("button", { name: "Daha Fazla" }).click();
+  await page.locator("#daha-fazla-menu").getByRole("link", { name: /^Bütçeye Göre/ }).click();
+  await page.waitForURL(/\/butceye-gore\/$/);
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Bütçene Uyan Sistemi Bul" }));
+  await page.getByLabel("Bütçen (₺)").fill("30000");
+  await page.getByRole("button", { name: "Sistemleri Göster" }).click();
+  await page.waitForURL(/butce=30000/);
+  const fits = page.locator("section[aria-labelledby=butceye-uyanlar]");
+  await expectVisible(fits.getByRole("link", { name: "Ryzen 7 5800H + RTX 3060 oyun dizüstü" }));
+  if (await fits.getByRole("link", { name: /iPhone/ }).count()) throw new Error("telefon bütçe sonuçlarında");
+  const stretch = page.locator("section[aria-labelledby=biraz-ustunde]");
+  await expectVisible(stretch.getByRole("link", { name: /Ryzen 5 5600 \+ RTX 3060 12 GB oyun sistemi/ }));
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/butceye-gore.png`, fullPage: true });
+  await page.getByRole("radio", { name: "Masaüstü" }).click();
+  await page.waitForURL(/tur=masaustu/);
+  await expectVisible(page.getByText("Bu Bütçeye Uyan Sistem Şu An Yayında Yok"));
+  await page.getByRole("link", { name: "Bu Bütçeyle Sistem Toplayalım" }).click();
+  await page.waitForURL(/\/sistem-topla\/\?butce=30000/);
+  const budget = await page.getByLabel("Bütçen (₺)").inputValue();
+  if (budget !== "30.000") throw new Error(`sistem topla bütçesi: ${budget}`);
+});
+
+await step("Son Satılanlar: mobil menüden açılır; demoda örnek satış gösterilmez", async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go("/");
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  await page.getByRole("navigation", { name: "Mobil menü" }).getByRole("link", { name: "Son Satılanlar", exact: true }).click();
+  await page.waitForURL(/\/son-satilanlar\/$/);
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Yeni Sahiplerine Ulaşanlar" }));
+  await expectVisible(page.getByText("Henüz Satış Kaydı Yok").or(page.getByText(/tarihinde satıldı/)));
+  if (await page.getByRole("link", { name: "650 W 80+ Gold modüler güç kaynağı" }).count()) throw new Error("örnek satış vitrinde");
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/son-satilanlar.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
 await step("Ana sayfa hızlı filtreleri ilanları süzer", async () => {
   await go("/");
   const chips = page.getByRole("navigation", { name: "Hızlı filtreler" });
@@ -906,7 +952,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/pc-toplama/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/pc-toplama/", "/butceye-gore/", "/son-satilanlar/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

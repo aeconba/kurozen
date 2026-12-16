@@ -577,6 +577,18 @@ await step("Görme zamanı: ziyaretçi seçer, yönetici onaylar, Hesabım'da g�
     throw new Error("bölüm menüsünde İlgilendiğim ilanlar yok");
   }
   await shotBoth(page, "hesabim-ilgilerim", section);
+
+  // "Görmeye Gel" on the listing page: the same form, with the viewing times asked for from the start.
+  await visitor.go(`/ilan/?id=${listingId}`);
+  await visitor.page.getByRole("button", { name: "Görmeye Gel" }).click();
+  const visitDialog = visitor.page.getByRole("dialog", { name: "Görmeye Gel" });
+  if (!(await visitDialog.getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked())) throw new Error("Görmeye Gel penceresinde zaman seçimi kapalı");
+  await visible(visitDialog.getByRole("checkbox", { name: / · Akşam$/ }));
+  await shotBoth(visitor.page, "gormeye-gel", visitDialog);
+  await visitDialog.getByRole("button", { name: "Vazgeç" }).click();
+  await visitor.page.getByRole("button", { name: "İlgileniyorum" }).filter({ visible: true }).first().click();
+  if (await visitor.page.getByRole("dialog").getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked()) throw new Error("İlgileniyorum penceresinde zaman seçimi önceden işaretli");
+  await visitor.page.keyboard.press("Escape");
 });
 
 let buildLinkPath = "";
@@ -700,6 +712,18 @@ await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırıl�
   await visible(purchases.getByText(/Teslimi onayladın/));
   await visible(purchases.getByRole("link", { name: "Kontrol raporu" }));
   await shotBoth(buyer.page, "satin-aldiklarim", purchases);
+});
+
+await step("Son Satılanlar: Daha Fazla menüsünden açılır, satılan ilan satış günüyle görünür", async () => {
+  const { page, go } = visitor;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  await page.getByRole("navigation", { name: "Ana menü" }).getByRole("button", { name: "Daha Fazla" }).click();
+  await page.locator("#daha-fazla-menu").getByRole("link", { name: /^Son Satılanlar/ }).click();
+  await page.waitForURL(/\/son-satilanlar\/$/);
+  await visible(page.getByRole("link", { name: LISTING }));
+  await visible(page.getByText(/tarihinde satıldı/));
+  await shotBoth(page, "son-satilanlar");
 });
 
 await step("Maliyet ve Raporlar: yönetici maliyeti girer, raporda bu ayın cirosu ve brüt kârı görünür; maliyet sitede yok", async () => {
@@ -880,6 +904,10 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   await visitor.go("/");
   const desktopNav = visitor.page.getByRole("navigation", { name: "Ana menü" });
   await visible(desktopNav.getByRole("link", { name: "Blog", exact: true }));
+  // Signed out, with Blog in the bar too: every item still on one line.
+  for (const item of await desktopNav.getByRole("listitem").all()) {
+    if ((await item.boundingBox()).height > 44) throw new Error(`menü öğesi iki satıra kaydı: ${await item.innerText()}`);
+  }
   await desktopNav.getByRole("link", { name: "Blog", exact: true }).click();
   await visitor.page.waitForURL(/\/blog\/$/);
   const card = visitor.page.getByRole("link", { name: new RegExp(BLOG_TITLE) }).first();

@@ -4,30 +4,10 @@ import { Gamepad2 } from "lucide-react";
 import { useState } from "react";
 import { estimateFps, games, presetLabels, resolutions, type Preset, type Resolution, type Resolved } from "@/lib/pc-wizard";
 import { PhotoView } from "../photo";
-import { cn } from "../ui/cn";
+import { Segmented } from "../ui/segmented";
 
 const verdict = (fps: number) => (fps >= 100 ? "Çok akıcı" : fps >= 60 ? "Akıcı" : fps >= 30 ? "Oynanabilir" : "Zorlanır");
 const PRESETS: Preset[] = ["orta", "yuksek", "ultra"];
-
-const Segmented = <T extends string>({ label, options, value, onChange, text }: { label: string; options: T[]; value: T; onChange: (value: T) => void; text: (value: T) => string }) => (
-  <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-line p-0.5">
-    {options.map((option) => (
-      <button
-        key={option}
-        type="button"
-        role="radio"
-        aria-checked={value === option}
-        onClick={() => onChange(option)}
-        className={cn(
-          "h-8 rounded-md px-3 text-xs font-semibold transition-colors",
-          value === option ? "bg-inverse text-inverse-fg" : "text-muted hover:text-fg",
-        )}
-      >
-        {text(option)}
-      </button>
-    ))}
-  </div>
-);
 
 /** Estimated FPS per popular game. Name cards, or the panel's uploaded images; never the games' logos by default. */
 export const FpsGrid = ({ build, gameImages }: { build: Resolved; gameImages: Record<string, string> }) => {

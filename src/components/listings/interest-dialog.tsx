@@ -3,7 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { getSession, mutateDb, useSession } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { addInterest, newId } from "@/lib/domain";
@@ -33,7 +33,8 @@ const validate = (values: { name: string; phone: string; consent: boolean }): Er
   return errors;
 };
 
-export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; open: boolean; onClose: () => void }) => {
+/** `visit`: opened from "Görmeye Gel", so the viewing times are asked for from the start. */
+export const InterestDialog = ({ listing, open, onClose, visit = false }: { listing: Listing; open: boolean; onClose: () => void; visit?: boolean }) => {
   const [values, setValues] = useState(() => {
     const session = typeof window === "undefined" ? null : getSession();
     // Signed in: name and number come from the account and stay editable for this one request.
@@ -50,6 +51,9 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
   const meeting = useMeeting();
   const [wantsVisit, setWantsVisit] = useState(false);
   const [visitOptions, setVisitOptions] = useState<VisitTime[]>([]);
+  useEffect(() => {
+    if (open) setWantsVisit(visit);
+  }, [open, visit]);
   const visitError = meeting && wantsVisit && visitOptions.length === 0 ? "En az bir zaman işaretle ya da kutunun işaretini kaldır." : undefined;
 
   const set = <K extends keyof typeof values>(key: K, value: (typeof values)[K]) => {
@@ -138,7 +142,7 @@ export const InterestDialog = ({ listing, open, onClose }: { listing: Listing; o
   };
 
   return (
-    <Dialog open={open} onClose={close} title="İlgini bildir" description={listing.title}>
+    <Dialog open={open} onClose={close} title={visit ? "Görmeye gel" : "İlgini bildir"} description={listing.title}>
       {sent ? (
         <div className="flex flex-col items-start gap-4" role="status">
           <CheckCircle2 className="size-8 text-ok" aria-hidden />
