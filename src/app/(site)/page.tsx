@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mark } from "@/components/brand";
+import { HomeHero } from "@/components/home/home-hero";
 import { BuildPromo } from "@/components/builds/build-promo";
 import { CategoryLinks } from "@/components/listings/category-tiles";
 import { FeaturedListings } from "@/components/listings/featured-listings";
@@ -94,60 +94,6 @@ const principles = [
   },
 ];
 
-const heroFacts = [
-  { icon: MapPin, label: `${site.serviceArea} içi alım ve satış` },
-  { icon: Wallet, label: "Sitede ödeme alınmaz" },
-  { icon: ClipboardList, label: "Teklifin hesabında takip edilir" },
-];
-
-/** Always dark, whatever the theme: the brand's black field with the white mark and the slogan. */
-const Hero = () => (
-  <section aria-labelledby="hero-baslik" className="dark border-b border-line bg-canvas text-fg">
-    <Container className="grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-[1.45fr_1fr] lg:gap-16 lg:py-28">
-      <div className="animate-[rise-in_500ms_var(--ease-out-soft)_both]">
-        <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
-        <h1
-          id="hero-baslik"
-          className="mt-6 font-display text-[2.75rem] font-extrabold uppercase leading-[0.98] tracking-tight sm:text-6xl lg:text-[3.5rem] xl:text-[4rem]"
-        >
-          Sistemini Sat.
-          <br />
-          <span className="text-subtle">Parçanı Bul.</span>
-        </h1>
-        <p className="mt-7 max-w-lg text-lg leading-relaxed text-muted">
-          Kurozen Gear, {site.serviceArea}&rsquo;da ikinci el bilgisayar sistemleri ve parçaları alıp satar. Sistemini
-          bilgileri ve fotoğraflarıyla gönder, inceleyelim; ya da yayındaki ilanlara göz at.
-        </p>
-        <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-          <ButtonLink href="/sistemini-sat/" size="lg">
-            Sistemini Sat
-            <ArrowRight className="size-4" aria-hidden />
-          </ButtonLink>
-          <ButtonLink href="/ilanlar/" size="lg" variant="secondary">
-            İlanları Keşfet
-          </ButtonLink>
-        </div>
-      </div>
-      <figure className="flex animate-[rise-in_600ms_var(--ease-out-soft)_120ms_both] flex-col items-center gap-6 border-line py-4 sm:gap-8 lg:border-l lg:py-10 lg:pl-16">
-        <Mark tone="white" className="w-[52%] max-w-[300px] sm:w-[40%] lg:w-[78%]" />
-        <figcaption className="text-center font-display text-2xl font-normal sm:text-3xl">{site.slogan}</figcaption>
-      </figure>
-    </Container>
-    <div className="border-t border-line">
-      <Container>
-        <ul className="grid divide-y divide-line text-sm text-muted sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {heroFacts.map((fact) => (
-            <li key={fact.label} className="flex items-center gap-3 py-4 sm:justify-center sm:px-4 sm:first:justify-start sm:first:pl-0 sm:last:justify-end sm:last:pr-0">
-              <fact.icon className="size-4 shrink-0 text-fg" aria-hidden />
-              {fact.label}
-            </li>
-          ))}
-        </ul>
-      </Container>
-    </div>
-  </section>
-);
-
 /** One-tap shortcuts into the listings, each a ready-made filter of /ilanlar/. */
 const quickFilters = [
   { label: "Hazır Sistemler", href: "/ilanlar/?kategori=hazir-sistem" },
@@ -183,7 +129,7 @@ export default function HomePage() {
   return (
     <>
       <JsonLd data={organizationLd()} />
-      <Hero />
+      <HomeHero />
       <QuickFilters />
 
       <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">

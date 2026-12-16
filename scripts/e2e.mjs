@@ -807,9 +807,9 @@ await step("Sistem topla bağlantısı: ana sayfa, ilanlar, mobil menü", async 
     await page.waitForURL(/\/sistem-topla\/$/);
   };
   await go("/");
-  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla" }));
+  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla", exact: true }));
   await go("/ilanlar/");
-  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla" }));
+  await opens(page.locator("main").getByRole("link", { name: "Bana sistem topla", exact: true }));
   await page.setViewportSize({ width: 375, height: 800 });
   await go("/");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
@@ -928,6 +928,20 @@ await step("Son Satılanlar: mobil menüden açılır; demoda örnek satış gö
   if (await page.getByRole("link", { name: "650 W 80+ Gold modüler güç kaynağı" }).count()) throw new Error("örnek satış vitrinde");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/son-satilanlar.png`, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("Ana sayfa: arama kutusu ilanlarda arar, kısayol kartları açılır, canlı ilan sayısı görünür", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  const hero = page.locator("section[aria-labelledby=hero-baslik]");
+  await expectVisible(hero.getByText(/\d+ ilan yayında/));
+  await hero.getByRole("searchbox", { name: "Ne arıyorsun?" }).fill("RTX 3060");
+  await hero.getByRole("button", { name: "Ara" }).click();
+  await page.waitForURL(/\/ilanlar\/\?q=RTX\+3060/);
+  await expectVisible(page.getByRole("link", { name: /RTX 3060/ }));
+  await go("/");
+  await hero.getByRole("link", { name: /^Bütçeye Göre/ }).click();
+  await page.waitForURL(/\/butceye-gore\/$/);
 });
 
 await step("Ana sayfa hızlı filtreleri ilanları süzer", async () => {
