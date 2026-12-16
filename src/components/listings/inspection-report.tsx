@@ -43,6 +43,25 @@ export const inspectionCounts = (items: InspectionItem[]) => ({
   ok: items.filter((item) => item.result === "ok").length,
 });
 
+/** Short link to the report for the top of the buy box: "Kontrol Raporu · 8/8 sorunsuz". */
+export const ReportChip = ({ listing }: { listing: Listing }) => {
+  const report = listing.inspection;
+  if (!report || !hasReport(listing)) return null;
+  const { total, ok } = inspectionCounts(report.items);
+  return (
+    <a
+      href="#kontrol-raporu"
+      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-surface"
+    >
+      <ClipboardCheck className="size-3.5" aria-hidden />
+      Kontrol Raporu
+      <span className="font-normal text-muted tabular-nums">
+        · {ok}/{total} sorunsuz
+      </span>
+    </a>
+  );
+};
+
 /** The listing's Kurozen inspection report, as the admin wrote it. Nothing is shown when there is none. */
 export const InspectionReport = ({ listing }: { listing: Listing }) => {
   const report = listing.inspection;
@@ -52,9 +71,9 @@ export const InspectionReport = ({ listing }: { listing: Listing }) => {
     <section aria-labelledby="kontrol-raporu">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="kontrol-raporu" className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
+          <h2 id="kontrol-raporu" className="flex scroll-mt-24 items-center gap-2 font-display text-xl font-bold tracking-tight">
             <ClipboardCheck className="size-5" aria-hidden />
-            Kurozen kontrol raporu
+            Kurozen Kontrol Raporu
           </h2>
           <p className="mt-1 text-sm text-muted">
             Kontrol tarihi: {formatDate(report.checkedAt)} · Kontrol eden: {report.checkedBy}
@@ -76,7 +95,7 @@ export const InspectionReport = ({ listing }: { listing: Listing }) => {
       <InspectionItems items={report.items} className="mt-4" />
       {report.photos.length > 0 && (
         <div className="mt-6">
-          <h3 className="text-sm font-semibold">Test ekranları</h3>
+          <h3 className="text-sm font-semibold">Test Ekranları</h3>
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {report.photos.map((photo, index) => (
               <li key={index} className="overflow-hidden rounded-lg border border-line">

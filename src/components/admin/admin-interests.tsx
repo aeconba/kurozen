@@ -50,7 +50,7 @@ export const AdminInterests = () => {
   return (
     <>
       <AdminPageHeader
-        title="İlgi bildirimleri"
+        title="İlgi Bildirimleri"
         description="Ziyaretçilerin ilan sayfasından “İlgileniyorum” diyerek bıraktığı notlar. Dönüş yaptıklarını işaretle."
       />
       <InboxToolbar

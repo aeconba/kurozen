@@ -1,11 +1,11 @@
 "use client";
 
-import { Heart, LogIn, Menu, User, UserPlus, X } from "lucide-react";
+import { ChevronDown, Heart, LogIn, Menu, User, UserPlus, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFavorites, useSession } from "@/lib/client-store";
-import { nav } from "@/lib/site-config";
+import { nav, type NavItem } from "@/lib/site-config";
 import { Logo } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
 import { ButtonLink, IconButton } from "./ui/button";
@@ -62,6 +62,92 @@ const AccountLinks = ({ className, prominent }: { className?: string; prominent?
   );
 };
 
+/** "Daha Fazla": the menu items that do not fit the desktop bar. Closes on Escape, outside click and navigation. */
+const MoreMenu = ({ pathname }: { pathname: string }) => {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
+  const active = nav.more.some((item) => isActive(pathname, item.href));
+  return (
+    <div ref={box} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="daha-fazla-menu"
+        onClick={() => setOpen((value) => !value)}
+        className={cn(
+          "relative inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+          active || open ? "text-fg" : "text-muted hover:text-fg",
+          active && "after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:bg-fg",
+        )}
+      >
+        Daha Fazla
+        <ChevronDown className={cn("size-4 transition-transform duration-150", open && "rotate-180")} aria-hidden />
+      </button>
+      <div
+        id="daha-fazla-menu"
+        hidden={!open}
+        className="absolute left-0 top-full z-50 mt-3 w-72 rounded-xl border border-line bg-canvas p-1.5 shadow-lg"
+      >
+        <ul>
+          {nav.more.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={isActive(pathname, item.href) ? "page" : undefined}
+                className="block rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-surface focus-visible:bg-surface"
+              >
+                <span className="block text-sm font-semibold text-fg">{item.label}</span>
+                {item.description && <span className="mt-0.5 block text-xs text-muted">{item.description}</span>}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+const MobileLink = ({ item, pathname }: { item: NavItem; pathname: string }) => (
+  <li>
+    <Link
+      href={item.href}
+      aria-current={isActive(pathname, item.href) ? "page" : undefined}
+      className={cn(
+        "flex h-12 items-center border-b border-line font-display text-base font-semibold",
+        isActive(pathname, item.href) ? "text-fg" : "text-muted",
+      )}
+    >
+      {item.label}
+    </Link>
+  </li>
+);
+
 export const SiteHeader = () => {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -88,7 +174,7 @@ export const SiteHeader = () => {
 
         <nav aria-label="Ana menü" className="ml-6 hidden lg:block">
           <ul className="flex items-center gap-1">
-            {nav.map((item) => (
+            {nav.primary.map((item) => (
               <li key={item.href}>
                 <Link
                   href={item.href}
@@ -104,6 +190,9 @@ export const SiteHeader = () => {
                 </Link>
               </li>
             ))}
+            <li>
+              <MoreMenu pathname={pathname} />
+            </li>
           </ul>
         </nav>
 
@@ -112,7 +201,7 @@ export const SiteHeader = () => {
           <FavoritesLink />
           <AccountLinks className="hidden sm:inline-flex" />
           <ButtonLink href="/sistemini-sat/" size="sm" className="hidden md:inline-flex">
-            Sistemini sat
+            Sistemini Sat
           </ButtonLink>
           <IconButton
             label={menuOpen ? "Menüyü kapat" : "Menüyü aç"}
@@ -129,36 +218,20 @@ export const SiteHeader = () => {
       <div id="mobil-menu" hidden={!menuOpen} className="border-t border-line bg-canvas lg:hidden">
         <nav aria-label="Mobil menü" className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
           <ul className="flex flex-col">
-            {nav.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={isActive(pathname, item.href) ? "page" : undefined}
-                  className={cn(
-                    "flex h-12 items-center border-b border-line font-display text-base font-semibold",
-                    isActive(pathname, item.href) ? "text-fg" : "text-muted",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              </li>
+            <MobileLink item={{ href: "/", label: "Ana Sayfa" }} pathname={pathname} />
+            {nav.primary.map((item) => (
+              <MobileLink key={item.href} item={item} pathname={pathname} />
             ))}
-            <li>
-              <Link
-                href="/sistem-topla/"
-                aria-current={isActive(pathname, "/sistem-topla/") ? "page" : undefined}
-                className={cn(
-                  "flex h-12 items-center border-b border-line font-display text-base font-semibold",
-                  isActive(pathname, "/sistem-topla/") ? "text-fg" : "text-muted",
-                )}
-              >
-                Bana sistem topla
-              </Link>
-            </li>
+          </ul>
+          <p className="eyebrow mt-5">Daha Fazla</p>
+          <ul className="mt-1 flex flex-col">
+            {nav.more.map((item) => (
+              <MobileLink key={item.href} item={item} pathname={pathname} />
+            ))}
           </ul>
           <div className="flex flex-wrap gap-2 py-4">
             <ButtonLink href="/sistemini-sat/" className="w-full">
-              Sistemini sat
+              Sistemini Sat
             </ButtonLink>
             <AccountLinks prominent className="flex-1" />
           </div>

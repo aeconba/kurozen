@@ -32,7 +32,7 @@ export default function PartRequestPage() {
         </Suspense>
         <aside aria-labelledby="nasil-calisir" className="lg:pt-1">
           <h2 id="nasil-calisir" className="eyebrow">
-            Nasıl çalışır
+            Nasıl Çalışır
           </h2>
           <ol className="mt-4 flex flex-col gap-5">
             {steps.map((step) => (

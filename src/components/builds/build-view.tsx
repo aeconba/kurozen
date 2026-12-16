@@ -85,7 +85,7 @@ export const BuildView = ({ session }: { session: Session | null }) => {
           Sistem taleplerim
         </Link>
         <p className="eyebrow mt-6">Bana sistem topla</p>
-        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatPrice(build.budget)} bütçeli sistem</h1>
+        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">{formatPrice(build.budget)} Bütçeli Sistem</h1>
         <p className="mt-2 text-sm text-subtle">Gönderildi: {formatDate(build.createdAt)}</p>
       </div>
       <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">

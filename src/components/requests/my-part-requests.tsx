@@ -55,7 +55,7 @@ export const MyPartRequests = ({ phone }: { phone: string }) => {
     <section id="parca-taleplerim" aria-labelledby="taleplerim" className="scroll-mt-32">
       <div className="flex items-end justify-between gap-4">
         <h2 id="taleplerim" className="font-display text-2xl font-bold">
-          Parça taleplerim
+          Parça Taleplerim
         </h2>
         <ButtonLink href="/parca-talebi/" size="sm" variant="secondary">
           <Plus className="size-4" aria-hidden />

@@ -59,7 +59,7 @@ const AdminGate = () => (
     <div className="flex items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
         <Logo size="lg" className="lg:hidden" />
-        <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim paneli (demo)</h1>
+        <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim Paneli (Demo)</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted">
           Teklifleri incele, durumlarını değiştir, ilan yayınla ve gelen talepleri takip et. Demo sürümünde gerçek bir
           yönetici girişi yoktur.
@@ -116,7 +116,7 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
     items: [
       {
         href: "/yonetim/",
-        label: "Genel bakış",
+        label: "Genel Bakış",
         icon: LayoutDashboard,
         key: "o",
         exact: true,
@@ -161,21 +161,21 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
     items: [
       {
         href: "/yonetim/ilgi/",
-        label: "İlgi bildirimleri",
+        label: "İlgi Bildirimleri",
         icon: MessageSquareHeart,
         key: "b",
         count: "interests",
       },
       {
         href: "/yonetim/talepler/",
-        label: "Parça talepleri",
+        label: "Parça Talepleri",
         icon: PackageSearch,
         key: "p",
         count: "requests",
       },
       {
         href: "/yonetim/sistem/",
-        label: "Sistem talepleri",
+        label: "Sistem Talepleri",
         icon: Cpu,
         key: "y",
         count: "builds",
@@ -189,14 +189,14 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
       },
       {
         href: "/yonetim/garanti/",
-        label: "Garanti talepleri",
+        label: "Garanti Talepleri",
         icon: ShieldPlus,
         key: "w",
         serverOnly: true,
       },
       {
         href: "/yonetim/yorumlar/",
-        label: "Alıcı yorumları",
+        label: "Alıcı Yorumları",
         icon: MessageSquareQuote,
         key: "r",
         serverOnly: true,
@@ -252,7 +252,7 @@ const crumbs = (pathname: string): Array<{ label: string; href?: string }> => {
   if (pathname.startsWith("/yonetim/teklif/"))
     return [{ label: "Teklifler", href: "/yonetim/teklifler/" }, { label: "Teklif" }];
   if (pathname.startsWith("/yonetim/satis/"))
-    return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "Teslim tutanağı" }];
+    return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "Teslim Tutanağı" }];
   if (pathname.startsWith("/yonetim/ilan/"))
     return [{ label: "İlanlar", href: "/yonetim/ilanlar/" }, { label: "İlan" }];
   const item = allItems.find((entry) => isActive(entry, pathname));
@@ -262,19 +262,19 @@ const crumbs = (pathname: string): Array<{ label: string; href?: string }> => {
 const shortcuts: Array<{ keys: string[]; label: string }> = [
   { keys: ["⌘", "K"], label: "Ara (Ctrl + K da olur)" },
   { keys: ["/"], label: "Ara" },
-  { keys: ["G", "O"], label: "Genel bakış" },
+  { keys: ["G", "O"], label: "Genel Bakış" },
   { keys: ["G", "T"], label: "Teklifler" },
   { keys: ["G", "İ"], label: "İlanlar" },
   { keys: ["G", "S"], label: "Stok" },
-  { keys: ["G", "B"], label: "İlgi bildirimleri" },
-  { keys: ["G", "P"], label: "Parça talepleri" },
-  { keys: ["G", "Y"], label: "Sistem talepleri" },
+  { keys: ["G", "B"], label: "İlgi Bildirimleri" },
+  { keys: ["G", "P"], label: "Parça Talepleri" },
+  { keys: ["G", "Y"], label: "Sistem Talepleri" },
   ...(serverMode
     ? [
         { keys: ["G", "F"], label: "Raporlar" },
         { keys: ["G", "C"], label: "Müşteriler" },
-        { keys: ["G", "W"], label: "Garanti talepleri" },
-        { keys: ["G", "R"], label: "Alıcı yorumları" },
+        { keys: ["G", "W"], label: "Garanti Talepleri" },
+        { keys: ["G", "R"], label: "Alıcı Yorumları" },
         { keys: ["G", "M"], label: "Mesajlar" },
         { keys: ["G", "U"], label: "Kullanıcılar" },
         { keys: ["G", "V"], label: "Güvenlik" },

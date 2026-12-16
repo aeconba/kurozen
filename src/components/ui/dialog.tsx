@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { IconButton } from "./button";
 import { cn } from "./cn";
+import { titleCase } from "@/lib/title-case";
 
 type DialogProps = {
   open: boolean;
@@ -53,7 +54,7 @@ export const Dialog = ({ open, onClose, title, description, children, size = "md
           <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3 sm:px-6 sm:py-4">
             <div>
               <h2 id={titleId} className="font-display text-lg font-bold">
-                {title}
+                {titleCase(title)}
               </h2>
               {description && <p className="mt-1 text-sm text-muted">{description}</p>}
             </div>

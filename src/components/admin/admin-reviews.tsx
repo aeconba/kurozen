@@ -57,7 +57,7 @@ export const AdminReviews = () => {
   if (!serverMode) {
     return (
       <>
-        <AdminPageHeader title="Alıcı yorumları" />
+        <AdminPageHeader title="Alıcı Yorumları" />
         <EmptyState icon={ServerOff} title="Bu sayfa sunucu gerektirir">
           Yorumlar kurozen.tr üzerindeki PHP ve MySQL kurulumu ile çalışır.
         </EmptyState>
@@ -83,7 +83,7 @@ export const AdminReviews = () => {
   return (
     <>
       <AdminPageHeader
-        title="Alıcı yorumları"
+        title="Alıcı Yorumları"
         description="Yalnızca satış kaydı olan alıcılar yorum yazabilir. Onayladığın yorumlar sitede 'Doğrulanmış alım' etiketiyle görünür; metin ve puan değiştirilemez."
       />
       <Notice tone="info" className="mb-4">

@@ -187,7 +187,7 @@ await step("Arama: kategori sayfası ilanı gösterir; takas sayfası, kurumsal 
   const category = await page.evaluate((id) =>
     fetch("/api/?r=data/public").then((r) => r.json()).then((data) => data.listings.find((item) => item.id === id).category), listingId);
   await go(`/ikinci-el/${category}/`);
-  await visible(page.getByRole("heading", { level: 1, name: /^İkinci el .+, Antalya$/ }));
+  await visible(page.getByRole("heading", { level: 1, name: /^İkinci El .+, Antalya$/ }));
   await visible(page.getByText(LISTING));
   if (!/· Kurozen Gear$/.test(await page.title())) throw new Error(`başlık: ${await page.title()}`);
   const crumbs = await page.locator('script[type="application/ld+json"]').allTextContents();

@@ -140,7 +140,7 @@ export const AdminReports = () => {
         {current && (
           <section aria-labelledby="rapor-bu-ay" className="flex flex-col gap-3">
             <h2 id="rapor-bu-ay" className="font-display text-lg font-bold">
-              Bu ay
+              Bu Ay
             </h2>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
               <Tile label="Satış" value={number.format(current.sold)} note={monthLong(current.month)} />
@@ -158,7 +158,7 @@ export const AdminReports = () => {
 
         <section aria-labelledby="rapor-aylik" className="rounded-xl border border-line bg-canvas">
           <h2 id="rapor-aylik" className="border-b border-line px-5 py-3.5 font-display text-sm font-bold">
-            Aylık özet
+            Aylık Özet
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
@@ -208,7 +208,7 @@ export const AdminReports = () => {
           <section aria-labelledby="rapor-stok" className="rounded-xl border border-line bg-canvas">
             <div className="border-b border-line px-5 py-3.5">
               <h2 id="rapor-stok" className="font-display text-sm font-bold">
-                Stokta bekleyenler
+                Stokta Bekleyenler
               </h2>
               <p className="mt-1 text-xs text-muted">
                 {report.stockValue.count} ilan · ilan fiyatıyla {tl(report.stockValue.price)}
@@ -252,7 +252,7 @@ export const AdminReports = () => {
           <section aria-labelledby="rapor-hiz" className="rounded-xl border border-line bg-canvas">
             <div className="border-b border-line px-5 py-3.5">
               <h2 id="rapor-hiz" className="font-display text-sm font-bold">
-                Satış hızı
+                Satış Hızı
               </h2>
               <p className="mt-1 text-xs text-muted">Son 12 ay, ilanın açıldığı günden teslim gününe (ortanca).</p>
             </div>

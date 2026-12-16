@@ -112,7 +112,7 @@ const NotifySwitch = ({ session }: { session: Session }) => {
     <section aria-labelledby="bildirimler" className="rounded-2xl border border-line p-5 sm:p-6">
       <h2 id="bildirimler" className="eyebrow flex items-center gap-2">
         <Bell className="size-3.5" aria-hidden />
-        E-posta bildirimleri
+        E-Posta Bildirimleri
       </h2>
       <div className="mt-4">
         <Checkbox

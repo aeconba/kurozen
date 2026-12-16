@@ -27,7 +27,7 @@ import { MyPurchases } from "./my-purchases";
 const sections = [
   { href: "#satin-aldiklarim", label: "Satın aldıklarım" },
   { href: "#tekliflerim-bolum", label: "Tekliflerim" },
-  { href: "#parca-taleplerim", label: "Parça talepleri" },
+  { href: "#parca-taleplerim", label: "Parça Talepleri" },
   { href: "#ilgilerim", label: "İlgilendiğim ilanlar" },
   { href: "#sistem-taleplerim", label: "Sistem taleplerim" },
   { href: "#profil", label: "Profil ve izinler" },
@@ -123,7 +123,7 @@ const NoOffers = () => (
   <div className="grid gap-8 rounded-2xl border border-line p-6 sm:p-10 md:grid-cols-[1.2fr_1fr] md:items-center">
     <div>
       <p className="eyebrow">Henüz teklif yok</p>
-      <h3 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl">Sistemini sat, teklifini buradan izle</h3>
+      <h3 className="mt-3 font-display text-2xl font-bold tracking-tight sm:text-3xl">Sistemini Sat, Teklifini Buradan İzle</h3>
       <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted">
         Parçalarını ve fotoğraflarını gönder. İnceleme sonucu, sana yazılan notlar ve teklifin durumu bu sayfada görünür.
       </p>

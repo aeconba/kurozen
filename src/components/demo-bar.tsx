@@ -33,7 +33,7 @@ export const StorageNotice = () => {
         {serverMode ? "tema tercihi, oturum ve teklif takip anahtarları" : "tema tercihi, oturum ve demo verileri"}).
         Analiz ya da reklam çerezi kullanılmaz.{" "}
         <Link href="/yasal/cerez/" className="font-semibold text-fg underline underline-offset-2">
-          Çerez politikası
+          Çerez Politikası
         </Link>
       </p>
       <Button size="sm" className="mt-3" onClick={markStorageNoticeSeen}>

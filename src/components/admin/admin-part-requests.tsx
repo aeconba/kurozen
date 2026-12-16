@@ -59,7 +59,7 @@ export const AdminPartRequests = () => {
   return (
     <>
       <AdminPageHeader
-        title="Parça talepleri"
+        title="Parça Talepleri"
         description="Ziyaretçilerin “Bu parçayı arıyorum” formuyla bıraktığı talepler. Yayındaki uygun ilanlar otomatik eşleştirilir."
       />
       <InboxToolbar

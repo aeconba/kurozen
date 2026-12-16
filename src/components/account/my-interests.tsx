@@ -49,7 +49,7 @@ export const MyInterests = ({ phone }: { phone: string }) => {
   return (
     <section id="ilgilerim" aria-labelledby="ilgilerim-baslik" className="scroll-mt-32">
       <h2 id="ilgilerim-baslik" className="font-display text-2xl font-bold">
-        İlgilendiğim ilanlar
+        İlgilendiğim İlanlar
       </h2>
       <ul className="mt-5 flex flex-col divide-y divide-line rounded-xl border border-line">
         {interests.map((interest) => {

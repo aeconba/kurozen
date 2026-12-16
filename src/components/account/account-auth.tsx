@@ -207,7 +207,7 @@ const CodeForm = ({
     <div className="flex flex-col gap-7">
       <Stepper current={2} first={stepLabel} />
       <div>
-        <h2 className="font-display text-2xl font-bold tracking-tight">Kodu gir</h2>
+        <h2 className="font-display text-2xl font-bold tracking-tight">Kodu Gir</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">
           {step.demoCode ? (
             <>
@@ -423,7 +423,7 @@ export const LoginForm = () => {
     <form noValidate onSubmit={submit} className="flex flex-col gap-7">
       <Stepper current={1} first="E-posta" />
       <div>
-        <h2 className="font-display text-2xl font-bold tracking-tight">E-posta adresin</h2>
+        <h2 className="font-display text-2xl font-bold tracking-tight">E-Posta Adresin</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">Şifre yok. Kayıtlı e-posta adresine 6 haneli bir giriş kodu göndereceğiz.</p>
       </div>
       <Field label="E-posta adresin" error={error}>
@@ -529,7 +529,7 @@ export const RegisterForm = () => {
     <form noValidate onSubmit={submit} className="flex flex-col gap-7">
       <Stepper current={1} first="Bilgiler" />
       <div>
-        <h2 className="font-display text-2xl font-bold tracking-tight">Hesap oluştur</h2>
+        <h2 className="font-display text-2xl font-bold tracking-tight">Hesap Oluştur</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted">Şifre yok. E-posta adresine 6 haneli bir doğrulama kodu göndereceğiz; kod tutunca hesabın açılır.</p>
       </div>
 

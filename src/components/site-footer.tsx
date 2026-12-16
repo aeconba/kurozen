@@ -8,16 +8,8 @@ import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
 import { GoogleReviewLink } from "./google-review-link";
+import { titleCase } from "@/lib/title-case";
 
-/** Turkish title case for menu labels: every word capitalised, short conjunctions kept lower case. */
-const lowerWords = new Set(["ve", "ile", "ya", "da", "de", "veya"]);
-const titleCase = (text: string) =>
-  text
-    .split(" ")
-    .map((word, index) =>
-      index > 0 && lowerWords.has(word) ? word : word.charAt(0).toLocaleUpperCase("tr") + word.slice(1),
-    )
-    .join(" ");
 
 /** Landing pages linked from every page, so search engines find them. The rest link from each other. */
 const FOOTER_CATEGORIES = ["hazir-sistem", "dizustu", "ekran-karti", "islemci", "anakart", "ram", "monitor"] as const;

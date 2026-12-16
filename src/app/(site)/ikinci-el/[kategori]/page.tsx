@@ -41,13 +41,13 @@ export default async function CategoryLandingPage({ params }: Props) {
       <div className="grid gap-12 py-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">
         <section aria-labelledby="yayindakiler">
           <h2 id="yayindakiler" className="sr-only">
-            Yayındaki ilanlar
+            Yayındaki İlanlar
           </h2>
           <CategoryListings category={page.category} />
         </section>
         <aside className="flex flex-col gap-8 text-sm leading-relaxed">
           <div>
-            <h2 className="eyebrow">İlanlarda neye bakmalı</h2>
+            <h2 className="eyebrow">İlanlarda Neye Bakmalı</h2>
             <ul className="mt-4 flex flex-col gap-3 text-muted">
               {page.look.map((line) => (
                 <li key={line} className="flex gap-2.5">
@@ -58,7 +58,7 @@ export default async function CategoryLandingPage({ params }: Props) {
             </ul>
           </div>
           <div>
-            <h2 className="eyebrow">Nasıl alınır</h2>
+            <h2 className="eyebrow">Nasıl Alınır</h2>
             <ul className="mt-4 flex flex-col gap-3 text-muted">
               <li className="flex gap-2.5">
                 <MapPin className="mt-0.5 size-4 shrink-0 text-fg" strokeWidth={1.75} aria-hidden />
@@ -88,7 +88,7 @@ export default async function CategoryLandingPage({ params }: Props) {
           </div>
           <nav aria-labelledby="diger-kategoriler">
             <h2 id="diger-kategoriler" className="eyebrow">
-              Diğer kategoriler
+              Diğer Kategoriler
             </h2>
             <ul className="mt-4 flex flex-wrap gap-2">
               {others.map((item) => (

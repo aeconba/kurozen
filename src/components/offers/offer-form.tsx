@@ -276,7 +276,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
       <div ref={topRef} className="scroll-mt-24 flex flex-col items-start gap-6 rounded-2xl border border-line p-6 sm:p-10" role="status">
         <CheckCircle2 className="size-10 text-ok" strokeWidth={1.75} aria-hidden />
         <div>
-          <h2 className="font-display text-2xl font-bold sm:text-3xl">Teklifin alındı</h2>
+          <h2 className="font-display text-2xl font-bold sm:text-3xl">Teklifin Alındı</h2>
           <p className="mt-2 text-muted">
             Teklif numaran <span className="font-display font-bold text-fg tabular-nums">{created.number}</span>. Bilgilerini
             inceleyeceğiz; durumu Hesabım sayfasında güncellenecek.
@@ -313,7 +313,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
       <div ref={topRef} className="scroll-mt-24 flex flex-col gap-8">
         <div>
           <p className="eyebrow">Son adım</p>
-          <h2 className="mt-2 font-display text-2xl font-bold">Bilgilerini kontrol et</h2>
+          <h2 className="mt-2 font-display text-2xl font-bold">Bilgilerini Kontrol Et</h2>
           <p className="mt-2 text-sm text-muted">Göndermeden önce bilgilerinin doğru olduğundan emin ol.</p>
         </div>
         <div className="rounded-2xl border border-line p-5 sm:p-8">
@@ -398,7 +398,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
       </Group>
 
       <Group id="durum" title="Durum" text="Açık ve dürüst bilgi, incelemeyi hızlandırır.">
-        {area("usage", "Kullanım durumu", { hint: "Ne kadar süre, nasıl kullanıldı? Örn. iki yıl, ağırlıklı oyun." })}
+        {area("usage", "Kullanım Durumu", { hint: "Ne kadar süre, nasıl kullanıldı? Örn. iki yıl, ağırlıklı oyun." })}
         {area("knownIssues", "Bilinen arızalar", { optional: true, hint: "Yoksa boş bırakabilirsin." })}
         <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
           <p className="text-sm font-medium">Kutu ve fatura</p>
@@ -416,7 +416,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         <PreValuation gpu={fields.gpu} />
         <Field
           id={fieldId("expectedPrice")}
-          label="Beklediğin fiyat"
+          label="Beklediğin Fiyat"
           hint="Türk lirası, yalnızca rakam."
           error={visibleError("expectedPrice")}
         >

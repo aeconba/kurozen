@@ -37,13 +37,25 @@ export const site = {
   },
 } as const;
 
-export const nav = [
-  { href: "/", label: "Ana sayfa" },
-  { href: "/ilanlar/", label: "İlanlar" },
-  { href: "/sistemini-sat/", label: "Sistemini sat" },
-  { href: "/hakkimizda/", label: "Hakkımızda" },
-  { href: "/iletisim/", label: "İletişim" },
-] as const;
+export type NavItem = { href: string; label: string; description?: string };
+
+/**
+ * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists both.
+ * Labels are menu items, so they are written in title case.
+ */
+export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
+  primary: [
+    { href: "/ilanlar/", label: "İlanlar" },
+    { href: "/sistem-topla/", label: "Sistem Topla" },
+    { href: "/takas/", label: "PC Takas" },
+  ],
+  more: [
+    { href: "/parca-talebi/", label: "Parça Talebi", description: "Aradığın parçayı bulunca haber verelim" },
+    { href: "/garanti/", label: "Garanti", description: "1 ay Kurozen garantisi ve başvuru" },
+    { href: "/hakkimizda/", label: "Hakkımızda", description: "Kurozen Gear kimdir, nasıl çalışır" },
+    { href: "/iletisim/", label: "İletişim", description: "Instagram, WhatsApp ve e-posta" },
+  ],
+};
 
 /** wa.me link that lets the visitor pick any chat to forward the text to. Works without a business number. */
 export const whatsappShare = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;

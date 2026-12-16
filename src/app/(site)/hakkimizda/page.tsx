@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMeta({
 const facts = [
   {
     icon: Repeat2,
-    title: "İkinci el alım ve satım",
+    title: "İkinci El Alım ve Satım",
     text: "Bireylerden bilgisayar sistemleri alıyor, mağazalardan ikinci el parçalar topluyor ve bunları sitede ve Instagram'da satışa sunuyoruz.",
   },
   {
@@ -28,7 +28,7 @@ const facts = [
   },
   {
     icon: Store,
-    title: "Fiziksel mağaza yok",
+    title: "Fiziksel Mağaza Yok",
     text: "Şimdilik bir dükkânımız yok. İletişimi sitedeki formlar ve Instagram üzerinden yürütüyoruz; sitede online ödeme alınmıyor.",
   },
 ];

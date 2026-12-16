@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "./ui/cn";
+import { titleCase } from "@/lib/title-case";
 
 export const Container = ({ className, children }: { className?: string; children: ReactNode }) => (
   <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8", className)}>{children}</div>
@@ -22,7 +23,7 @@ export const SectionHeader = ({
     <div className="max-w-2xl">
       <p className="eyebrow">{eyebrow}</p>
       <h2 id={id} className="mt-4 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-        {title}
+        {titleCase(title)}
       </h2>
       {children && <div className="mt-4 text-base leading-relaxed text-muted">{children}</div>}
     </div>
@@ -43,7 +44,7 @@ export const PageHeader = ({
 }) => (
   <div className={cn("border-b border-line pb-6 pt-8 sm:pb-8 sm:pt-16", className)}>
     <p className="eyebrow">{eyebrow}</p>
-    <h1 className="mt-3 font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
+    <h1 className="mt-3 font-display text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">{titleCase(title)}</h1>
     {children && <div className="mt-3 max-w-2xl text-[15px] leading-relaxed sm:mt-4 text-muted sm:text-lg">{children}</div>}
   </div>
 );

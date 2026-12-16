@@ -136,7 +136,7 @@ export const AdminWarranty = () => {
   if (!serverMode) {
     return (
       <>
-        <AdminPageHeader title="Garanti talepleri" />
+        <AdminPageHeader title="Garanti Talepleri" />
         <EmptyState icon={ServerOff} title="Bu sayfa sunucu gerektirir">
           Garanti talepleri kurozen.tr üzerindeki PHP ve MySQL kurulumu ile çalışır.
         </EmptyState>
@@ -150,7 +150,7 @@ export const AdminWarranty = () => {
   return (
     <>
       <AdminPageHeader
-        title="Garanti talepleri"
+        title="Garanti Talepleri"
         description="Alıcıların Hesabım'dan bildirdiği sorunlar. Her durum değişikliğinde alıcıya e-posta gider."
       />
       {error && <Notice tone="danger">{error}</Notice>}

@@ -55,14 +55,14 @@ export default function WarrantyPage() {
           </ul>
 
           <div className="legal-prose mt-12">
-            <h2>Neyi kapsar?</h2>
+            <h2>Neyi Kapsar?</h2>
             <p>
               İlanında &ldquo;1 ay Kurozen garantisi&rdquo; yazan ürünlerde, teslim gününden başlayarak 30 gün içinde normal
               kullanımda ortaya çıkan ve ilanda ya da kontrol raporunda belirtilmemiş arızalar garanti kapsamındadır. Garanti
               teslim gününden başlar; satış ve teslim yalnızca {site.serviceArea} içinde yapılır.
             </p>
 
-            <h2>Ayıplı veya kusurlu ürün</h2>
+            <h2>Ayıplı veya Kusurlu Ürün</h2>
             <p>
               Kurozen garantisi kapsamındaki ürün ayıplı ya da kusurlu çıkarsa onarım, eşdeğer ürünle değişim ya da ücret
               iadesiyle geri alım sunarız; ürünü birlikte inceleyip seçenekleri seninle konuşuruz. Tüketici mevzuatının sana
@@ -70,34 +70,34 @@ export default function WarrantyPage() {
               saklıdır.
             </p>
 
-            <h2>Fikir değişikliği</h2>
+            <h2>Fikir Değişikliği</h2>
             <p>
               Yüz yüze teslim edilen ve sorunsuz çalışan üründe fikir değişikliği nedeniyle iade yapılmaz. Bu yüzden teslimde
               ürünü birlikte kontrol etmeni, kontrol raporunu okumanı öneririz. Satış uzaktan kurulduysa mevzuattaki cayma
               hakkın saklıdır.
             </p>
 
-            <h2>Kapsam dışı</h2>
+            <h2>Kapsam Dışı</h2>
             <ul>
               {outOfScope.map((item) => (
                 <li key={item}>{item}</li>
               ))}
             </ul>
 
-            <h2>Garantisiz ilanlar</h2>
+            <h2>Garantisiz İlanlar</h2>
             <p>
               &ldquo;Garantisiz, olduğu gibi satılır&rdquo; yazan ilanlarda Kurozen garantisi yoktur. Bu ürünlerde de ilanda ya
               da raporda belirtilmeyen bir ayıp çıkarsa yasal hakların saklıdır.
             </p>
 
-            <h2>Üretici garantisi</h2>
+            <h2>Üretici Garantisi</h2>
             <p>
               Bazı ürünlerin üretici garantisi devam ediyor olabilir; bu durum ilanda ve filtrelerde &ldquo;Üretici
               garantili&rdquo; olarak ayrıca belirtilir. Kurozen garantisi üretici garantisinin yerine geçmez, ona ek olarak verilir.
             </p>
           </div>
 
-          <h2 className="mt-12 font-display text-xl font-bold tracking-tight">Nasıl başvurulur?</h2>
+          <h2 className="mt-12 font-display text-xl font-bold tracking-tight">Nasıl Başvurulur?</h2>
           <ol className="mt-4 grid gap-3 sm:grid-cols-3">
             {steps.map((step, index) => (
               <li key={step.title} className="rounded-xl border border-line p-4">

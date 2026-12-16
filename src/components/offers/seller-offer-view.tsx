@@ -89,7 +89,7 @@ const ReplyForm = ({ offer, session }: { offer: Offer; session: Session | null }
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-5 rounded-xl border border-line p-5 sm:p-6">
-      <h2 className="font-display text-lg font-bold">Yanıt ver</h2>
+      <h2 className="font-display text-lg font-bold">Yanıt Ver</h2>
       <Field label="Mesajın" error={error}>
         {(props) => (
           <textarea
@@ -156,7 +156,7 @@ const PriceOfferPanel = ({ offer, session, message }: { offer: Offer; session: S
     <section aria-labelledby="fiyat-teklifi" className="flex flex-col gap-4 rounded-xl border border-line-strong p-5 sm:p-6">
       <div className="flex flex-col gap-1">
         <h2 id="fiyat-teklifi" className="font-display text-lg font-bold">
-          Fiyat teklifimiz
+          Fiyat Teklifimiz
         </h2>
         {offer.quotedPrice !== null && (
           <p className="font-display text-3xl font-bold tabular-nums">{formatPrice(offer.quotedPrice)}</p>
@@ -335,7 +335,7 @@ export const SellerOfferView = ({ session }: { session: Session | null }) => {
           )}
           <section aria-labelledby="teklif-bilgileri">
             <h2 id="teklif-bilgileri" className="font-display text-xl font-bold">
-              Gönderdiğin bileşenler ve fotoğraflar
+              Gönderdiğin Bileşenler ve Fotoğraflar
             </h2>
             <div className="mt-5">
               <OfferSummary fields={offer.fields} photos={offer.photos} zoomable />

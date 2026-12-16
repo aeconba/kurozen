@@ -207,7 +207,7 @@ export const stockByCategory = (db: Db): CategoryStock[] =>
 
 export type SearchResult = {
   id: string;
-  group: "Teklifler" | "İlanlar" | "İlgi bildirimleri" | "Parça talepleri";
+  group: "Teklifler" | "İlanlar" | "İlgi Bildirimleri" | "Parça Talepleri";
   title: string;
   detail: string;
   href: string;
@@ -249,7 +249,7 @@ export const adminSearch = (db: Db, query: string, perGroup = 5): SearchResult[]
     .slice(0, perGroup)
     .map((interest) => ({
       id: interest.id,
-      group: "İlgi bildirimleri" as const,
+      group: "İlgi Bildirimleri" as const,
       title: interest.name,
       detail: interest.listingTitle,
       href: "/yonetim/ilgi/",
@@ -259,7 +259,7 @@ export const adminSearch = (db: Db, query: string, perGroup = 5): SearchResult[]
     .slice(0, perGroup)
     .map((request) => ({
       id: request.id,
-      group: "Parça talepleri" as const,
+      group: "Parça Talepleri" as const,
       title: request.part,
       detail: request.name,
       href: "/yonetim/talepler/",

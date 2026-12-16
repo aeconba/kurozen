@@ -42,7 +42,7 @@ const pages: Entry[] = [
   {
     id: "p-genel",
     group: "Sayfalar",
-    title: "Genel bakış",
+    title: "Genel Bakış",
     href: "/yonetim/",
     icon: LayoutDashboard,
   },
@@ -77,21 +77,21 @@ const pages: Entry[] = [
   {
     id: "p-ilgi",
     group: "Sayfalar",
-    title: "İlgi bildirimleri",
+    title: "İlgi Bildirimleri",
     href: "/yonetim/ilgi/",
     icon: MessageSquareHeart,
   },
   {
     id: "p-talep",
     group: "Sayfalar",
-    title: "Parça talepleri",
+    title: "Parça Talepleri",
     href: "/yonetim/talepler/",
     icon: PackageSearch,
   },
   {
     id: "p-sistem",
     group: "Sayfalar",
-    title: "Sistem talepleri",
+    title: "Sistem Talepleri",
     href: "/yonetim/sistem/",
     icon: Cpu,
   },
@@ -99,8 +99,8 @@ const pages: Entry[] = [
     ? [
         { id: "p-rapor", group: "Sayfalar", title: "Raporlar", href: "/yonetim/raporlar/", icon: ChartColumn },
         { id: "p-musteri", group: "Sayfalar", title: "Müşteriler", href: "/yonetim/musteriler/", icon: UserRound },
-        { id: "p-garanti", group: "Sayfalar", title: "Garanti talepleri", href: "/yonetim/garanti/", icon: ShieldPlus },
-        { id: "p-yorum", group: "Sayfalar", title: "Alıcı yorumları", href: "/yonetim/yorumlar/", icon: MessageSquareQuote },
+        { id: "p-garanti", group: "Sayfalar", title: "Garanti Talepleri", href: "/yonetim/garanti/", icon: ShieldPlus },
+        { id: "p-yorum", group: "Sayfalar", title: "Alıcı Yorumları", href: "/yonetim/yorumlar/", icon: MessageSquareQuote },
         { id: "p-mesaj", group: "Sayfalar", title: "Mesajlar", href: "/yonetim/mesajlar/", icon: MessagesSquare },
         { id: "p-kullanici", group: "Sayfalar", title: "Kullanıcılar", href: "/yonetim/kullanicilar/", icon: Users },
         { id: "p-guvenlik", group: "Sayfalar", title: "Güvenlik", href: "/yonetim/guvenlik/", icon: ShieldCheck },
@@ -118,8 +118,8 @@ const pages: Entry[] = [
 const groupIcon: Record<string, typeof Search> = {
   Teklifler: Inbox,
   İlanlar: PackageOpen,
-  "İlgi bildirimleri": MessageSquareHeart,
-  "Parça talepleri": PackageSearch,
+  "İlgi Bildirimleri": MessageSquareHeart,
+  "Parça Talepleri": PackageSearch,
 };
 
 /** ⌘K search over pages and every admin record. Combobox + listbox, fully keyboard driven. */

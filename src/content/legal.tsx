@@ -34,12 +34,12 @@ const kvkk = (
     </p>
     <DemoNote />
 
-    <h2>1. Veri sorumlusu</h2>
+    <h2>1. Veri Sorumlusu</h2>
     <p>
       <Controller />.
     </p>
 
-    <h2>2. İşlenen kişisel veriler</h2>
+    <h2>2. İşlenen Kişisel Veriler</h2>
     <ul>
       <li>
         <strong>Kimlik ve iletişim:</strong> hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran; hesap
@@ -90,7 +90,7 @@ const kvkk = (
       </li>
     </ul>
 
-    <h2>3. İşleme amaçları</h2>
+    <h2>3. İşleme Amaçları</h2>
     <ul>
       <li>Hesabının oluşturulması ve e-posta adresine gönderilen kodla kayıt olman ve giriş yapman,</li>
       <li>Gönderdiğin tekliflerin alınması, değerlendirilmesi ve sonucunun sana bildirilmesi (e-posta bildirimleri açıksa teklifinin durumu değiştiğinde hesabındaki e-posta adresine bilgilendirme gönderilmesi),</li>
@@ -107,7 +107,7 @@ const kvkk = (
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>
     </ul>
 
-    <h2>4. Hukuki sebepler</h2>
+    <h2>4. Hukuki Sebepler</h2>
     <p>Kişisel verilerin KVKK madde 5/2 kapsamında aşağıdaki hukuki sebeplere dayanılarak işlenir:</p>
     <ul>
       <li>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması (hesap, teklif ve satış süreçleri),</li>
@@ -133,13 +133,13 @@ const kvkk = (
       formdaki ad, telefon ve mesaj bilgilerin iletilmez. Cloudflare yurt dışında veri işleyebilir.
     </p>
 
-    <h2>6. Toplama yöntemi</h2>
+    <h2>6. Toplama Yöntemi</h2>
     <p>
       Kişisel verilerin, site üzerindeki giriş, teklif ve ilgi formları ile Instagram üzerinden yürüttüğümüz yazışmalar
       aracılığıyla elektronik ortamda toplanır.
     </p>
 
-    <h2>7. Saklama süresi</h2>
+    <h2>7. Saklama Süresi</h2>
     <p>
       Kişisel verilerin işleme amacının gerektirdiği süre ve ilgili mevzuatta öngörülen süreler boyunca saklanır; süre sonunda
       silinir, yok edilir veya anonim hâle getirilir. Planlanan süreler: <Placeholder value={null} label="saklama süreleri tablosu" />.
@@ -181,7 +181,7 @@ const privacy = (
       bakabilirsin.
     </p>
     <DemoNote />
-    <h2>Topladığımız bilgiler</h2>
+    <h2>Topladığımız Bilgiler</h2>
     <ul>
       <li>Hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran (numarana kod ya da reklam gönderilmez; yalnızca seninle iletişim için kullanılır),</li>
       <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
@@ -190,7 +190,7 @@ const privacy = (
       <li>&ldquo;Bana sistem topla&rdquo; formunda paylaştığın ad, telefon, bütçe, kullanım amacı ve notlar; görmeye gelmek istersen seçtiğin zamanlar,</li>
       <li>Tema tercihi ve favori ilanların gibi yalnızca tarayıcında tutulan tercihler.</li>
     </ul>
-    <h2>Bilgileri nasıl kullanıyoruz</h2>
+    <h2>Bilgileri Nasıl Kullanıyoruz</h2>
     <p>
       Bilgilerini yalnızca seni tanımak, tekliflerini değerlendirmek, taleplerine dönüş yapmak ve alım satım sürecini yürütmek
       için kullanırız. Ayrıca izin vermediğin sürece sana kampanya mesajı göndermeyiz.
@@ -266,7 +266,7 @@ const cookies = (
       <strong>yalnızca çalışması için zorunlu olan</strong> tarayıcı depolamasını kullanır; analiz, reklam veya sosyal medya
       çerezi kullanılmaz. Yazı tipleri sitenin kendi sunucusundan yüklenir, üçüncü taraf bir hizmete istek gönderilmez.
     </p>
-    <h2>Kullanılan depolama alanları</h2>
+    <h2>Kullanılan Depolama Alanları</h2>
     <div className="not-prose -mx-1 overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
         <thead className="border-b border-line text-xs text-subtle">
@@ -309,7 +309,7 @@ const terms = (
       Bu koşullar, {site.domain} sitesini ve site üzerinden sunulan hesap, ilan ve teklif hizmetlerini kullanımını düzenler.
       Siteyi kullanarak bu koşulları kabul etmiş olursun.
     </p>
-    <h2>1. Taraflar ve hizmet</h2>
+    <h2>1. Taraflar ve Hizmet</h2>
     <p>
       Hizmet, <Controller /> tarafından sunulur. Kurozen Gear, {site.serviceArea} içinde ikinci el bilgisayar sistemleri ve
       parçaları alır ve satar. Site; Kurozen Gear ilanlarının yayınlanması ve kullanıcıların sistemleri için teklif göndermesi
@@ -332,20 +332,20 @@ const terms = (
       İlanlardaki bilgiler, fiyatlar ve stok durumu önceden haber verilmeksizin değişebilir. İlana ilgi bildirmek satın alma
       taahhüdü değildir. Satışlar şimdilik yalnızca {site.serviceArea} içinde yapılır.
     </p>
-    <h2>5. Yasaklanan kullanımlar</h2>
+    <h2>5. Yasaklanan Kullanımlar</h2>
     <ul>
       <li>Çalıntı, kayıp veya üzerinde hak iddiası bulunan cihazlar için teklif göndermek,</li>
       <li>Başkasına ait fotoğrafları ya da yanıltıcı bilgileri kullanmak,</li>
       <li>Sitenin işleyişini bozmaya yönelik girişimlerde bulunmak.</li>
     </ul>
-    <h2>6. Fikri mülkiyet</h2>
+    <h2>6. Fikri Mülkiyet</h2>
     <p>Kurozen Gear adı, logosu ve sitedeki içerikler izinsiz kullanılamaz.</p>
     <h2>7. Sorumluluk</h2>
     <p>
       <Placeholder value={null} label="Sorumluluğun sınırlandırılmasına ilişkin madde; hukukçu tarafından yazılmalıdır" />. Tüketici
       sıfatıyla sahip olduğun yasal haklar saklıdır.
     </p>
-    <h2>8. Değişiklikler ve uygulanacak hukuk</h2>
+    <h2>8. Değişiklikler ve Uygulanacak Hukuk</h2>
     <p>
       Bu koşullar güncellenebilir; güncel sürüm bu sayfada yayımlanır. Uyuşmazlıklarda Türkiye Cumhuriyeti hukuku uygulanır;
       tüketici işlemlerinde ilgili mevzuatta belirtilen tüketici hakem heyetleri ve tüketici mahkemeleri yetkilidir.
@@ -362,7 +362,7 @@ const preInfo = (
       tamamen yüz yüze kurulduğu durumlar ayrıca değerlendirilmelidir. Aşağıdaki metin bu durumlar için hazırlanmış bir
       şablondur.
     </p>
-    <h2>1. Satıcı bilgileri</h2>
+    <h2>1. Satıcı Bilgileri</h2>
     <ul>
       <li>Unvan: <BusinessField field="legalName" label="İşletme unvanı" /></li>
       <li>Adres: <BusinessField field="address" label="Adres" /></li>
@@ -372,26 +372,26 @@ const preInfo = (
       <li>MERSİS no: <BusinessField field="mersis" label="MERSİS no" /></li>
       <li>KEP adresi: <BusinessField field="kep" label="KEP adresi" /></li>
     </ul>
-    <h2>2. Ürün ve fiyat</h2>
+    <h2>2. Ürün ve Fiyat</h2>
     <p>
       Ürünün temel nitelikleri, kondisyonu ve vergiler dâhil toplam satış fiyatı ilgili ilan sayfasında ve satış öncesi
       yazışmada belirtilir: <Placeholder value={null} label="ürün, adet, fiyat" />. İkinci el ürünlerde kullanım izleri ve bilinen
       kusurlar ilanda açıkça yazılır.
     </p>
-    <h2>3. Ödeme ve teslim</h2>
+    <h2>3. Ödeme ve Teslim</h2>
     <p>
       Ödeme şekli: <Placeholder value={null} label="ödeme yöntemi (ör. teslimde nakit / havale)" />. Teslim şekli ve yeri:{" "}
       {site.serviceArea} içinde <Placeholder value={null} label="teslim şekli" />. Teslim süresi:{" "}
       <Placeholder value={null} label="teslim süresi" />.
     </p>
-    <h2>4. Cayma hakkı</h2>
+    <h2>4. Cayma Hakkı</h2>
     <p>
       Mesafeli sözleşmelerde tüketici, malı teslim aldığı günden itibaren on dört gün içinde herhangi bir gerekçe göstermeksizin
       ve cezai şart ödemeksizin sözleşmeden cayma hakkına sahiptir. Cayma bildirimi <BusinessField field="email" label="E-posta" />{" "}
       adresine iletilebilir. Cayma hâlinde iade şartları ve geri ödeme süresi:{" "}
       <Placeholder value={null} label="iade adresi, geri ödeme süresi" />.
     </p>
-    <h2>5. Şikâyet ve itiraz</h2>
+    <h2>5. Şikâyet ve İtiraz</h2>
     <p>
       Şikâyet ve itirazlar için yukarıdaki iletişim kanalları kullanılabilir. Tüketiciler, Ticaret Bakanlığınca her yıl ilan
       edilen parasal sınırlar dâhilinde tüketici hakem heyetlerine, bu sınırların üzerindeki uyuşmazlıklarda tüketici
@@ -417,7 +417,7 @@ const returns = (
       Teslimden önce satıştan vazgeçmek istersen bizimle iletişime geçebilirsin. Ön ödeme alındıysa iade koşulları:{" "}
       <Placeholder value={null} label="ön ödeme ve iade koşulları" />.
     </p>
-    <h2>Cayma ve iade</h2>
+    <h2>Cayma ve İade</h2>
     <p>
       Satış uzaktan iletişim araçlarıyla kurulduysa, mevzuattaki şartlar çerçevesinde teslimden itibaren on dört günlük cayma
       hakkın vardır (ayrıntılar <Link href="/yasal/on-bilgilendirme/">ön bilgilendirme</Link> sayfasında). Yüz yüze kurulan
@@ -425,7 +425,7 @@ const returns = (
       yapmaz. Kurozen garantisi kapsamındaki üründe ayıp ya da kusur çıkarsa onarım, değişim ya da geri alım sunulur;
       kanundan doğan seçimlik hakların saklıdır.
     </p>
-    <h2>Garanti ve ayıplı ürün</h2>
+    <h2>Garanti ve Ayıplı Ürün</h2>
     <p>
       İkinci el ürünlerde üretici garantisinin devam edip etmediği ilan sayfasında belirtilir. Kurozen Gear&rsquo;ın kendi
       sunduğu garanti, ilanda &ldquo;1 ay Kurozen garantisi&rdquo; yazan ürünlerde teslim gününden başlayarak 30 gündür;
@@ -443,12 +443,12 @@ const commercial = (
       İletiler Hakkında Yönetmelik uyarınca, kampanya ve duyuru amaçlı ticari elektronik iletileri yalnızca önceden onay
       veren kişilere gönderir.
     </p>
-    <h2>İzin metni</h2>
+    <h2>İzin Metni</h2>
     <p>
       &ldquo;Kurozen Gear&rsquo;ın kampanya, yeni ilan ve duyurularından SMS yoluyla haberdar olmak istiyorum. Bu izni
       istediğim zaman ücretsiz olarak geri alabileceğimi biliyorum.&rdquo;
     </p>
-    <h2>Önemli noktalar</h2>
+    <h2>Önemli Noktalar</h2>
     <ul>
       <li>Bu izin isteğe bağlıdır; vermemen hesap açmana veya teklif göndermene engel değildir.</li>
       <li>İzin kutusu hiçbir zaman önceden işaretli gelmez ve zorunlu onaylardan ayrı tutulur.</li>

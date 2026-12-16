@@ -65,7 +65,7 @@ export const MyAlerts = ({ phone }: { phone: string }) => {
   return (
     <section id="fiyat-alarmlarim" aria-labelledby="alarmlarim" className="scroll-mt-32">
       <h2 id="alarmlarim" className="font-display text-2xl font-bold">
-        Fiyat alarmlarım
+        Fiyat Alarmlarım
       </h2>
       <p className="mt-1 text-sm text-muted">İlanın fiyatı alarm fiyatının altına düşerse sana haber veririz.</p>
       <ul className="mt-5 flex flex-col gap-3">

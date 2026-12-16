@@ -106,7 +106,7 @@ export const ShareDialog = ({ listing, open, onClose }: { listing: Listing; open
 
         <section aria-labelledby="paylasim-gorseli" className="rounded-xl border border-line p-4 sm:p-5">
           <h3 id="paylasim-gorseli" className="font-display text-base font-bold">
-            Instagram görseli
+            Instagram Görseli
           </h3>
           <p className="mt-1 text-sm text-muted">
             Fotoğraf, fiyat ve öne çıkan özelliklerle 1080×1350 boyutunda bir gönderi görseli hazırlar.

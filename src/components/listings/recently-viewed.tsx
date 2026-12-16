@@ -25,7 +25,7 @@ export const RecentlyViewed = ({ excludeId, className }: { excludeId?: string; c
   return (
     <section aria-labelledby="son-bakilanlar" className={className}>
       <h2 id="son-bakilanlar" className="font-display text-xl font-bold tracking-tight">
-        Son baktıkların
+        Son Baktıkların
       </h2>
       <ul className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:mx-0 sm:gap-4 sm:px-0">
         {listings.map((listing) => (

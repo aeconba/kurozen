@@ -138,7 +138,7 @@ export const BuildRequestForm = () => {
       <div className="flex max-w-xl flex-col items-start gap-5 rounded-2xl border border-line p-6 sm:p-8" role="status">
         <CheckCircle2 className="size-8 text-ok" aria-hidden />
         <div>
-          <h2 className="font-display text-xl font-bold">Talebin alındı</h2>
+          <h2 className="font-display text-xl font-bold">Talebin Alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Bütçene ve kullanımına göre bir öneri hazırlayıp {sent.phone} numarasından sana ulaşacağız. Önerimizi
             Hesabım sayfasındaki &ldquo;Sistem taleplerim&rdquo; bölümünde de görebilirsin.

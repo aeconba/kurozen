@@ -13,9 +13,9 @@ export const metadata: Metadata = pageMeta({
 });
 
 const checklist = [
-  { icon: Cpu, title: "Bileşen bilgileri", text: "İşlemci, ekran kartı, RAM ve depolama zorunlu; anakart, güç kaynağı ve kasa bilgisi varsa eklenir." },
-  { icon: FileText, title: "Kullanım durumu", text: "Ne kadar ve nasıl kullanıldığı, varsa bilinen arızalar, kutu ve fatura bilgisi." },
-  { icon: Tag, title: "Beklediğin fiyat", text: "Sistemin için beklediğin tutar, Türk lirası olarak." },
+  { icon: Cpu, title: "Bileşen Bilgileri", text: "İşlemci, ekran kartı, RAM ve depolama zorunlu; anakart, güç kaynağı ve kasa bilgisi varsa eklenir." },
+  { icon: FileText, title: "Kullanım Durumu", text: "Ne kadar ve nasıl kullanıldığı, varsa bilinen arızalar, kutu ve fatura bilgisi." },
+  { icon: Tag, title: "Beklediğin Fiyat", text: "Sistemin için beklediğin tutar, Türk lirası olarak." },
   { icon: Camera, title: "Fotoğraflar", text: "En az bir, en fazla on fotoğraf. Önden, yandan, içeriden ve parça etiketlerinden net çekimler." },
 ];
 
@@ -38,7 +38,7 @@ export default function SellPage() {
       <div className="grid gap-12 py-12 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
         <section aria-labelledby="hazirla">
           <h2 id="hazirla" className="font-display text-2xl font-bold">
-            Göndermeden önce hazırla
+            Göndermeden Önce Hazırla
           </h2>
           <ul className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
             {checklist.map((item) => (
@@ -54,7 +54,7 @@ export default function SellPage() {
         <aside aria-labelledby="basla" className="lg:pt-12">
           <div className="rounded-2xl bg-surface p-6 sm:p-8">
             <h2 id="basla" className="font-display text-xl font-bold">
-              Başlamaya hazır mısın?
+              Başlamaya Hazır Mısın?
             </h2>
             <ul className="mt-5 flex flex-col gap-3 text-sm text-muted">
               {[

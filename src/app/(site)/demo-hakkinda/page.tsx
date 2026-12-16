@@ -15,23 +15,23 @@ export const metadata: Metadata = pageMeta({
 
 const limits = [
   {
-    title: "Veriler yalnızca bu tarayıcıda",
+    title: "Veriler Yalnızca Bu Tarayıcıda",
     text: "Teklifler, ilanlar, ilgi bildirimleri ve fotoğraflar sunucuya gönderilmez; bu tarayıcının yerel depolamasında tutulur. Başka bir cihazdan ya da tarayıcıdan bakan biri bunları göremez.",
   },
   {
-    title: "E-posta gönderilmez",
+    title: "E-Posta Gönderilmez",
     text: "Kayıtta ve girişte doğrulama kodu ekranda gösterilir. Gerçek bir e-posta gönderilmez ve adresin sana ait olduğu doğrulanmaz.",
   },
   {
-    title: "Oturum yalnızca tarayıcıda",
+    title: "Oturum Yalnızca Tarayıcıda",
     text: "Giriş bilgisi bu tarayıcının depolamasında tutulur ve sunucu tarafında bir güvenlik sağlamaz. Çıkış yaptığında oturum, bekleyen kod ve gönderilmemiş teklif taslağı bu tarayıcıdan silinir.",
   },
   {
-    title: "Yönetim paneli güvenli değil",
+    title: "Yönetim Paneli Güvenli Değil",
     text: "Yönetim paneline herkes girebilir; erişim kontrolü yalnızca tarayıcıda yapılır. Canlı kullanımda yetkilendirme sunucu tarafında kurulmalıdır.",
   },
   {
-    title: "İlanlar ve teklifler örnek",
+    title: "İlanlar ve Teklifler Örnek",
     text: "“Örnek” etiketli ilanlar ve teklifler gerçek değildir; görseller de temsilidir. Fiyatlar yalnızca arayüzü göstermek içindir.",
   },
   {
@@ -39,7 +39,7 @@ const limits = [
     text: "Alt bilgideki sürüm numarası yalnızca hangi demo derlemesinin yayında olduğunu gösterir. Bir üretim sürümü ya da güvenlik garantisi anlamına gelmez.",
   },
   {
-    title: "Yasal metinler taslak",
+    title: "Yasal Metinler Taslak",
     text: "Yasal sayfalar hukukçu tarafından gözden geçirilmemiş taslaklardır ve işletme bilgileri yer tutucu olarak bırakılmıştır.",
   },
 ];
@@ -55,7 +55,7 @@ export default function DemoAboutPage() {
       <div className="grid gap-12 py-12 lg:grid-cols-[1.3fr_1fr] lg:gap-16">
         <section aria-labelledby="sinirlar">
           <h2 id="sinirlar" className="font-display text-2xl font-bold">
-            Bilmen gerekenler
+            Bilmen Gerekenler
           </h2>
           <ul className="mt-6 flex flex-col divide-y divide-line border-y border-line">
             {limits.map((item) => (
@@ -70,7 +70,7 @@ export default function DemoAboutPage() {
         <section aria-labelledby="dene" className="flex flex-col gap-6">
           <div className="rounded-2xl bg-surface p-6 sm:p-8">
             <h2 id="dene" className="font-display text-xl font-bold">
-              Nasıl denerim?
+              Nasıl Denerim?
             </h2>
             <ol className="mt-5 flex list-decimal flex-col gap-3 pl-5 text-sm leading-relaxed text-muted">
               <li>
@@ -99,7 +99,7 @@ export default function DemoAboutPage() {
             </ol>
           </div>
           <div className="rounded-2xl border border-line p-6 sm:p-8">
-            <h2 className="font-display text-xl font-bold">Baştan başla</h2>
+            <h2 className="font-display text-xl font-bold">Baştan Başla</h2>
             <p className="mt-2 text-sm text-muted">
               Demo verilerini sıfırlamak için bu tarayıcıdaki tüm site verilerini silebilirsin. Örnek veriler bir sonraki
               ziyarette yeniden yüklenir.

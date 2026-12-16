@@ -12,7 +12,7 @@ const rows: Array<[keyof OfferFields, string]> = [
   ["motherboard", "Anakart"],
   ["psu", "Güç kaynağı"],
   ["caseAndOther", "Kasa ve diğer bileşenler"],
-  ["usage", "Kullanım durumu"],
+  ["usage", "Kullanım Durumu"],
   ["knownIssues", "Bilinen arızalar"],
   ["accessories", "Aksesuarlar"],
   ["description", "Açıklama"],

@@ -504,7 +504,7 @@ await step("Kontrol raporu yazdırılabilir sayfada QR ile açılır; garanti sa
   const id = new URL(page.url()).searchParams.get("id");
   await page.getByRole("link", { name: "Raporu yazdır" }).click();
   await page.waitForURL(/\/ilan\/rapor\/\?id=/);
-  await expectVisible(page.getByRole("heading", { level: 1, name: /Kontrol raporu/ }));
+  await expectVisible(page.getByRole("heading", { level: 1, name: /Kontrol Raporu/ }));
   await expectVisible(page.getByText(LISTING).first());
   await expectVisible(page.getByText("Ekran kartı stres testi"));
   const qr = page.getByRole("img", { name: "İlan sayfasının QR kodu" });
@@ -565,7 +565,7 @@ await step("Hesabım'da ilgilendiğim ilan görünür", async () => {
   await dialog.getByRole("button", { name: "Tamam" }).click();
   await go("/hesabim/");
   const section = page.locator("#ilgilerim");
-  await expectVisible(section.getByRole("heading", { name: "İlgilendiğim ilanlar" }));
+  await expectVisible(section.getByRole("heading", { name: "İlgilendiğim İlanlar" }));
   await expectVisible(section.getByRole("link", { name: title }));
   await go("/yonetim/ilgi/");
   const card = page.locator("article", { hasText: "Hesap Sahibi" });
@@ -742,7 +742,7 @@ await step("Parça talebi: hesapta görünür, yönetimde listelenir ve işaretl
 
 await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi görür", async () => {
   await go("/sistem-topla/");
-  await expectVisible(page.getByRole("heading", { level: 1, name: "Bana sistem topla" }));
+  await expectVisible(page.getByRole("heading", { level: 1, name: "Bana Sistem Topla" }));
   await page.getByRole("button", { name: "Talebi gönder" }).click();
   await expectVisible(page.getByText("Bütçeyi rakamla yaz, en az ₺1.000."));
   await page.getByLabel("Bütçen (₺)").fill("30000");
@@ -788,7 +788,7 @@ await step("Ana sayfa: öne çıkan ilanlar hizmetlerden önce, SSS güncel", as
   await go("/");
   const order = await page.locator("main h2").evaluateAll((items) => items.map((item) => item.textContent?.trim()));
   const at = (title) => order.indexOf(title);
-  if (at("Öne çıkan ilanlar") < 0 || at("Öne çıkan ilanlar") > at("İkinci el donanım için iki yol") || at("İkinci el donanım için iki yol") > at("Üç adımda teklif")) {
+  if (at("Öne Çıkan İlanlar") < 0 || at("Öne Çıkan İlanlar") > at("İkinci El Donanım için İki Yol") || at("İkinci El Donanım için İki Yol") > at("Üç Adımda Teklif")) {
     throw new Error(`ana sayfa sırası beklenmedik: ${order.join(" | ")}`);
   }
   const faq = page.locator("#sss");
@@ -810,8 +810,43 @@ await step("Sistem topla bağlantısı: ana sayfa, ilanlar, mobil menü", async 
   await page.setViewportSize({ width: 375, height: 800 });
   await go("/");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
-  await opens(page.getByRole("navigation", { name: "Mobil menü" }).getByRole("link", { name: "Bana sistem topla" }));
+  await opens(page.getByRole("navigation", { name: "Mobil menü" }).getByRole("link", { name: "Sistem Topla", exact: true }));
   await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her öğe var", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  const bar = page.getByRole("navigation", { name: "Ana menü" });
+  for (const name of ["İlanlar", "Sistem Topla", "PC Takas"]) await expectVisible(bar.getByRole("link", { name, exact: true }));
+  const more = bar.getByRole("button", { name: "Daha Fazla" });
+  await more.click();
+  const menu = page.locator("#daha-fazla-menu");
+  for (const name of ["Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) await expectVisible(menu.getByRole("link", { name: new RegExp(`^${name}`) }));
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-desktop.png` });
+  await page.keyboard.press("Escape");
+  if (await menu.isVisible()) throw new Error("Daha Fazla menüsü Escape ile kapanmadı");
+  await more.click();
+  await menu.getByRole("link", { name: /^Garanti/ }).click();
+  await page.waitForURL(/\/garanti\/$/);
+  if (await menu.isVisible()) throw new Error("menü sayfa değişince açık kaldı");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go("/");
+  await page.getByRole("button", { name: "Menüyü aç" }).click();
+  const mobile = page.getByRole("navigation", { name: "Mobil menü" });
+  for (const name of ["Ana Sayfa", "İlanlar", "Sistem Topla", "PC Takas", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
+    await expectVisible(mobile.getByRole("link", { name, exact: true }));
+  }
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-mobile.png` });
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("Ana sayfa hızlı filtreleri ilanları süzer", async () => {
+  await go("/");
+  const chips = page.getByRole("navigation", { name: "Hızlı filtreler" });
+  await chips.getByRole("link", { name: "Ekran Kartları" }).click();
+  await page.waitForURL(/\/ilanlar\/\?kategori=ekran-karti/);
 });
 
 await step("Mobil menü açılır, Escape ile kapanır", async () => {

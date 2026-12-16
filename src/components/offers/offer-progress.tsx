@@ -70,7 +70,7 @@ export const OfferProgress = ({ offer, mailUpdates = false }: { offer: Offer; ma
   return (
     <section aria-labelledby="teklif-adimlari" className="rounded-xl border border-line px-3 py-5 sm:px-6 sm:py-6">
       <h2 id="teklif-adimlari" className="sr-only">
-        Teklifin hangi adımda
+        Teklifin Hangi Adımda
       </h2>
       <ol className="grid grid-cols-4">
         {steps.map((step, index) => (

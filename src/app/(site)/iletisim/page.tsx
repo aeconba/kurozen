@@ -38,7 +38,7 @@ export default function ContactPage() {
       <div className="grid gap-10 py-12 lg:grid-cols-2 lg:gap-16">
         <section aria-labelledby="kanallar">
           <h2 id="kanallar" className="font-display text-2xl font-bold">
-            İletişim kanalları
+            İletişim Kanalları
           </h2>
           <ul className="mt-6 flex flex-col gap-4">
             <li className="rounded-xl border border-line p-5">
@@ -76,7 +76,7 @@ export default function ContactPage() {
 
         <section id="isletme-bilgileri" aria-labelledby="isletme-bilgileri-baslik" className="scroll-mt-24">
           <h2 id="isletme-bilgileri-baslik" className="font-display text-2xl font-bold">
-            İşletme bilgileri
+            İşletme Bilgileri
           </h2>
           <p className="mt-2 text-sm text-muted">
             Köşeli parantez içindeki alanlar henüz belirlenmemiştir ve işletme bilgileri netleşince doldurulacaktır.

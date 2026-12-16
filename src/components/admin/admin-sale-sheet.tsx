@@ -94,7 +94,7 @@ export const AdminSaleSheet = () => {
           <div>
             <Logo size="md" className="print:hidden" />
             <Logo size="md" tone="black" label="" className="hidden print:inline-flex" />
-            <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Teslim tutanağı</h1>
+            <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Teslim Tutanağı</h1>
             <p className="mt-1 text-sm text-muted">
               {sale.number} · {dateOnly(sale.deliveredAt)}
             </p>
@@ -134,7 +134,7 @@ export const AdminSaleSheet = () => {
 
         <section aria-labelledby="tutanak-kontrol" className="border-b border-line py-6">
           <h2 id="tutanak-kontrol" className="eyebrow">
-            Teslimde birlikte yapılanlar
+            Teslimde Birlikte Yapılanlar
           </h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm">
             {(Object.keys(saleChecklistLabel) as Array<keyof SaleChecklist>).map((key) => (
@@ -153,7 +153,7 @@ export const AdminSaleSheet = () => {
 
         <section aria-labelledby="tutanak-garanti" className="border-b border-line py-6 text-sm leading-relaxed">
           <h2 id="tutanak-garanti" className="eyebrow">
-            Kurozen garantisi
+            Kurozen Garantisi
           </h2>
           {sale.warrantyUntil ? (
             <p className="mt-2">

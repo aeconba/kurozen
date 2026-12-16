@@ -11,7 +11,7 @@ import { withBase } from "@/lib/base-path";
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: "Kurozen Gear · İkinci el PC sistemleri ve parçaları, Antalya",
+    default: "Kurozen Gear · İkinci El PC Sistemleri ve Parçaları, Antalya",
     template: "%s · Kurozen Gear",
   },
   description: site.description,

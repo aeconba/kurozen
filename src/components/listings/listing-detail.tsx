@@ -46,7 +46,7 @@ import { ListingCard } from "./listing-card";
 import { ListingGallery } from "./listing-gallery";
 import { ShareDialog } from "./share-dialog";
 import { DevicePassport } from "./device-passport";
-import { InspectionReport } from "./inspection-report";
+import { InspectionReport, ReportChip } from "./inspection-report";
 import { warrantyLabel } from "@/lib/inspection";
 import { serverMode } from "@/lib/api";
 
@@ -247,6 +247,7 @@ export const ListingDetail = () => {
                 </ul>
               )}
               <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]">{listing.title}</h1>
+              <ReportChip listing={listing} />
 
               {stats.favorites > 0 && (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted">
@@ -371,7 +372,7 @@ export const ListingDetail = () => {
           {keySpecs.length > 0 && (
             <section aria-labelledby="one-cikan-ozellikler">
               <h2 id="one-cikan-ozellikler" className="sr-only">
-                Öne çıkan özellikler
+                Öne Çıkan Özellikler
               </h2>
               <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
                 {keySpecs.map((spec) => (
@@ -475,6 +476,11 @@ export const ListingDetail = () => {
               <p className="truncate text-xs text-muted">{listing.title}</p>
               <p className="font-display text-lg font-bold tabular-nums">{formatPrice(listing.price)}</p>
             </div>
+            {whatsapp && (
+              <ButtonAnchor href={whatsapp} variant="secondary" className="shrink-0 px-3" aria-label="WhatsApp'tan yaz (yeni sekmede açılır)">
+                <MessageCircle className="size-5" aria-hidden />
+              </ButtonAnchor>
+            )}
             <Button onClick={() => setInterestOpen(true)} className="shrink-0">
               {reserved ? "Sıraya gir" : "İlgileniyorum"}
             </Button>

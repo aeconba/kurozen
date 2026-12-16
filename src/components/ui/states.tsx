@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { site } from "@/lib/site-config";
 import { cn } from "./cn";
+import { titleCase } from "@/lib/title-case";
 
 export const EmptyState = ({
   icon: Icon,
@@ -19,7 +20,7 @@ export const EmptyState = ({
 }) => (
   <div className={cn("flex flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-14 text-center", className)}>
     <Icon className="size-8 text-subtle" strokeWidth={1.5} aria-hidden />
-    <h2 className="mt-4 font-display text-lg font-bold">{title}</h2>
+    <h2 className="mt-4 font-display text-lg font-bold">{titleCase(title)}</h2>
     {children && <div className="mt-2 max-w-md text-sm text-muted">{children}</div>}
     {action && <div className="mt-6">{action}</div>}
   </div>

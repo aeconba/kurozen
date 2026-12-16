@@ -59,7 +59,7 @@ export const EmailConfirm = () => {
   if (!serverMode) {
     return (
       <Card>
-        <h1 className="font-display text-2xl font-bold">E-posta bildirimleri</h1>
+        <h1 className="font-display text-2xl font-bold">E-Posta Bildirimleri</h1>
         <Notice tone="warn" title="Demo sürüm">
           Bu demo sürümde e-posta gönderilmez; doğrulama ve iptal bağlantıları yalnızca sitenin sunucu sürümünde çalışır.
         </Notice>
@@ -71,7 +71,7 @@ export const EmailConfirm = () => {
   if (mode.kind === "none") {
     return (
       <Card>
-        <h1 className="font-display text-2xl font-bold">Bağlantı eksik</h1>
+        <h1 className="font-display text-2xl font-bold">Bağlantı Eksik</h1>
         <p className="text-sm leading-relaxed text-muted">
           Bu sayfa e-postadaki bağlantıyla açılır. Bağlantıyı e-postadan kopyaladıysan tamamını yapıştırdığından emin ol.
         </p>
@@ -85,7 +85,7 @@ export const EmailConfirm = () => {
       <Card>
         <CheckCircle2 className="size-8 text-ok" aria-hidden />
         <div role="status">
-          <h1 className="font-display text-2xl font-bold">E-posta adresin doğrulandı</h1>
+          <h1 className="font-display text-2xl font-bold">E-Posta Adresin Doğrulandı</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Onayladığın kaydın gelişmeleri <span className="font-semibold text-fg">{done}</span> adresine de gelecek. Bu
             tarayıcıdan bırakacağın yeni formlarda adresin hazır gelir ve yeniden doğrulama gerekmez.
@@ -106,7 +106,7 @@ export const EmailConfirm = () => {
       <Card>
         <MailX className="size-8 text-muted" aria-hidden />
         <div role="status">
-          <h1 className="font-display text-2xl font-bold">Bu adrese artık bildirim göndermeyeceğiz</h1>
+          <h1 className="font-display text-2xl font-bold">Bu Adrese Artık Bildirim Göndermeyeceğiz</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Bildirimler durduruldu. İleride bir forma adresini yeniden eklersen, o kayıtla ilgili bildirimler tekrar başlar.
           </p>

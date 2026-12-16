@@ -16,22 +16,22 @@ export const metadata: Metadata = pageMeta({
 const steps = [
   {
     icon: Search,
-    title: "İstediğin ilanı seç",
+    title: "İstediğin İlanı Seç",
     text: "İlanlara göz at. Yayındaki bir ilanın sayfasındaki “Takasla yükselt” bağlantısı, teklif formunu o ilanla takas için açar.",
   },
   {
     icon: Camera,
-    title: "Verdiğin sistemi anlat",
+    title: "Verdiğin Sistemi Anlat",
     text: "Sistemini ya da parçanı, kullanım durumunu ve fotoğraflarını gönder. Formun en altındaki “Takas” bölümünden takas istediğin ilanı değiştirebilirsin.",
   },
   {
     icon: MessageSquareText,
-    title: "Teklifi ve farkı gör",
+    title: "Teklifi ve Farkı Gör",
     text: "Gönderdiğini inceleyip fiyat teklifimizi yazarız; aradaki farkı teklifinde görürsün. Teklifinin durumunu Hesabım'dan takip edersin.",
   },
   {
     icon: ArrowLeftRight,
-    title: "Elden takas",
+    title: "Elden Takas",
     text: `Anlaşırsak takas ${site.serviceArea} içinde elden yapılır. Teklifi kabul etmek zorunda değilsin.`,
   },
 ];

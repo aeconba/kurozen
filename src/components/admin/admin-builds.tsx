@@ -214,7 +214,7 @@ export const AdminBuilds = () => {
   return (
     <>
       <AdminPageHeader
-        title="Sistem talepleri"
+        title="Sistem Talepleri"
         description="Ziyaretçilerin “Bana sistem topla” formuyla bıraktığı talepler. Öneri yazınca müşterinin talep sayfasında görünür."
       />
       <InboxToolbar

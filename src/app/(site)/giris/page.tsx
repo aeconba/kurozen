@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({
 
 export default function LoginPage() {
   return (
-    <AuthPage eyebrow="Hesap" title="E-postanla giriş yap" mode="login">
+    <AuthPage eyebrow="Hesap" title="E-Postanla Giriş Yap" mode="login">
       <LoginForm />
     </AuthPage>
   );

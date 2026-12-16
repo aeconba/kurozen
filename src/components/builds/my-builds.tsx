@@ -23,7 +23,7 @@ export const MyBuilds = ({ phone }: { phone: string }) => {
     <section id="sistem-taleplerim" aria-labelledby="sistem-taleplerim-baslik" className="scroll-mt-32">
       <div className="flex items-end justify-between gap-4">
         <h2 id="sistem-taleplerim-baslik" className="font-display text-2xl font-bold">
-          Sistem taleplerim
+          Sistem Taleplerim
         </h2>
         <ButtonLink href="/sistem-topla/" size="sm" variant="secondary">
           <Plus className="size-4" aria-hidden />

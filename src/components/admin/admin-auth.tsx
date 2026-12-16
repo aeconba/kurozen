@@ -67,7 +67,7 @@ const CodeStep = ({ onBack }: { onBack: () => void }) => {
 
   return (
     <AuthLayout>
-      <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">İki adımlı doğrulama</h1>
+      <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">İki Adımlı Doğrulama</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         {backup
           ? "Kurulumda kaydettiğin yedek kodlardan birini yaz. Her kod bir kez çalışır."
@@ -152,7 +152,7 @@ export const AdminLogin = () => {
 
   return (
     <AuthLayout>
-      <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim paneli</h1>
+      <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim Paneli</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted">Devam etmek için yönetici hesabınla giriş yap.</p>
       <form onSubmit={submit} className="mt-8 flex flex-col gap-5" noValidate>
         <FormError message={error} />
@@ -300,7 +300,7 @@ const PasswordForm = ({
 /** Shown after signing in with a temporary password; the panel stays closed until it is replaced. */
 export const AdminFirstPassword = ({ user }: { user: AdminUser }) => (
   <AuthLayout>
-    <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Kendi şifreni belirle</h1>
+    <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Kendi Şifreni Belirle</h1>
     <p className="mt-3 text-sm leading-relaxed text-muted">
       Merhaba {user.displayName}. Bu hesap geçici bir şifreyle açıldı. Devam etmeden önce yalnızca senin bildiğin yeni
       bir şifre belirle.

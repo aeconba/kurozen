@@ -126,7 +126,7 @@ export const AdminOverview = () => {
   return (
     <>
       <AdminPageHeader
-        title="Genel bakış"
+        title="Genel Bakış"
         description={`${todayLabel()} · ${queue.length === 0 ? "Bekleyen iş yok." : `${queue.length} iş seni bekliyor${staleCount ? `, ${staleCount} tanesi 1 günden eski` : ""}.`}`}
         actions={
           <ButtonLink href="/yonetim/teklifler/?durum=inceleniyor" variant="secondary">

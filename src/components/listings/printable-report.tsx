@@ -95,7 +95,7 @@ export const PrintableReport = () => {
           <div>
             <Logo size="md" className="print:hidden" />
             <Logo size="md" tone="black" label="" className="hidden print:inline-flex" />
-            <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Kontrol raporu</h1>
+            <h1 className="mt-5 font-display text-2xl font-bold tracking-tight">Kontrol Raporu</h1>
             <p className="mt-1 text-sm text-muted">
               {formatDate(report.checkedAt)} · Kontrol eden: {report.checkedBy}
             </p>
@@ -145,7 +145,7 @@ export const PrintableReport = () => {
         {report.photos.length > 0 && (
           <section aria-labelledby="test-ekranlari" className="break-inside-avoid border-t border-line py-6">
             <h2 id="test-ekranlari" className="font-display text-lg font-bold">
-              Test ekranları
+              Test Ekranları
             </h2>
             <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {report.photos.map((photo, index) => (
@@ -160,7 +160,7 @@ export const PrintableReport = () => {
         {passport && passport.events.length > 0 && (
           <section aria-labelledby="rapor-cihaz-gecmisi" className="break-inside-avoid border-t border-line py-6">
             <h2 id="rapor-cihaz-gecmisi" className="font-display text-lg font-bold">
-              Cihaz geçmişi
+              Cihaz Geçmişi
             </h2>
             {passport.serialTail && (
               <div className="mt-2">

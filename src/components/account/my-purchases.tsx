@@ -349,7 +349,7 @@ export const MyPurchases = ({ email }: { email: string | null }) => {
   return (
     <section id="satin-aldiklarim" aria-labelledby="satin-aldiklarim-baslik" className="scroll-mt-32">
       <h2 id="satin-aldiklarim-baslik" className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-        Satın aldıklarım
+        Satın Aldıklarım
       </h2>
       <div className="mt-5 flex flex-col gap-4">
         {purchases.map((purchase) => (

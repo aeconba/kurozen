@@ -82,7 +82,7 @@ export const DevicePassport = ({ listingId }: { listingId: string }) => {
     <section aria-labelledby="cihaz-gecmisi">
       <h2 id="cihaz-gecmisi" className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
         <History className="size-5" aria-hidden />
-        Cihaz geçmişi
+        Cihaz Geçmişi
       </h2>
       <p className="mt-1 max-w-prose text-sm text-muted">
         Bu cihazın Kurozen&rsquo;deki kaydı. Kişisel bilgi içermez; daha önce bizden satıldıysa o kayıtlar da burada görünür.

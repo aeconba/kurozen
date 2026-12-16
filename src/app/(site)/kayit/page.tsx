@@ -12,7 +12,7 @@ export const metadata: Metadata = pageMeta({
 
 export default function RegisterPage() {
   return (
-    <AuthPage eyebrow="Hesap" title="Kurozen Gear hesabı oluştur" mode="register">
+    <AuthPage eyebrow="Hesap" title="Kurozen Gear Hesabı Oluştur" mode="register">
       <RegisterForm />
     </AuthPage>
   );
