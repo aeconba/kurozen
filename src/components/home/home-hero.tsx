@@ -122,19 +122,16 @@ export const HomeHero = () => (
     <div className="mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14">
       <nav aria-label="Kısayollar">
         <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
-          {shortcuts.map((item, index) => (
+          {shortcuts.map((item) => (
             <li key={item.href} className="bg-canvas">
               <Link
                 href={item.href}
-                className="group relative flex h-full flex-col justify-between gap-6 p-4 transition-colors duration-200 hover:bg-surface/70 focus-visible:bg-surface/70 sm:p-6"
+                className="group relative flex h-full flex-col justify-center p-4 transition-colors duration-200 hover:bg-surface/70 focus-visible:bg-surface/70 sm:p-6"
               >
                 <span
                   aria-hidden
                   className="absolute inset-x-0 top-0 h-px origin-left scale-x-0 bg-fg transition-transform duration-300 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none"
                 />
-                <span aria-hidden className="font-mono text-xs tracking-wider text-subtle tabular-nums">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
                 <span>
                   <span className="flex items-center gap-1.5 font-display text-[15px] font-bold sm:text-lg">
                     {item.title}
