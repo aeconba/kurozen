@@ -507,6 +507,7 @@ await step("Fiyat alarmı: girişliyken tek dokunuşla kurulur, Hesabım'da gör
   await page.getByRole("button", { name: "Fiyat düşerse haber ver" }).click();
   await visible(page.getByText(`Fiyat düşerse ${SELLER_EMAIL} adresine e-posta göndereceğiz`));
   await visible(page.getByText("Fiyat alarmı kurulu"));
+  await shotBoth(page, "fiyat-alarmi-kurulu", page.getByRole("heading", { name: LISTING }).locator(".."));
 
   const outsider = await open();
   await outsider.go(`/ilan/?id=${listingId}`);

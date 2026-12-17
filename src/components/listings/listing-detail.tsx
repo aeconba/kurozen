@@ -5,7 +5,6 @@ import {
   ArrowRight,
   CalendarClock,
   CalendarDays,
-  Check,
   ChevronRight,
   Eye,
   Heart,
@@ -26,7 +25,7 @@ import { recordView, useDb, useFavorites } from "@/lib/client-store";
 import { useIsAdmin } from "@/lib/admin-session";
 import { useListingStat } from "@/lib/listing-stats";
 import { isPublic } from "@/lib/domain";
-import { categoryLabel, conditionLabel, formatDate, formatPrice, listingExtraLabels } from "@/lib/labels";
+import { categoryLabel, conditionLabel, formatDate, formatPrice } from "@/lib/labels";
 import { usePhone } from "@/lib/use-media";
 import { site } from "@/lib/site-config";
 import { whatsappLink } from "@/lib/contact-links";
@@ -48,7 +47,8 @@ import { ListingGallery } from "./listing-gallery";
 import { ShareDialog } from "./share-dialog";
 import { DevicePassport } from "./device-passport";
 import { ListingQuestions } from "./listing-questions";
-import { InspectionReport, ReportChip } from "./inspection-report";
+import { InspectionReport } from "./inspection-report";
+import { ListingFacts } from "./listing-facts";
 import { hasReport, warrantyLabel } from "@/lib/inspection";
 import { serverMode } from "@/lib/api";
 
@@ -250,23 +250,10 @@ export const ListingDetail = () => {
                   {listing.brand ? `${listing.brand} · ` : ""}
                   {categoryLabel[listing.category]}
                 </span>
-                {admin && <ListingStatusBadge status={listing.status} />}
+                {listing.status !== "yayinda" && <ListingStatusBadge status={listing.status} />}
               </div>
               <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]">{listing.title}</h1>
-              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Ürün bilgisi">
-                <li>
-                  <Badge tone="outline">Kondisyon: {conditionLabel[listing.condition]}</Badge>
-                </li>
-                {listingExtraLabels(listing).map((label) => (
-                  <li key={label}>
-                    <Badge tone="outline">
-                      <Check className="size-3" aria-hidden />
-                      {label}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-              <ReportChip listing={listing} />
+              <ListingFacts listing={listing} />
 
               <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2">
                 <p className={cn("font-display text-4xl font-bold tabular-nums", sold && "text-subtle line-through decoration-2")}>

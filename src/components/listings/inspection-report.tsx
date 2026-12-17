@@ -43,25 +43,6 @@ export const inspectionCounts = (items: InspectionItem[]) => ({
   ok: items.filter((item) => item.result === "ok").length,
 });
 
-/** Short link to the report for the top of the buy box: "Kontrol Raporu · 8/8 sorunsuz". */
-export const ReportChip = ({ listing }: { listing: Listing }) => {
-  const report = listing.inspection;
-  if (!report || !hasReport(listing)) return null;
-  const { total, ok } = inspectionCounts(report.items);
-  return (
-    <a
-      href="#kontrol-raporu"
-      className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 text-xs font-semibold transition-colors duration-150 hover:bg-surface"
-    >
-      <ClipboardCheck className="size-3.5" aria-hidden />
-      Kontrol Raporu
-      <span className="font-normal text-muted tabular-nums">
-        · {ok}/{total} sorunsuz
-      </span>
-    </a>
-  );
-};
-
 /** The listing's Kurozen inspection report, as the admin wrote it. Nothing is shown when there is none. */
 export const InspectionReport = ({ listing }: { listing: Listing }) => {
   const report = listing.inspection;

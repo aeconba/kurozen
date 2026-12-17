@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, BellRing } from "lucide-react";
+import { Bell, BellRing, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { ApiError, apiPost, errorText, serverMode } from "@/lib/api";
@@ -9,13 +9,32 @@ import { alertKeyFor, forgetAlert, rememberAlert, useAlertKeysVersion } from "@/
 import { useAccountsEnabled } from "@/lib/server-config";
 import type { Listing } from "@/lib/types";
 import { useCustomerMail } from "../email-opt-in";
+import { cn } from "../ui/cn";
 import { useToast } from "../ui/toast";
 import { useTurnstile } from "../ui/turnstile";
 
 type Created = { alert: { id: string }; key: string };
 
-const triggerClass =
-  "inline-flex items-center gap-1.5 text-sm font-semibold text-muted underline-offset-4 transition-colors hover:text-fg hover:underline";
+const rowClass =
+  "group flex w-full items-center gap-3 rounded-xl border p-2.5 pr-3.5 text-left transition-colors duration-150 focus-visible:outline-offset-2";
+
+/** The bell in its square; it rings on hover where motion is allowed. */
+const BellIcon = ({ on }: { on?: boolean }) => (
+  <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", on ? "bg-ok-soft text-ok" : "bg-inverse text-inverse-fg")}>
+    {on ? (
+      <BellRing className="size-[18px]" aria-hidden />
+    ) : (
+      <Bell className="size-[18px] origin-top motion-safe:group-hover:animate-[bell-ring_0.6s_ease-in-out]" aria-hidden />
+    )}
+  </span>
+);
+
+const Texts = ({ title, text }: { title: string; text: string }) => (
+  <span className="min-w-0 flex-1">
+    <span className="block text-sm font-semibold">{title}</span>
+    <span className="block text-xs text-muted">{text}</span>
+  </span>
+);
 
 /**
  * "Fiyat düşerse haber ver" under the price. Server build only, and only when customer e-mail is on: signed in it is
@@ -69,27 +88,37 @@ export const PriceAlert = ({ listing }: { listing: Listing }) => {
   let content;
   if (existing) {
     content = (
-      <p className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
-        <BellRing className="size-4 text-fg" aria-hidden />
-        <span className="font-semibold text-fg">Fiyat alarmı kurulu</span>
-        <span aria-hidden>·</span>
-        <button type="button" onClick={remove} disabled={busy} aria-label="Fiyat alarmını kaldır" className={triggerClass}>
+      <div className={cn(rowClass, "border-line bg-surface")}>
+        <BellIcon on />
+        <Texts title="Fiyat alarmı kurulu" text="Fiyat düşerse e-postayla haber vereceğiz." />
+        <button
+          type="button"
+          onClick={remove}
+          disabled={busy}
+          aria-label="Fiyat alarmını kaldır"
+          className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted transition-colors duration-150 hover:bg-raised hover:text-fg"
+        >
           Kaldır
         </button>
-      </p>
+      </div>
     );
   } else if (mail && accounts && session) {
     content = (
-      <button type="button" onClick={create} disabled={busy} className={triggerClass}>
-        <Bell className="size-4" aria-hidden />
-        Fiyat düşerse haber ver
+      <button type="button" onClick={create} disabled={busy} className={cn(rowClass, "border-line bg-canvas hover:border-line-strong hover:bg-surface")}>
+        <BellIcon />
+        <Texts title="Fiyat düşerse haber ver" text="Fiyat düşünce e-postayla haber veririz." />
+        <ChevronRight className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
       </button>
     );
   } else if (mail && accounts) {
     content = (
-      <Link href={`/giris/?sonra=${encodeURIComponent(`/ilan/?id=${listing.id}`)}`} className={triggerClass}>
-        <Bell className="size-4" aria-hidden />
-        Fiyat alarmı için giriş yap
+      <Link
+        href={`/giris/?sonra=${encodeURIComponent(`/ilan/?id=${listing.id}`)}`}
+        className={cn(rowClass, "border-line bg-canvas hover:border-line-strong hover:bg-surface")}
+      >
+        <BellIcon />
+        <Texts title="Fiyat alarmı için giriş yap" text="Fiyat düşünce e-postayla haber veririz." />
+        <ChevronRight className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden />
       </Link>
     );
   } else {
@@ -97,7 +126,7 @@ export const PriceAlert = ({ listing }: { listing: Listing }) => {
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-4">
       {content}
       {captcha.widget}
     </div>

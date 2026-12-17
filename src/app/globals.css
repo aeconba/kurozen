@@ -285,6 +285,26 @@
   }
 }
 
+/* The price alert bell swings once on hover. */
+@keyframes bell-ring {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-12deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+  80% {
+    transform: rotate(-4deg);
+  }
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
