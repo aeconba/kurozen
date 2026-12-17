@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Plus, Share2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Plus, ScanSearch, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
@@ -42,6 +42,7 @@ import { useToast } from "../ui/toast";
 import { withBase } from "@/lib/base-path";
 import { Kbd, Panel } from "./admin-ui";
 import { AttributeFields } from "./attribute-fields";
+import { CatalogFillDialog, CatalogMatch, type FillStart } from "./catalog-fill";
 import { useServerMeta } from "@/lib/server-db";
 import { canNotifyRequest } from "@/lib/part-found";
 import { NotifyButton, usePartFoundSent } from "./admin-part-found";
@@ -194,6 +195,8 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => toDraft(listing));
   const [shareOpen, setShareOpen] = useState(false);
+  // A new dialog per opening (session), so it starts from the chosen part or system each time.
+  const [fill, setFill] = useState<{ session: number; start: FillStart; open: boolean }>({ session: 0, start: { kind: "choose", mode: "part" }, open: false });
   const [removed, setRemoved] = useState<Photo[]>([]);
   const [attempted, setAttempted] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -233,6 +236,17 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
     setDirty(true);
+  };
+
+  const openFill = (start: FillStart) => setFill((current) => ({ session: current.session + 1, start, open: true }));
+  const fillTarget = {
+    title: draft.title,
+    category: draft.category,
+    brand: draft.brand,
+    summary: draft.summary,
+    description: draft.description,
+    attributes: draft.attributes,
+    specs: draft.specs,
   };
 
   const setSpec = (index: number, patch: Partial<ListingSpec>) =>
@@ -348,7 +362,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
     { label: "En az bir fotoğraf", done: draft.photos.length > 0 },
     {
       label: "En az üç teknik özellik (önerilir)",
-      done: preview.specs.length >= 3,
+      done: preview.specs.length + Object.keys(attributes).length >= 3,
       optional: true,
     },
   ];
@@ -404,6 +418,21 @@ const Editor = ({ listing }: { listing?: Listing }) => {
           </Button>
         </div>
         {listing && <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />}
+        {fill.session > 0 && (
+          <CatalogFillDialog
+            key={fill.session}
+            open={fill.open}
+            start={fill.start}
+            target={fillTarget}
+            onClose={() => setFill((current) => ({ ...current, open: false }))}
+            onApply={(next, count) => {
+              setDraft((current) => ({ ...current, ...next }));
+              setDirty(true);
+              setFill((current) => ({ ...current, open: false }));
+              toast(`${count} alan katalogdan dolduruldu`);
+            }}
+          />
+        )}
       </div>
 
       {saveError && (
@@ -419,7 +448,15 @@ const Editor = ({ listing }: { listing?: Listing }) => {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Panel title="Temel bilgiler">
+          <Panel
+            title="Temel bilgiler"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => openFill({ kind: "choose", mode: draft.category === "hazir-sistem" ? "system" : "part" })}>
+                <ScanSearch className="size-4" aria-hidden />
+                Katalogdan Doldur
+              </Button>
+            }
+          >
             <div className="flex flex-col gap-5 p-5">
               <Field
                 label="Başlık"
@@ -441,6 +478,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
                   </div>
                 )}
               </Field>
+              {!listing && <CatalogMatch title={draft.title} onFill={openFill} />}
               <div className="grid gap-5 sm:grid-cols-3">
                 <Field label="Kategori">
                   {(props) => (

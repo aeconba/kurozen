@@ -979,6 +979,45 @@ await step("PC Sihirbazı: hazır sistem tek tıkla dolar, parçalar serilere ay
   await expectVisible(page.getByRole("button", { name: /^1080p Oyun/ }));
 });
 
+await step("Yönetim: katalogdan hızlı ilan; başlıktan öneri, tek parça, sihirbaz bağlantısıyla hazır sistem", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/yonetim/ilan/");
+  await page.getByLabel("Başlık").fill("MSI RTX 3060 Ti Gaming X");
+  await expectVisible(page.getByRole("status").getByText("GeForce RTX 3060 Ti"));
+  await page.getByRole("button", { name: "Bilgileri Doldur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Katalogdan Doldur" });
+  await expectVisible(dialog.getByText("Kaynak:"));
+  // A filled field is only offered, never overwritten unasked; empty ones start ticked.
+  await expectVisible(dialog.getByRole("region", { name: "Dolu alanlar" }).getByText("Başlık", { exact: true }));
+  if (await dialog.getByRole("region", { name: "Dolu alanlar" }).getByRole("checkbox").first().isChecked()) throw new Error("dolu başlık önceden işaretli");
+  await expectVisible(dialog.getByText("Elle girmen gerekenler"));
+  await dialog.getByRole("button", { name: /Alanı Doldur$/ }).click();
+  await dialog.waitFor({ state: "hidden" });
+  if ((await page.getByLabel("Başlık").inputValue()) !== "MSI RTX 3060 Ti Gaming X") throw new Error("başlığın üzerine yazıldı");
+  if ((await page.getByLabel("Kategori").inputValue()) !== "ekran-karti") throw new Error("kategori ekran kartı olmadı");
+  if ((await page.getByLabel("Bellek", { exact: true }).inputValue()) !== "8") throw new Error("video belleği dolmadı");
+  if (!(await page.getByLabel("Kısa özet").inputValue()).startsWith("GeForce RTX 3060 Ti:")) throw new Error("kısa özet dolmadı");
+
+  await page.getByRole("button", { name: "Katalogdan Doldur" }).click();
+  await dialog.getByRole("button", { name: "Hazır Sistem" }).click();
+  await dialog.getByLabel("Sihirbaz bağlantısından al").fill("https://kurozen.tr/pc-toplama/?cpu=amd-ryzen-5-5600&gpu=geforce-rtx-3060-12gb&ram=kingston-fury-beast-16gb-2x8gb-ddr4-3200");
+  await dialog.getByRole("button", { name: "Parçaları Al" }).click();
+  await expectVisible(dialog.getByRole("region", { name: "Sistemin parçaları" }).getByText("GeForce RTX 3060 12GB"));
+  await dialog.getByRole("button", { name: "Önizle" }).click();
+  await expectVisible(dialog.getByText("Kaynak:"));
+  await dialog.getByRole("button", { name: "Hepsinin üzerine yaz" }).click();
+  await dialog.getByRole("button", { name: /Alanı Doldur$/ }).click();
+  await dialog.waitFor({ state: "hidden" });
+  if ((await page.getByLabel("Başlık").inputValue()) !== "Ryzen 5 5600 + RTX 3060 12GB Sistem") throw new Error("sistem başlığı dolmadı");
+  if ((await page.getByLabel("Kategori").inputValue()) !== "hazir-sistem") throw new Error("kategori hazır sistem olmadı");
+  if (!(await page.getByLabel("Açıklama").inputValue()).includes("Tahmini oyun performansı")) throw new Error("tahmini FPS açıklamaya eklenmedi");
+  // Leave the unsaved draft: accept the browser's "leave page?" question.
+  const leave = (question) => question.accept();
+  page.on("dialog", leave);
+  await go("/");
+  page.off("dialog", leave);
+});
+
 await step("Ana sayfa: arama kutusu ilanlarda arar, kısayol kartları açılır, ilan sayısı rozeti yok", async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await go("/");
