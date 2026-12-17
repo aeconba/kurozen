@@ -403,8 +403,12 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   **Teknik** (ayrıntı tablosu, kondisyon, Kurozen garantisi, kontrol raporu) ve **Kampanya** (son 14 günde fiyatı düşen
   ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt
   kenar Instagram'ın düğmeleri için boş bırakılır. **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa),
-  fotoğraflar (en az iki fotoğraf varsa) ve iletişim slaytı, "2/5" sayacıyla. REZERVE / SATILDI ve ÖRNEK İLAN rozetleri
-  kendiliğinden eklenir. Altta düzenlenebilir **açıklama metni** (başlık, fiyat, ana bilgiler, garanti, rapor, hizmet
+  fotoğraflar (en az iki fotoğraf varsa) ve iletişim slaytı. Görsellerde durum rozeti (REZERVE / SATILDI) ve sayfa
+  sayacı yok; hiçbir slaytta küçük üst başlık (kategori, kondisyon, "Fotoğraflar") yazmaz, başlık doğrudan gelir. Zemin
+  üstten hafif ışıklı siyah, arkada soluk kartal logosu ve kenarlarda karartma; fiyatta hafif parlama, ana bilgiler buzlu
+  kutucuklarda (değer uzunsa iki sütun), fotoğraflar gölgeli ve ince çerçeveli, vitrin fotoğrafı zemine yumuşakça erir.
+  Alt bilgide logo ile site adresi ve Instagram hesabı var. Yalnızca demodaki örnek ilanlarda ÖRNEK İLAN, kampanya
+  görselinde FİYAT DÜŞTÜ etiketi çıkar. Altta düzenlenebilir **açıklama metni** (başlık, fiyat, ana bilgiler, garanti, rapor, hizmet
   bölgesi, ilan bağlantısı) ve kategoriye, markaya, modele göre en fazla 15 **etiket** hazırlanır; "Metni Kopyala" ile alınır
   (Instagram paylaşırken metni almaz). Telefonda görseller doğrudan paylaşım menüsüyle gönderilir. Görsellerde yalnızca
   ilanın kendi bilgileri, değiştirilmemiş logo ve site adresi bulunur; slogan kullanılmaz. Fotoğrafsız ilanda yazı ağırlıklı

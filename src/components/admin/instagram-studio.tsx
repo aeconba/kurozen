@@ -14,7 +14,8 @@ import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { listingUrl } from "../listings/share-dialog";
 
-type Made = { key: string; label: string; blob: Blob; url: string; name: string };
+/** One drawn image; `format` is the size it was drawn at, which can lag the picker while a new one renders. */
+type Made = { key: string; label: string; format: StudioFormat; blob: Blob; url: string; name: string };
 type Mode = "tek" | "seri";
 
 const Segmented = <T extends string>({
@@ -119,7 +120,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
     let alive = true;
     setWorking(true);
     setError(undefined);
-    const jobs: { key: string; label: string; slide: StudioSlide; format: StudioFormat; suffix: string; counter?: { index: number; total: number } }[] =
+    const jobs: { key: string; label: string; slide: StudioSlide; format: StudioFormat; suffix: string }[] =
       mode === "tek"
         ? [{ key: "tek", label: TEMPLATES[template].label, slide: template, format, suffix: `${format}-${template}` }]
         : chosenSlides.map((slide, index) => ({
@@ -128,12 +129,11 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
             slide: slide === "kapak" ? coverTemplate : slide,
             format: seriesFormat,
             suffix: `${index + 1}-${slide}`,
-            counter: { index: index + 1, total: chosenSlides.length },
           }));
     Promise.all(
       jobs.map(async (job) => {
-        const blob = await renderStudio({ listing, format: job.format, slide: job.slide, photos: ordered, collage: canCollage && collage, counter: job.counter, now });
-        return { key: job.key, label: job.label, blob, url: URL.createObjectURL(blob), name: studioFileName(listing, job.suffix) };
+        const blob = await renderStudio({ listing, format: job.format, slide: job.slide, photos: ordered, collage: canCollage && collage, now });
+        return { key: job.key, label: job.label, format: job.format, blob, url: URL.createObjectURL(blob), name: studioFileName(listing, job.suffix) };
       }),
     )
       .then((result) => {
@@ -204,7 +204,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
               <div className={cn("relative mx-auto w-full overflow-hidden rounded-xl border border-line bg-raised", format === "hikaye" ? "max-w-[240px]" : "max-w-[320px]")}>
                 {made[0] ? (
                   // eslint-disable-next-line @next/next/no-img-element -- generated blob preview
-                  <img src={made[0].url} alt={`${listing.title}: ${FORMATS[format].label.toLocaleLowerCase("tr")} görseli`} width={FORMATS[format].width} height={FORMATS[format].height} className="block h-auto w-full" />
+                  <img src={made[0].url} alt={`${listing.title}: ${FORMATS[made[0].format].label.toLocaleLowerCase("tr")} görseli`} width={FORMATS[made[0].format].width} height={FORMATS[made[0].format].height} className="block h-auto w-full" />
                 ) : (
                   <div style={{ aspectRatio: `${FORMATS[format].width} / ${FORMATS[format].height}` }} />
                 )}
@@ -220,7 +220,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
                 {made.map((item, index) => (
                   <li key={item.key} className="w-40 shrink-0 snap-start">
                     {/* eslint-disable-next-line @next/next/no-img-element -- generated blob preview */}
-                    <img src={item.url} alt={`${index + 1}. slayt: ${item.label}`} width={FORMATS[seriesFormat].width} height={FORMATS[seriesFormat].height} className="block h-auto w-full rounded-lg border border-line" />
+                    <img src={item.url} alt={`${index + 1}. slayt: ${item.label}`} width={FORMATS[item.format].width} height={FORMATS[item.format].height} className="block h-auto w-full rounded-lg border border-line" />
                     <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
                       <span className="truncate text-muted">
                         {index + 1}. {item.label}

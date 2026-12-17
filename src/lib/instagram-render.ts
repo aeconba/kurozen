@@ -3,8 +3,8 @@
 import { withBase } from "./base-path";
 import { priceDrop } from "./domain";
 import { hasReport, resultLabel, warrantyLabel } from "./inspection";
-import { FORMATS, keyFacts, reportCounts, statusBand, type StudioFormat } from "./instagram";
-import { categoryLabel, conditionLabel, formatDate, formatPrice } from "./labels";
+import { FORMATS, keyFacts, reportCounts, type StudioFormat } from "./instagram";
+import { conditionLabel, formatDate, formatPrice } from "./labels";
 import { site } from "./site-config";
 import type { Listing } from "./types";
 
@@ -23,8 +23,6 @@ export type RenderInput = {
   photos: string[];
   /** Story only: the cover with two more photos under it. */
   collage?: boolean;
-  /** Carousel position, drawn as "2/5". */
-  counter?: { index: number; total: number };
   now: Date;
 };
 
@@ -36,7 +34,6 @@ const FG = "#ffffff";
 const SOFT = "#e5e5e5";
 const MUTED = "#a3a3a3";
 const SUBTLE = "#8a8a8a";
-const LINE = "#262626";
 const LEFT = 72;
 
 type Ctx = CanvasRenderingContext2D;
@@ -137,20 +134,107 @@ const pill = (ctx: Ctx, text: string, x: number, y: number, style: PillStyle, si
   return w;
 };
 
-const eyebrow = (ctx: Ctx, text: string, x: number, y: number, width: number) => {
-  ctx.fillStyle = MUTED;
-  ctx.font = `600 26px ${DISPLAY}`;
-  spaced(ctx, "6px");
-  ctx.fillText(fit(ctx, text.toLocaleUpperCase("tr"), width), x, y);
-  spaced(ctx, "0px");
-};
-
 /** Where Instagram's own buttons cover a story: keep text out of the top and bottom bands. */
 const safe = (format: StudioFormat) => (format === "hikaye" ? { top: 230, bottom: 230 } : { top: 0, bottom: 0 });
 
+/** A hairline that fades out at both ends. */
+const rule = (ctx: Ctx, x: number, y: number, w: number) => {
+  const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
+  gradient.addColorStop(0, "rgba(255,255,255,0)");
+  gradient.addColorStop(0.15, "rgba(255,255,255,0.16)");
+  gradient.addColorStop(0.85, "rgba(255,255,255,0.16)");
+  gradient.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x, y, w, 2);
+};
+
+/** Fixed (seeded) grain so every render of the same card is identical. */
+let grainTile: HTMLCanvasElement | null = null;
+const grain = () => {
+  if (grainTile) return grainTile;
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 160;
+  const g = tile.getContext("2d");
+  if (!g) return tile;
+  const data = g.createImageData(160, 160);
+  let seed = 20260;
+  for (let i = 0; i < data.data.length; i += 4) {
+    seed = (seed * 16807) % 2147483647;
+    const v = (seed / 2147483647) * 255;
+    data.data[i] = data.data[i + 1] = data.data[i + 2] = v;
+    data.data[i + 3] = 255;
+  }
+  g.putImageData(data, 0, 0);
+  grainTile = tile;
+  return tile;
+};
+
+/** The ground: near-black with a soft light from the top, the eagle mark large and faded, and a vignette. */
+const backdrop = async (ctx: Ctx, width: number, height: number) => {
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, width, height);
+  const light = ctx.createRadialGradient(width * 0.5, -height * 0.08, 0, width * 0.5, -height * 0.08, height * 0.95);
+  light.addColorStop(0, "rgba(255,255,255,0.075)");
+  light.addColorStop(0.5, "rgba(255,255,255,0.02)");
+  light.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, width, height);
+  const mark = await tryImage(withBase("/brand/mark-white.webp"));
+  if (mark) {
+    const w = width * 1.25;
+    const h = (mark.naturalHeight / mark.naturalWidth) * w;
+    ctx.save();
+    ctx.translate(width * 0.7, height * 0.66);
+    ctx.rotate((-6 * Math.PI) / 180);
+    ctx.globalAlpha = 0.05;
+    ctx.drawImage(mark, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+  const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.78);
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, width, height);
+};
+
+/** Fine grain over the whole card, so the dark gradients do not band. */
+const finish = (ctx: Ctx, width: number, height: number) => {
+  const pattern = ctx.createPattern(grain(), "repeat");
+  if (!pattern) return;
+  ctx.save();
+  ctx.globalAlpha = 0.03;
+  ctx.globalCompositeOperation = "overlay";
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+};
+
+/** Text with a soft white glow behind it. */
+const glowText = (ctx: Ctx, text: string, x: number, y: number, strength = 0.22) => {
+  ctx.save();
+  ctx.shadowColor = `rgba(255,255,255,${strength})`;
+  ctx.shadowBlur = 44;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+  ctx.fillText(text, x, y);
+};
+
+/** A frosted card behind a group of rows. */
+const card = (ctx: Ctx, x: number, y: number, w: number, h: number, radius = 28) => {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  const fill = ctx.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, "rgba(255,255,255,0.055)");
+  fill.addColorStop(1, "rgba(255,255,255,0.02)");
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.09)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+};
+
 const footer = async (ctx: Ctx, width: number, top: number) => {
-  ctx.fillStyle = LINE;
-  ctx.fillRect(LEFT, top, width - LEFT * 2, 2);
+  rule(ctx, LEFT, top, width - LEFT * 2);
   // Same lockup as the site: eagle mark, then "KUROZEN" heavy and "GEAR" light with wide tracking.
   const logoHeight = 50;
   let textLeft = LEFT;
@@ -174,9 +258,7 @@ const footer = async (ctx: Ctx, width: number, top: number) => {
   ctx.font = `500 28px ${TEXT}`;
   ctx.fillStyle = "#d4d4d4";
   ctx.textAlign = "right";
-  ctx.fillText(`${site.domain} · @${site.instagram.handle}`, width - LEFT, top + 62);
-  ctx.fillStyle = SUBTLE;
-  ctx.fillText(`Yalnızca ${site.serviceArea} içi`, width - LEFT, top + 100);
+  ctx.fillText(`${site.domain} · @${site.instagram.handle}`, width - LEFT, baseline);
   ctx.textAlign = "left";
 };
 
@@ -194,7 +276,24 @@ const tryImage = async (src: string | undefined) => {
 /** A photo box; an empty dark panel when the photo is missing. */
 const photoBox = async (ctx: Ctx, src: string | undefined, x: number, y: number, w: number, h: number, radius = 0) => {
   const image = await tryImage(src);
-  if (image) drawCover(ctx, image, x, y, w, h, radius);
+  if (image && radius) {
+    // Floating frame: a soft drop shadow under the photo and a hairline edge on top.
+    ctx.save();
+    ctx.shadowColor = "rgba(0,0,0,0.65)";
+    ctx.shadowBlur = 48;
+    ctx.shadowOffsetY = 18;
+    ctx.fillStyle = PANEL;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.fill();
+    ctx.restore();
+    drawCover(ctx, image, x, y, w, h, radius);
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 1, w - 2, h - 2, radius);
+    ctx.strokeStyle = "rgba(255,255,255,0.1)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (image) drawCover(ctx, image, x, y, w, h, radius);
   else {
     ctx.fillStyle = PANEL;
     ctx.beginPath();
@@ -203,50 +302,38 @@ const photoBox = async (ctx: Ctx, src: string | undefined, x: number, y: number,
   }
 };
 
-const fade = (ctx: Ctx, width: number, bottom: number, size: number) => {
-  const gradient = ctx.createLinearGradient(0, bottom - size, 0, bottom);
-  gradient.addColorStop(0, "rgba(10,10,10,0)");
-  gradient.addColorStop(1, "rgba(10,10,10,1)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, bottom - size, width, size);
-};
+const hasBadges = (input: RenderInput) => input.listing.isSample;
 
-const hasBadges = (input: RenderInput) => input.listing.isSample || statusBand(input.listing) !== null || (input.counter?.total ?? 0) > 1;
-
-/** Status and sample badges, and the carousel counter, in the top corners. */
+/** The sample label (demo listings only) and a slide's own pill such as "FİYAT DÜŞTÜ", top left. No status, no page counter. */
 const badges = (ctx: Ctx, input: RenderInput, width: number, extra?: string) => {
   const top = safe(input.format).top + 56;
   let x = LEFT - 16;
-  const band = statusBand(input.listing);
   if (input.listing.isSample) x += pill(ctx, "ÖRNEK İLAN", x, top, "light") + 14;
-  if (band) x += pill(ctx, band, x, top, band === "SATILDI" ? "dark" : "light") + 14;
   if (extra) pill(ctx, extra, x, top, "light");
-  if (input.counter && input.counter.total > 1) {
-    ctx.font = `700 24px ${DISPLAY}`;
-    const text = `${input.counter.index}/${input.counter.total}`;
-    const w = ctx.measureText(text).width + 40;
-    ctx.fillStyle = "rgba(10,10,10,0.72)";
-    ctx.beginPath();
-    ctx.roundRect(width - LEFT + 16 - w, top, w, 52, 26);
-    ctx.fill();
-    ctx.fillStyle = FG;
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, width - LEFT + 16 - w + 20, top + 27);
-    ctx.textBaseline = "alphabetic";
-  }
+  void width;
 };
 
-const factRows = (ctx: Ctx, facts: { label: string; value: string }[], y: number, limit: number, width: number) => {
-  ctx.font = `400 30px ${TEXT}`;
-  for (const fact of facts) {
-    if (y + 46 > limit) break;
-    y += 46;
+/** The key facts as frosted tiles, two or three to a row (label over value); only the rows that fit above `limit`. */
+const factTiles = (ctx: Ctx, facts: { label: string; value: string }[], top: number, limit: number, width: number) => {
+  const gap = 16;
+  const tileHeight = 112;
+  const widthFor = (columns: number) => (width - LEFT * 2 - gap * (columns - 1)) / columns;
+  // Three to a row when every value fits; otherwise two, so values are not cut ("RTX 3060 12…").
+  ctx.font = `700 32px ${DISPLAY}`;
+  const columns = facts.slice(0, 6).every((fact) => ctx.measureText(fact.value).width <= widthFor(3) - 48) ? 3 : 2;
+  const tileWidth = widthFor(columns);
+  const rows = Math.min(Math.ceil(facts.length / columns), Math.floor((limit - top + gap) / (tileHeight + gap)));
+  for (const [index, fact] of facts.slice(0, rows * columns).entries()) {
+    const x = LEFT + (index % columns) * (tileWidth + gap);
+    const y = top + Math.floor(index / columns) * (tileHeight + gap);
+    card(ctx, x, y, tileWidth, tileHeight, 22);
+    ctx.font = `400 24px ${TEXT}`;
     ctx.fillStyle = SUBTLE;
-    ctx.fillText(fit(ctx, fact.label, 270), LEFT, y);
-    ctx.fillStyle = SOFT;
-    ctx.fillText(fit(ctx, fact.value, width - LEFT * 2 - 300), LEFT + 300, y);
+    ctx.fillText(fit(ctx, fact.label, tileWidth - 48), x + 24, y + 44);
+    ctx.font = `700 32px ${DISPLAY}`;
+    ctx.fillStyle = FG;
+    ctx.fillText(fit(ctx, fact.value, tileWidth - 48), x + 24, y + 88);
   }
-  return y;
 };
 
 /** Vitrin and Kampanya: the photo on top, then what it is, the price and a few facts. */
@@ -257,31 +344,43 @@ const showcase = async (ctx: Ctx, input: RenderInput, width: number, height: num
   // Without a photo the card is text first: the badges, then what it is, the price and more facts.
   const photoHeight = !hasPhoto ? safe(format).top + 200 : format === "hikaye" ? 1080 : format === "gonderi" ? 700 : 470;
   const collage = format === "hikaye" && input.collage && input.photos.length >= 3;
-  if (!hasPhoto) {
-    // Nothing to draw: the plain ground.
-  } else if (collage) {
-    const main = 780;
-    await photoBox(ctx, input.photos[0], 0, 0, width, main);
-    const half = (width - 8) / 2;
-    await photoBox(ctx, input.photos[1], 0, main + 8, half, photoHeight - main - 8);
-    await photoBox(ctx, input.photos[2], half + 8, main + 8, half, photoHeight - main - 8);
-  } else {
-    await photoBox(ctx, input.photos[0], 0, 0, width, photoHeight);
+  if (hasPhoto) {
+    // The photo is drawn on its own layer and masked so its lower edge melts into the ground (no hard line).
+    const layer = document.createElement("canvas");
+    layer.width = width;
+    layer.height = photoHeight;
+    const lc = layer.getContext("2d");
+    if (lc) {
+      if (collage) {
+        const main = 780;
+        await photoBox(lc, input.photos[0], 0, 0, width, main);
+        const half = (width - 8) / 2;
+        await photoBox(lc, input.photos[1], 0, main + 8, half, photoHeight - main - 8);
+        await photoBox(lc, input.photos[2], half + 8, main + 8, half, photoHeight - main - 8);
+      } else {
+        await photoBox(lc, input.photos[0], 0, 0, width, photoHeight);
+      }
+      if (listing.status === "satildi") {
+        lc.fillStyle = "rgba(10,10,10,0.45)";
+        lc.fillRect(0, 0, width, photoHeight);
+      }
+      const size = collage ? 200 : 300;
+      const mask = lc.createLinearGradient(0, photoHeight - size, 0, photoHeight);
+      mask.addColorStop(0, "rgba(0,0,0,1)");
+      mask.addColorStop(1, "rgba(0,0,0,0)");
+      lc.globalCompositeOperation = "destination-in";
+      lc.fillStyle = mask;
+      lc.fillRect(0, 0, width, photoHeight);
+      ctx.drawImage(layer, 0, 0);
+    }
   }
-  if (hasPhoto && listing.status === "satildi") {
-    ctx.fillStyle = "rgba(10,10,10,0.45)";
-    ctx.fillRect(0, 0, width, photoHeight);
-  }
-  if (hasPhoto) fade(ctx, width, photoHeight, collage ? 160 : 260);
   badges(ctx, input, width, campaign ? "FİYAT DÜŞTÜ" : undefined);
 
   const textWidth = width - LEFT * 2;
-  let y = photoHeight + 20;
-  eyebrow(ctx, `${categoryLabel[listing.category]} · ${conditionLabel[listing.condition]}`, LEFT, y, textWidth);
-
+  // The title sits right under the photo; no category or condition line above it.
+  let y = photoHeight + 76;
   ctx.fillStyle = FG;
   ctx.font = `700 58px ${DISPLAY}`;
-  y += 78;
   const titleLines = wrap(ctx, listing.title, textWidth, hasPhoto ? 2 : 3);
   for (const [index, line] of titleLines.entries()) {
     ctx.fillText(line, LEFT, y);
@@ -304,10 +403,10 @@ const showcase = async (ctx: Ctx, input: RenderInput, width: number, height: num
   }
   ctx.fillStyle = FG;
   ctx.font = `800 104px ${DISPLAY}`;
-  ctx.fillText(formatPrice(listing.price), LEFT, y);
+  glowText(ctx, formatPrice(listing.price), LEFT, y);
 
-  const facts = keyFacts(listing, !hasPhoto ? 8 : format === "hikaye" ? 4 : 3);
-  factRows(ctx, facts, y + 26, footerTop - 28, width);
+  const facts = keyFacts(listing, !hasPhoto ? 9 : format === "hikaye" ? 6 : 3);
+  factTiles(ctx, facts, y + 40, footerTop - 36, width);
   void height;
 };
 
@@ -319,11 +418,9 @@ const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop:
   const hasPhoto = input.photos.length > 0;
   if (hasPhoto) await photoBox(ctx, input.photos[0], width - LEFT - thumb, top, thumb, thumb, 28);
   const textWidth = width - LEFT * 2 - (hasPhoto ? thumb + 36 : 0);
-  let y = top + 26;
-  eyebrow(ctx, categoryLabel[listing.category], LEFT, y, textWidth);
+  let y = top + 52;
   ctx.fillStyle = FG;
   ctx.font = `700 52px ${DISPLAY}`;
-  y += 70;
   const lines = wrap(ctx, listing.title, textWidth, format === "kare" ? 2 : 3);
   for (const [index, line] of lines.entries()) {
     ctx.fillText(line, LEFT, y);
@@ -331,7 +428,7 @@ const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop:
   }
   y += 96;
   ctx.font = `800 76px ${DISPLAY}`;
-  ctx.fillText(formatPrice(listing.price), LEFT, y);
+  glowText(ctx, formatPrice(listing.price), LEFT, y, 0.18);
   badges(ctx, { ...input, format }, width);
 
   y = Math.max(y + 56, hasPhoto ? top + thumb + 56 : 0);
@@ -342,8 +439,7 @@ const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop:
   ctx.font = `400 30px ${TEXT}`;
   for (const fact of facts) {
     if (y + rowHeight > chipsLimit - 16) break;
-    ctx.fillStyle = LINE;
-    ctx.fillRect(LEFT, y, width - LEFT * 2, 2);
+    rule(ctx, LEFT, y, width - LEFT * 2);
     const baseline = y + rowHeight / 2 + 12;
     ctx.fillStyle = SUBTLE;
     ctx.textAlign = "left";
@@ -354,10 +450,7 @@ const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop:
     ctx.textAlign = "left";
     y += rowHeight;
   }
-  if (facts.length > 0) {
-    ctx.fillStyle = LINE;
-    ctx.fillRect(LEFT, y, width - LEFT * 2, 2);
-  }
+  if (facts.length > 0) rule(ctx, LEFT, y, width - LEFT * 2);
 
   const chips = [
     `Kondisyon: ${conditionLabel[listing.condition]}`,
@@ -382,11 +475,14 @@ const report = async (ctx: Ctx, input: RenderInput, width: number, footerTop: nu
   const inspection = listing.inspection;
   let y = safe(format).top + (hasBadges(input) ? 160 : 100);
   badges(ctx, input, width);
-  eyebrow(ctx, listing.title, LEFT, y, width - LEFT * 2);
   ctx.fillStyle = FG;
   ctx.font = `800 72px ${DISPLAY}`;
-  y += 92;
-  ctx.fillText("Kontrol Raporu", LEFT, y);
+  y += 62;
+  glowText(ctx, "Kontrol Raporu", LEFT, y, 0.16);
+  ctx.font = `600 32px ${TEXT}`;
+  ctx.fillStyle = SOFT;
+  y += 56;
+  ctx.fillText(fit(ctx, listing.title, width - LEFT * 2), LEFT, y);
   if (!inspection) return;
   const counts = reportCounts(inspection);
   ctx.font = `400 30px ${TEXT}`;
@@ -399,11 +495,14 @@ const report = async (ctx: Ctx, input: RenderInput, width: number, footerTop: nu
     const tall = Boolean(item.value);
     const rowHeight = tall ? 96 : 66;
     if (y + rowHeight > footerTop - 24) break;
-    ctx.fillStyle = LINE;
-    ctx.fillRect(LEFT, y, width - LEFT * 2, 2);
+    rule(ctx, LEFT, y, width - LEFT * 2);
+    ctx.beginPath();
+    ctx.arc(LEFT + 8, y + 34, 8, 0, Math.PI * 2);
+    ctx.fillStyle = colors[item.result];
+    ctx.fill();
     ctx.font = `600 30px ${TEXT}`;
     ctx.fillStyle = SOFT;
-    ctx.fillText(fit(ctx, item.label, width - LEFT * 2 - 220), LEFT, y + 44);
+    ctx.fillText(fit(ctx, item.label, width - LEFT * 2 - 250), LEFT + 32, y + 44);
     ctx.font = `700 26px ${DISPLAY}`;
     ctx.fillStyle = colors[item.result];
     ctx.textAlign = "right";
@@ -412,7 +511,7 @@ const report = async (ctx: Ctx, input: RenderInput, width: number, footerTop: nu
     if (item.value) {
       ctx.font = `400 26px ${TEXT}`;
       ctx.fillStyle = SUBTLE;
-      ctx.fillText(fit(ctx, item.value, width - LEFT * 2), LEFT, y + 80);
+      ctx.fillText(fit(ctx, item.value, width - LEFT * 2 - 32), LEFT + 32, y + 80);
     }
     y += rowHeight;
   }
@@ -424,10 +523,9 @@ const gallery = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
   const rest = input.photos.slice(1, 5);
   const shown = rest.length >= 2 ? rest : input.photos.slice(0, 4);
   let y = safe(format).top + (hasBadges(input) ? 160 : 80);
-  eyebrow(ctx, `${categoryLabel[listing.category]} · Fotoğraflar`, LEFT, y, width - LEFT * 2);
   ctx.fillStyle = FG;
   ctx.font = `700 52px ${DISPLAY}`;
-  y += 70;
+  y += 40;
   ctx.fillText(fit(ctx, listing.title, width - LEFT * 2), LEFT, y);
   const top = y + 44;
   const bottom = footerTop - 36;
@@ -456,7 +554,7 @@ const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
   const { listing } = input;
   badges(ctx, input, width);
   const markHeight = 120;
-  let y = (footerTop - 560) / 2 + safe(input.format).top / 2;
+  let y = (footerTop - 660) / 2 + safe(input.format).top / 2;
   try {
     const mark = await loadImage(withBase("/brand/mark-white.webp"));
     ctx.drawImage(mark, LEFT, y, (mark.naturalWidth / mark.naturalHeight) * markHeight, markHeight);
@@ -467,7 +565,7 @@ const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
   ctx.fillStyle = FG;
   ctx.font = `800 80px ${DISPLAY}`;
   const sold = listing.status === "satildi";
-  ctx.fillText(sold ? "Benzerini mi arıyorsun?" : "İlgileniyor musun?", LEFT, y);
+  glowText(ctx, sold ? "Benzerini mi arıyorsun?" : "İlgileniyor musun?", LEFT, y, 0.16);
   ctx.font = `400 36px ${TEXT}`;
   const lines = sold
     ? ["Aradığın ürünü DM ile yaz, bulunca haber verelim.", `İlanların hepsi ${site.domain} adresinde.`]
@@ -477,9 +575,10 @@ const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
     ctx.fillStyle = SOFT;
     ctx.fillText(fit(ctx, line, width - LEFT * 2), LEFT, y);
   }
-  y += 90;
-  ctx.fillStyle = LINE;
-  ctx.fillRect(LEFT, y - 44, width - LEFT * 2, 2);
+  y += 52;
+  pill(ctx, `DM: @${site.instagram.handle}`, LEFT, y, "light", 28);
+  y += 56 + 96;
+  rule(ctx, LEFT, y - 44, width - LEFT * 2);
   ctx.font = `600 30px ${TEXT}`;
   ctx.fillStyle = MUTED;
   ctx.fillText(fit(ctx, `${listing.title} · ${formatPrice(listing.price)}`, width - LEFT * 2), LEFT, y);
@@ -501,8 +600,7 @@ export const renderStudio = async (input: RenderInput): Promise<Blob> => {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Bu tarayıcı görsel oluşturmayı desteklemiyor.");
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, width, height);
+  await backdrop(ctx, width, height);
   const footerTop = height - FOOTER - safe(input.format).bottom;
 
   switch (input.slide) {
@@ -524,6 +622,7 @@ export const renderStudio = async (input: RenderInput): Promise<Blob> => {
       break;
   }
   await footer(ctx, width, footerTop);
+  finish(ctx, width, height);
 
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Görsel oluşturulamadı."))), "image/png"),
