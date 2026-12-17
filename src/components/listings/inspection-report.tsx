@@ -71,7 +71,7 @@ export const InspectionReport = ({ listing }: { listing: Listing }) => {
     <section aria-labelledby="kontrol-raporu">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="kontrol-raporu" className="flex scroll-mt-24 items-center gap-2 font-display text-xl font-bold tracking-tight">
+          <h2 id="kontrol-raporu" className="flex scroll-mt-32 items-center gap-2 font-display text-xl font-bold tracking-tight">
             <ClipboardCheck className="size-5" aria-hidden />
             Kurozen Kontrol Raporu
           </h2>

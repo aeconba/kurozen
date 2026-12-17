@@ -48,7 +48,7 @@ import { ListingGallery } from "./listing-gallery";
 import { ShareDialog } from "./share-dialog";
 import { DevicePassport } from "./device-passport";
 import { InspectionReport, ReportChip } from "./inspection-report";
-import { warrantyLabel } from "@/lib/inspection";
+import { hasReport, warrantyLabel } from "@/lib/inspection";
 import { serverMode } from "@/lib/api";
 
 const DetailSkeleton = () => (
@@ -66,9 +66,27 @@ const DetailSkeleton = () => (
 );
 
 const SectionTitle = ({ id, children }: { id: string; children: string }) => (
-  <h2 id={id} className="font-display text-xl font-bold tracking-tight">
+  <h2 id={id} className="scroll-mt-32 font-display text-xl font-bold tracking-tight">
     {children}
   </h2>
+);
+
+/** Jump links to the long page's sections; stays under the site header while reading. */
+const SectionNav = ({ items }: { items: { id: string; label: string }[] }) => (
+  <nav aria-label="İlan bölümleri" className="sticky top-16 z-20 -mx-4 -mb-4 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
+    <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+      {items.map((item) => (
+        <li key={item.id} className="shrink-0">
+          <a
+            href={`#${item.id}`}
+            className="-mb-px inline-flex border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
+          >
+            {item.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
 );
 
 /** What happens after "İlgileniyorum", as the site already describes it. No promises beyond that. */
@@ -231,35 +249,23 @@ export const ListingDetail = () => {
                   {listing.brand ? `${listing.brand} · ` : ""}
                   {categoryLabel[listing.category]}
                 </span>
-                <span aria-hidden className="text-subtle">
-                  ·
-                </span>
-                <span className="text-xs text-muted">Kondisyon: {conditionLabel[listing.condition]}</span>
                 {admin && <ListingStatusBadge status={listing.status} />}
               </div>
-              {listingExtraLabels(listing).length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Ürün bilgisi">
-                  {listingExtraLabels(listing).map((label) => (
-                    <li key={label}>
-                      <Badge tone="outline">
-                        <Check className="size-3" aria-hidden />
-                        {label}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              )}
               <h1 className="mt-3 font-display text-2xl font-bold leading-tight tracking-tight sm:text-[1.75rem]">{listing.title}</h1>
+              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Ürün bilgisi">
+                <li>
+                  <Badge tone="outline">Kondisyon: {conditionLabel[listing.condition]}</Badge>
+                </li>
+                {listingExtraLabels(listing).map((label) => (
+                  <li key={label}>
+                    <Badge tone="outline">
+                      <Check className="size-3" aria-hidden />
+                      {label}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
               <ReportChip listing={listing} />
-
-              {stats.favorites > 0 && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted">
-                  <Heart className="size-4 fill-current text-fg" aria-hidden />
-                  <span>
-                    <strong className="font-semibold text-fg tabular-nums">{stats.favorites}</strong> kişi favorilerine ekledi
-                  </span>
-                </p>
-              )}
 
               <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-2">
                 <p className={cn("font-display text-4xl font-bold tabular-nums", sold && "text-subtle line-through decoration-2")}>
@@ -309,7 +315,7 @@ export const ListingDetail = () => {
               )}
 
               {listing.status === "yayinda" && (
-                <p className="mt-3 flex items-start gap-2 text-sm text-muted">
+                <p className="mt-4 flex items-start gap-2 text-sm text-muted">
                   <ArrowLeftRight className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
                   <span>
                     Elindeki sistemi ya da parçayı ver, farkı öde:{" "}
@@ -320,23 +326,33 @@ export const ListingDetail = () => {
                 </p>
               )}
 
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                <FavoriteButton listing={listing} className="w-full justify-center border border-line" />
-                <CompareButton listing={listing} className="order-last col-span-2 w-full justify-center border border-line sm:order-none sm:col-span-1" />
-                <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} className="w-full justify-center border border-line">
+              <div className="mt-5 flex flex-wrap items-center gap-1 border-t border-line pt-4">
+                <FavoriteButton listing={listing} className="px-2.5" />
+                <CompareButton listing={listing} className="px-2.5" />
+                <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} className="px-2.5">
                   <Share2 className="size-4" aria-hidden />
                   Paylaş
                 </Button>
               </div>
-              {isFavorite && (
-                <p className="mt-2 text-center text-xs text-subtle">
-                  <Link href="/favoriler/" className="underline-offset-4 hover:underline">
-                    Favorilerini gör
-                  </Link>
+              {(stats.favorites > 0 || isFavorite) && (
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 text-xs text-muted">
+                  {stats.favorites > 0 && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Heart className="size-3.5 fill-current text-fg" aria-hidden />
+                      <span>
+                        <strong className="font-semibold text-fg tabular-nums">{stats.favorites}</strong> kişi favorilerine ekledi
+                      </span>
+                    </span>
+                  )}
+                  {isFavorite && (
+                    <Link href="/favoriler/" className="underline underline-offset-4 hover:text-fg">
+                      Favorilerini gör
+                    </Link>
+                  )}
                 </p>
               )}
 
-              <ul className="mt-6 flex flex-col gap-3 border-t border-line pt-5 text-sm text-muted">
+              <ul className="mt-4 flex flex-col gap-3 border-t border-line pt-4 text-sm text-muted">
                 {listing.kzWarrantyDays !== undefined && (
                   <li className="flex gap-3">
                     <ShieldCheck className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
@@ -377,7 +393,7 @@ export const ListingDetail = () => {
         </aside>
 
         {/* Everything to read: below the buy box on phones, under the photos on wide screens. */}
-        <div className="flex min-w-0 flex-col gap-12 lg:col-start-1 lg:row-start-2">
+        <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-start-2">
           {keySpecs.length > 0 && (
             <section aria-labelledby="one-cikan-ozellikler">
               <h2 id="one-cikan-ozellikler" className="sr-only">
@@ -394,6 +410,33 @@ export const ListingDetail = () => {
             </section>
           )}
 
+          <SectionNav
+            items={[
+              { id: "ozellikler", label: "Özellikler" },
+              { id: "aciklama", label: "Açıklama" },
+              ...(hasReport(listing) ? [{ id: "kontrol-raporu", label: "Kontrol Raporu" }] : []),
+              ...(sold ? [] : [{ id: "nasil-alinir", label: "Nasıl Alınır" }]),
+            ]}
+          />
+
+          <section aria-labelledby="ozellikler">
+            <SectionTitle id="ozellikler">Teknik özellikler</SectionTitle>
+            {rows.length > 0 ? (
+              <dl className="mt-4 grid border-t border-line sm:grid-cols-2 sm:gap-x-8">
+                {[...rows, { label: "Kondisyon", value: conditionLabel[listing.condition] }, ...(listing.brand ? [{ label: "Marka", value: listing.brand }] : [])].map(
+                  (spec) => (
+                    <div key={spec.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-b border-line py-3 text-sm">
+                      <dt className="text-muted">{spec.label}</dt>
+                      <dd className="font-medium">{spec.value}</dd>
+                    </div>
+                  ),
+                )}
+              </dl>
+            ) : (
+              <p className="mt-4 text-sm text-muted">Bu ilan için teknik özellik eklenmemiş.</p>
+            )}
+          </section>
+
           <section aria-labelledby="aciklama">
             <SectionTitle id="aciklama">Açıklama</SectionTitle>
             <div className="mt-4 flex max-w-prose flex-col gap-4 text-[15px] leading-relaxed text-muted">
@@ -405,45 +448,16 @@ export const ListingDetail = () => {
 
           {serverMode && isPublic(listing) && <DevicePassport listingId={listing.id} />}
 
-          <section aria-labelledby="ozellikler">
-            <SectionTitle id="ozellikler">Teknik özellikler</SectionTitle>
-            {rows.length > 0 ? (
-              <dl className="mt-4 overflow-hidden rounded-xl border border-line">
-                {rows.map((spec, index) => (
-                  <div
-                    key={spec.label}
-                    className={cn("grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 px-4 py-3 text-sm", index % 2 === 0 ? "bg-surface" : "bg-canvas")}
-                  >
-                    <dt className="text-muted">{spec.label}</dt>
-                    <dd className="font-medium">{spec.value}</dd>
-                  </div>
-                ))}
-                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-t border-line px-4 py-3 text-sm">
-                  <dt className="text-muted">Kondisyon</dt>
-                  <dd className="font-medium">{conditionLabel[listing.condition]}</dd>
-                </div>
-                {listing.brand && (
-                  <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-t border-line px-4 py-3 text-sm">
-                    <dt className="text-muted">Marka</dt>
-                    <dd className="font-medium">{listing.brand}</dd>
-                  </div>
-                )}
-              </dl>
-            ) : (
-              <p className="mt-4 text-sm text-muted">Bu ilan için teknik özellik eklenmemiş.</p>
-            )}
-          </section>
-
           {!sold && (
             <section aria-labelledby="nasil-alinir">
               <SectionTitle id="nasil-alinir">Nasıl satın alınır?</SectionTitle>
-              <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+              <ol className="mt-4 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
                 {steps.map((step, index) => (
-                  <li key={step.title} className="rounded-xl border border-line p-4">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-inverse font-display text-xs font-bold text-inverse-fg">
-                      {index + 1}
-                    </span>
-                    <p className="mt-3 font-semibold">{step.title}</p>
+                  <li key={step.title} className="bg-canvas p-4">
+                    <p className="flex items-center gap-2 font-semibold">
+                      <span className="font-display text-sm tabular-nums text-subtle">{index + 1}.</span>
+                      {step.title}
+                    </p>
                     <p className="mt-1 text-sm text-muted">{step.text}</p>
                   </li>
                 ))}

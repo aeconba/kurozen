@@ -873,7 +873,7 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   await cover.scrollIntoViewIfNeeded();
   await page.waitForFunction((el) => el.complete && el.naturalWidth === 616, await cover.elementHandle(), { timeout: 10000 });
   if (!(await cover.getAttribute("src"))?.endsWith("/games/cs2.webp")) throw new Error("CS2 kapağı yanlış dosyadan geldi");
-  if (await page.locator("[data-game=valorant] img").count()) throw new Error("Valorant'a hazır kapak çıkmamalı");
+  if (await page.locator("[data-game=fortnite] img").count()) throw new Error("Fortnite'a hazır kapak çıkmamalı");
   await page.getByRole("radio", { name: "4K" }).click();
   if (await cs2.getByText("~220").count()) throw new Error("4K seçilince FPS değişmedi");
   // A game card opens its official requirements beside the chosen parts.
@@ -957,11 +957,34 @@ await step("Son Satılanlar: mobil menüden açılır; demoda örnek satış gö
   await page.setViewportSize({ width: 1280, height: 900 });
 });
 
-await step("Ana sayfa: arama kutusu ilanlarda arar, kısayol kartları açılır, canlı ilan sayısı görünür", async () => {
+await step("PC Sihirbazı: hazır sistem tek tıkla dolar, parçalar serilere ayrılır", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/pc-toplama/");
+  await expectVisible(page.getByTestId("ilerleme").getByText("0/5"));
+  await page.getByRole("button", { name: /^1440p Oyun/ }).click();
+  await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce RTX 4070 Super"));
+  await expectVisible(page.getByTestId("ilerleme").getByText("5/5"));
+  if (await page.locator("[data-check][data-status=problem]").count()) throw new Error("hazır sistemde uyumsuzluk var");
+  await page.getByRole("button", { name: "Ekran Kartı değiştir" }).click();
+  const dialog = page.getByRole("dialog");
+  const series = dialog.getByRole("group", { name: "Seri" });
+  await expectVisible(series.getByRole("button", { name: /^GeForce RTX 50 Serisi/ }));
+  await series.getByRole("button", { name: /^Radeon RX 7000 Serisi/ }).click();
+  await expectVisible(dialog.getByRole("region", { name: "Radeon RX 7000 Serisi" }));
+  if (await dialog.getByRole("region", { name: "GeForce RTX 40 Serisi" }).count()) throw new Error("seri filtresi çalışmadı");
+  await dialog.getByRole("button", { name: /^Radeon RX 7800 XT/ }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await expectVisible(page.locator("[data-slot=gpu]").getByText("Radeon RX 7800 XT"));
+  await page.getByRole("button", { name: "Baştan Başla" }).click();
+  await expectVisible(page.getByRole("button", { name: /^1080p Oyun/ }));
+});
+
+await step("Ana sayfa: arama kutusu ilanlarda arar, kısayol kartları açılır, ilan sayısı rozeti yok", async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await go("/");
   const hero = page.locator("section[aria-labelledby=hero-baslik]");
-  await expectVisible(hero.getByText(/\d+ ilan yayında/));
+  await expectVisible(hero.getByRole("searchbox", { name: "Ne arıyorsun?" }));
+  if (await hero.getByText(/ilan yayında/).count()) throw new Error("ilan sayısı rozeti kaldırılmalıydı");
   await hero.getByRole("searchbox", { name: "Ne arıyorsun?" }).fill("RTX 3060");
   await hero.getByRole("button", { name: "Ara" }).click();
   await page.waitForURL(/\/ilanlar\/\?q=RTX\+3060/);

@@ -180,8 +180,8 @@ export const AdminGames = ({
   return (
     <>
       <Notice tone="info">
-        Steam&apos;de satılan oyunlar, yayıncının mağaza kapağıyla hazır gelir. Başka bir kapak istersen yatay bir görsel yükle (önerilen oran 616×353);
-        yüklediğin görsel hazır kapağın yerine geçer, kaldırınca hazır kapak geri gelir. Valorant, League of Legends, Fortnite ve Minecraft&apos;ın hazır
+        Steam&apos;de satılan oyunlar yayıncının mağaza kapağıyla, Valorant ve League of Legends Riot&apos;un kendi görseliyle hazır gelir. Başka bir kapak istersen yatay bir görsel yükle (önerilen oran 616×353);
+        yüklediğin görsel hazır kapağın yerine geçer, kaldırınca hazır kapak geri gelir. Fortnite ve Minecraft&apos;ın hazır
         kapağı yok; görsel yüklemezsen adının kısaltmasıyla sade bir kartta görünürler. Görseli yayıncının resmi basın sayfasından almanı öneririz.
       </Notice>
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

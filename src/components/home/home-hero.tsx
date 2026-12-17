@@ -3,7 +3,6 @@
 import { ArrowRight, ClipboardList, MapPin, Search, Wallet } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
-import { useDb } from "@/lib/client-store";
 import { site } from "@/lib/site-config";
 import { Mark } from "../brand";
 import { ButtonLink } from "../ui/button";
@@ -28,24 +27,6 @@ const shortcuts = [
   { href: "/sistem-topla/", title: "Bana Sistem Topla", text: "Bütçeni yaz, sistemi biz önerelim" },
 ];
 
-/** Listings on sale right now, from the real data; nothing is shown until it is known. */
-const LiveCount = () => {
-  const db = useDb();
-  const count = db?.listings.filter((listing) => listing.status === "yayinda").length ?? 0;
-  if (count === 0) return null;
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs font-medium text-muted">
-      <span className="relative flex size-2">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-60 motion-reduce:hidden" />
-        <span className="relative inline-flex size-2 rounded-full bg-ok" />
-      </span>
-      <span>
-        <span className="font-semibold text-fg tabular-nums">{count}</span> ilan yayında
-      </span>
-    </span>
-  );
-};
-
 /** Always dark, whatever the theme: the brand's black field with the white mark and the slogan. */
 export const HomeHero = () => (
   <section aria-labelledby="hero-baslik" className="dark relative isolate overflow-hidden border-b border-line bg-canvas text-fg">
@@ -58,10 +39,7 @@ export const HomeHero = () => (
 
     <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:px-8 lg:pb-14 lg:pt-20">
       <div className="animate-[rise-in_500ms_var(--ease-out-soft)_both]">
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
-          <LiveCount />
-        </div>
+        <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
         <h1
           id="hero-baslik"
           className="mt-6 font-display text-[2.75rem] font-extrabold uppercase leading-[0.98] tracking-tight sm:text-6xl lg:text-[3.5rem] xl:text-[4.25rem]"

@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Link2, RotateCcw, Save, Send, X, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Link2, RotateCcw, Save, Send, X, XCircle } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { useSession } from "@/lib/client-store";
 import { SLOTS, slotLabels, type PcPart, type Slot } from "@/lib/pc-catalog";
+import { presets } from "@/lib/pc-presets";
 import { buildVerdict, checkBuild, powerEstimate, resolveSelection, selectionFromParams, selectionToQuery, systemScore, type CheckStatus, type Selection } from "@/lib/pc-wizard";
 import { BuildRequestForm } from "../builds/build-request-form";
 import { Button, ButtonLink, IconButton } from "../ui/button";
@@ -74,6 +75,8 @@ export const PcWizard = () => {
   };
 
   const chosen = SLOTS.filter((slot) => build[slot]).length;
+  const required = SLOTS.filter((slot) => !OPTIONAL.includes(slot));
+  const requiredDone = required.filter((slot) => build[slot]).length;
   const verdict = buildVerdict(checks);
   const toneText = { ok: "text-ok", warn: "text-warn", problem: "text-danger" }[verdict.tone];
   const VerdictIcon = statusIcon[verdict.tone].icon;
@@ -129,6 +132,40 @@ export const PcWizard = () => {
               </Button>
             )}
           </div>
+          <div className="mt-3 flex items-center gap-3">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-raised" aria-hidden>
+              <div className="h-full rounded-full bg-fg transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(requiredDone / required.length) * 100}%` }} />
+            </div>
+            <p className="shrink-0 text-xs text-muted" data-testid="ilerleme">
+              Temel parçalar <span className="font-semibold text-fg tabular-nums">{requiredDone}/{required.length}</span>
+            </p>
+          </div>
+
+          {chosen === 0 && (
+            <div className="mt-5">
+              <p className="text-sm font-semibold">Hazır bir sistemle başla</p>
+              <p className="mt-0.5 text-xs text-muted">Uyumlu parçalarla dolu gelir; sonra istediğin parçayı değiştirirsin.</p>
+              <ul className="mt-3 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
+                {presets.map((preset) => (
+                  <li key={preset.key} className="bg-canvas">
+                    <button
+                      type="button"
+                      onClick={() => go(preset.selection)}
+                      className="group flex h-full w-full flex-col gap-1 p-4 text-left transition-colors hover:bg-raised"
+                    >
+                      <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                        {preset.title}
+                        <ArrowRight className="size-4 text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+                      </span>
+                      <span className="text-xs leading-relaxed text-muted">{preset.text}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-sm font-semibold">Ya da parçaları tek tek seç</p>
+            </div>
+          )}
+
           <ul className="mt-4 flex flex-col divide-y divide-line rounded-2xl border border-line">
             {SLOTS.map((slot) => {
               const part = build[slot];
