@@ -147,10 +147,105 @@ function wizard_game_images(): array
     return is_array($stored) ? $stored : [];
 }
 
-/** GET wizard/catalog: the parts the panel added and the game images. Public. */
+function wizard_game_requirements(): array
+{
+    $stored = json_decode(setting('wizard_requirements') ?? '{}', true);
+    return is_array($stored) ? $stored : [];
+}
+
+/** GET wizard/catalog: the parts the panel added, the game images and the panel's requirement overrides. Public. */
 function wizard_catalog(): array
 {
-    return ['parts' => wizard_parts(), 'games' => (object) wizard_game_images()];
+    return ['parts' => wizard_parts(), 'games' => (object) wizard_game_images(), 'requirements' => (object) wizard_game_requirements()];
+}
+
+/** One requirement text: trimmed, at most 200 characters; null when empty. Mirrors src/lib/game-requirements.ts. */
+function wizard_req_text(mixed $value, string $field): ?string
+{
+    if ($value === null) {
+        return null;
+    }
+    if (!is_string($value)) {
+        throw new HttpError(422, $field . ' metin olmalı.');
+    }
+    $value = trim($value);
+    if (mb_strlen($value) > 200) {
+        throw new HttpError(422, $field . ' en fazla 200 karakter olabilir.');
+    }
+    return $value === '' ? null : $value;
+}
+
+function wizard_req_spec(mixed $value): ?array
+{
+    if ($value === null) {
+        return null;
+    }
+    if (!is_array($value)) {
+        throw new HttpError(422, 'Gereksinim seviyesi geçersiz.');
+    }
+    $labels = ['os' => 'İşletim sistemi', 'cpu' => 'İşlemci', 'gpu' => 'Ekran kartı', 'ram' => 'Bellek', 'storage' => 'Depolama'];
+    $spec = [];
+    foreach ($labels as $key => $label) {
+        $text = wizard_req_text($value[$key] ?? null, $label);
+        if ($text !== null) {
+            $spec[$key] = $text;
+        }
+    }
+    return $spec === [] ? null : $spec;
+}
+
+function wizard_clean_requirements(mixed $in): array
+{
+    if (!is_array($in)) {
+        throw new HttpError(422, 'Geçersiz gereksinim.');
+    }
+    $source = is_array($in['source'] ?? null) ? $in['source'] : [];
+    $url = wizard_req_text($source['url'] ?? null, 'Kaynak adresi');
+    if ($url === null || !preg_match('~^https://[^\s/]+\.[^\s]+$~', $url)) {
+        throw new HttpError(422, 'Kaynak adresi https:// ile başlamalı.');
+    }
+    $label = wizard_req_text($source['label'] ?? null, 'Kaynak adı') ?? 'Resmi sayfa';
+    $checked = $in['checked'] ?? null;
+    if (!is_string($checked) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $checked)) {
+        throw new HttpError(422, 'Kontrol tarihi geçersiz.');
+    }
+    $out = [];
+    foreach (['min', 'rec'] as $tier) {
+        $spec = wizard_req_spec($in[$tier] ?? null);
+        if ($spec !== null) {
+            $out[$tier] = $spec;
+        }
+    }
+    $note = wizard_req_text($in['note'] ?? null, 'Not');
+    if ($note !== null) {
+        $out['note'] = $note;
+    }
+    return $out + ['source' => ['label' => $label, 'url' => $url], 'checked' => $checked];
+}
+
+/** POST admin/game-requirements {game, requirements|null}: replaces a game's built-in requirements, or null goes back to them. */
+function admin_game_requirements(): array
+{
+    $user = require_user();
+    $in = input();
+    $game = $in['game'] ?? null;
+    if (!is_string($game) || !preg_match('/^[a-z0-9]{1,20}$/', $game)) {
+        throw new HttpError(422, 'Geçersiz oyun.');
+    }
+    $all = wizard_game_requirements();
+    if (($in['requirements'] ?? null) === null) {
+        unset($all[$game]);
+    } else {
+        $all[$game] = wizard_clean_requirements($in['requirements']);
+    }
+    $json = json_encode((object) $all, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (strlen($json) > 60000) {
+        throw new HttpError(422, 'Gereksinim metinleri çok uzun; birkaç oyunu varsayılana döndür.');
+    }
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+        ->execute(['wizard_requirements', $json]);
+    audit('game-requirements', 'game:' . $game, isset($all[$game]) ? 'değişti' : 'varsayılana döndü', $user);
+    return ['requirements' => (object) $all];
 }
 
 /** POST admin/pc-part {part}: adds or edits a panel part. */

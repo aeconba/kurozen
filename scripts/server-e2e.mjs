@@ -975,9 +975,18 @@ await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oy
   await form.getByRole("button", { name: "Kaydet" }).click();
   await visible(admin.page.getByText("Parça eklendi"));
   await visible(admin.page.getByText(CUSTOM_GPU));
-  await admin.page.getByRole("button", { name: /^Oyun Görselleri/ }).click();
-  await admin.page.getByLabel("Counter-Strike 2 görseli seç").setInputFiles(photo);
+  await admin.page.getByRole("button", { name: /^Oyunlar/ }).click();
+  await admin.page.getByLabel("Counter-Strike 2 kapak görseli seç").setInputFiles(photo);
   await visible(admin.page.getByText("Görsel kaydedildi"));
+  // The panel replaces a game's requirements when the publisher changes them.
+  await admin.page.getByRole("button", { name: "Counter-Strike 2 gereksinimlerini düzenle" }).click();
+  const reqForm = admin.page.getByRole("dialog", { name: /Counter-Strike 2/ });
+  await visible(reqForm.getByLabel("En düşük: İşlemci"));
+  if (!(await reqForm.getByLabel("En düşük: İşlemci").inputValue()).includes("i5 750")) throw new Error("varsayılan gereksinim forma gelmedi");
+  await reqForm.getByLabel("Önerilen: Ekran kartı").fill("Sunucu Testi Önerilen Kart");
+  await reqForm.getByRole("button", { name: "Kaydet" }).click();
+  await visible(admin.page.getByText("Gereksinimler kaydedildi"));
+  await visible(admin.page.locator("[data-game=cs2]").getByText("Panelden düzenlendi"));
   await shotBoth(admin.page, "panel-sihirbaz");
 
   // Desktop and mobile menus both carry the wizard.
@@ -1021,6 +1030,14 @@ await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oy
   await visible(page.getByText("Uyumsuzluk yok"));
   await visible(page.locator("[data-game=cs2] img"));
   await shotBoth(page, "sihirbaz-sunucu");
+  await page.locator("[data-game=cs2]").getByRole("button", { name: /^Counter-Strike 2/ }).click();
+  const reqs = page.getByRole("dialog", { name: "Counter-Strike 2" });
+  await visible(reqs.getByRole("table").getByText("Sunucu Testi Önerilen Kart"));
+  await visible(reqs.getByRole("cell", { name: CUSTOM_GPU }));
+  await visible(reqs.locator("img"));
+  await shotBoth(page, "oyun-gereksinimleri");
+  await page.keyboard.press("Escape");
+  await reqs.waitFor({ state: "hidden" });
 
   await page.getByRole("button", { name: "Hesabıma Kaydet" }).click();
   await page.getByRole("dialog").getByLabel("Sistemin adı").fill("Test Oyun Sistemim");

@@ -1,8 +1,8 @@
 /**
  * Headings, subheadings and menu items are written in title case: every word starts with a capital letter, except
- * these conjunctions when they are not the first word. The rest of each word is left as written (PC, RTX, iPhone).
+ * these conjunctions (and the English "of" of game names) when they are not the first word. The rest of each word is left as written (PC, RTX, iPhone).
  */
-const SMALL_WORDS = new Set(["ve", "ile", "veya", "ya", "da", "de", "ki", "için"]);
+const SMALL_WORDS = new Set(["ve", "ile", "veya", "ya", "da", "de", "ki", "için", "of"]);
 /** The question particle and its personal / tense endings (mı, misin, muyuz, mıydı…) are written apart and stay small. */
 const QUESTION_PARTICLE = /^m[ıiuü](s[ıiuü]n|s[ıiuü]n[ıiuü]z|y[ıiuü]m|y[ıiuü]z|yd[ıiuü]|ym[ıiuü]ş)?$/u;
 

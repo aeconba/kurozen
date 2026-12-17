@@ -4,6 +4,7 @@ import { CircuitBoard, Cpu, Fan, Gpu, HardDrive, MemoryStick, Package, Zap, type
 import { useEffect, useMemo, useState } from "react";
 import { apiGet, serverMode } from "@/lib/api";
 import { builtInParts, type PcPart, type Slot } from "@/lib/pc-catalog";
+import type { GameRequirements } from "@/lib/game-requirements";
 import { mergeCatalog, type ServerPart } from "@/lib/pc-wizard";
 
 export const slotIcons: Record<Slot, LucideIcon> = {
@@ -41,22 +42,30 @@ export const partSpecs = (part: PcPart): string[] => {
   }
 };
 
-export type WizardCatalog = { parts: PcPart[]; gameImages: Record<string, string>; ready: boolean; reload: () => void };
+export type WizardCatalog = {
+  parts: PcPart[];
+  gameImages: Record<string, string>;
+  /** The panel's replacements for the built-in requirements, by game. */
+  requirements: Record<string, GameRequirements>;
+  ready: boolean;
+  reload: () => void;
+};
+type CatalogResponse = { parts: ServerPart[]; games: Record<string, string>; requirements?: Record<string, GameRequirements> };
 
 /** The built-in catalog at once; on the live site the panel's parts and game images join it when they arrive. */
 export const useWizardCatalog = (): WizardCatalog => {
-  const [server, setServer] = useState<{ parts: ServerPart[]; games: Record<string, string> } | null>(null);
+  const [server, setServer] = useState<CatalogResponse | null>(null);
   const [round, setRound] = useState(0);
   useEffect(() => {
     if (!serverMode) return;
     let alive = true;
-    apiGet<{ parts: ServerPart[]; games: Record<string, string> }>("wizard/catalog")
+    apiGet<CatalogResponse>("wizard/catalog")
       .then((result) => alive && setServer(result))
-      .catch(() => alive && setServer({ parts: [], games: {} }));
+      .catch(() => alive && setServer({ parts: [], games: {}, requirements: {} }));
     return () => {
       alive = false;
     };
   }, [round]);
   const parts = useMemo(() => (server ? mergeCatalog(builtInParts, server.parts) : builtInParts), [server]);
-  return { parts, gameImages: server?.games ?? {}, ready: !serverMode || server !== null, reload: () => setRound((value) => value + 1) };
+  return { parts, gameImages: server?.games ?? {}, requirements: server?.requirements ?? {}, ready: !serverMode || server !== null, reload: () => setRound((value) => value + 1) };
 };

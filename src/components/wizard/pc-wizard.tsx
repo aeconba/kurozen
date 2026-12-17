@@ -192,7 +192,7 @@ export const PcWizard = () => {
           </p>
         </section>
 
-        <FpsGrid build={build} gameImages={catalog.gameImages} />
+        <FpsGrid build={build} gameImages={catalog.gameImages} requirements={catalog.requirements} />
       </div>
 
       <aside id="sistem-ozeti" aria-label="Sistem özeti" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">

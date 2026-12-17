@@ -121,6 +121,32 @@ check("değiştirilen eski görsel silinir", (await fetch(`${BASE}/?r=photos/get
 const cleared = await ali.call("admin/game-image", { body: { game: "cs2", photoId: null } });
 check("görsel kaldırılınca isim kartına döner", cleared.status === 200 && cleared.data.games.cs2 === undefined && (await fetch(`${BASE}/?r=photos/get&id=${replacement.id}`)).status === 404);
 
+/* ----------------------------- Game requirements ----------------------------- */
+
+const reqs = {
+  min: { cpu: "  Intel i5-8400 ", gpu: "", ram: "8 GB" },
+  rec: { os: " " },
+  note: "Yeni sezonla güncellendi.",
+  source: { label: "Steam", url: "https://store.steampowered.com/app/730/" },
+  checked: "2027-01",
+};
+check("girişsiz gereksinim değiştirilemez", (await anon.call("admin/game-requirements", { body: { game: "cs2", requirements: reqs } })).status === 401);
+const savedReqs = await ali.call("admin/game-requirements", { body: { game: "cs2", requirements: reqs } });
+check(
+  "gereksinim kaydedilir, boş alanlar atılır",
+  savedReqs.status === 200 &&
+    JSON.stringify(savedReqs.data.requirements.cs2) ===
+      JSON.stringify({ min: { cpu: "Intel i5-8400", ram: "8 GB" }, note: "Yeni sezonla güncellendi.", source: { label: "Steam", url: "https://store.steampowered.com/app/730/" }, checked: "2027-01" }),
+  JSON.stringify(savedReqs.data),
+);
+check("katalogda gereksinimler herkese açık", (await anon.call("wizard/catalog")).data.requirements.cs2?.checked === "2027-01");
+check("https olmayan kaynak 422", (await ali.call("admin/game-requirements", { body: { game: "cs2", requirements: { ...reqs, source: { label: "x", url: "javascript:alert(1)" } } } })).status === 422);
+check("uzun alan 422", (await ali.call("admin/game-requirements", { body: { game: "cs2", requirements: { ...reqs, min: { cpu: "x".repeat(201) } } } })).status === 422);
+check("bozuk tarih 422", (await ali.call("admin/game-requirements", { body: { game: "cs2", requirements: { ...reqs, checked: "dün" } } })).status === 422);
+check("geçersiz oyun 422", (await ali.call("admin/game-requirements", { body: { game: "../x", requirements: reqs } })).status === 422);
+const resetReqs = await ali.call("admin/game-requirements", { body: { game: "cs2", requirements: null } });
+check("varsayılana dönülür", resetReqs.status === 200 && resetReqs.data.requirements.cs2 === undefined);
+
 /* ----------------------------- Saved builds ----------------------------- */
 
 const selection = { cpu: "amd-ryzen-5-5600", gpu: added.data.part.id, board: "msi-mag-b550-tomahawk" };

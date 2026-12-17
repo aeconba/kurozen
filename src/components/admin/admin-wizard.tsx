@@ -1,12 +1,11 @@
 "use client";
 
-import { ImagePlus, Pencil, Plus, ServerOff, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Pencil, Plus, ServerOff, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { apiGet, apiPost, errorText, serverMode } from "@/lib/api";
 import { builtInParts, cpus, gpus, SLOTS, slotLabels, type Slot } from "@/lib/pc-catalog";
-import { games, mergeCatalog, type ServerPart } from "@/lib/pc-wizard";
-import { uploadPublicPhoto } from "@/lib/photos";
-import { PhotoView } from "../photo";
+import type { GameRequirements } from "@/lib/game-requirements";
+import { mergeCatalog, type ServerPart } from "@/lib/pc-wizard";
 import { Badge } from "../ui/badge";
 import { Button, ButtonLink, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -15,10 +14,12 @@ import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
 import { partSpecs } from "../wizard/wizard-data";
+import { AdminGames } from "./admin-games";
 import { AdminPageHeader } from "./admin-shell";
 import { FilterTabs } from "./admin-ui";
 
 type Tab = "parcalar" | "oyunlar";
+type Catalog = { parts: ServerPart[]; games: Record<string, string>; requirements: Record<string, GameRequirements> };
 type Value = string | string[] | boolean;
 type FieldDef = { key: string; label: string; kind: "text" | "int" | "decimal" | "select" | "multi" | "bool"; options?: string[]; hint?: string; optional?: boolean };
 
@@ -229,85 +230,11 @@ const PartForm = ({ draft, onClose, onSaved }: { draft: Draft | null; onClose: (
   );
 };
 
-const GameImages = ({ images, onChange }: { images: Record<string, string>; onChange: (images: Record<string, string>) => void }) => {
-  const toast = useToast();
-  const [busy, setBusy] = useState<string | null>(null);
-  const inputs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  const set = async (game: string, file: File | null) => {
-    setBusy(game);
-    try {
-      const photoId = file ? (await uploadPublicPhoto(file, game)).id : null;
-      const result = await apiPost<{ games: Record<string, string> }>("admin/game-image", { game, photoId });
-      onChange(result.games);
-      toast(file ? "Görsel kaydedildi" : "Görsel kaldırıldı");
-    } catch (caught) {
-      toast(errorText(caught), "danger");
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <>
-      <Notice tone="info">
-        Görsel yüklemezsen oyun, adının kısaltmasıyla sade bir kartta görünür. Yalnızca kullanma hakkın olan görseller yükle (örneğin kendi ekran
-        görüntün); oyun logoları ve kapakları sahiplerinin markasıdır.
-      </Notice>
-      <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {games.map((game) => {
-          const image = images[game.key];
-          return (
-            <li key={game.key} className="overflow-hidden rounded-xl border border-line" data-game={game.key}>
-              <div className="aspect-[16/7] bg-inverse">
-                {image ? (
-                  <PhotoView photo={{ kind: "server", id: image, alt: game.name }} alt={game.name} sizes="aspect-[16/7]" className="h-full" imgClassName="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center px-4 font-display text-3xl font-black text-inverse-fg">{game.mark}</div>
-                )}
-              </div>
-              <div className="flex items-center justify-between gap-2 p-3">
-                <p className="min-w-0 truncate text-sm font-semibold">{game.name}</p>
-                <div className="flex shrink-0 gap-1">
-                  <Button size="sm" variant="secondary" disabled={busy === game.key} onClick={() => inputs.current[game.key]?.click()}>
-                    <ImagePlus className="size-4" aria-hidden />
-                    {image ? "Değiştir" : "Görsel Yükle"}
-                  </Button>
-                  {image && (
-                    <IconButton label={`${game.name} görselini kaldır`} disabled={busy === game.key} onClick={() => void set(game.key, null)} className="size-9 text-danger">
-                      <Trash2 className="size-4" aria-hidden />
-                    </IconButton>
-                  )}
-                </div>
-                <input
-                  ref={(element) => {
-                    inputs.current[game.key] = element;
-                  }}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-label={`${game.name} görseli seç`}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0] ?? null;
-                    event.target.value = "";
-                    if (file) void set(game.key, file);
-                  }}
-                />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-};
-
 /** Yönetim → PC Sihirbazı: parts the shop adds to the built-in catalog, and pictures for the FPS cards. */
 export const AdminWizard = () => {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("parcalar");
-  const [data, setData] = useState<{ parts: ServerPart[]; games: Record<string, string> } | null>(null);
+  const [data, setData] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [toDelete, setToDelete] = useState<ServerPart | null>(null);
@@ -315,8 +242,8 @@ export const AdminWizard = () => {
 
   useEffect(() => {
     if (!serverMode) return;
-    apiGet<{ parts: ServerPart[]; games: Record<string, string> }>("wizard/catalog")
-      .then(setData)
+    apiGet<Partial<Catalog> & { parts: ServerPart[]; games: Record<string, string> }>("wizard/catalog")
+      .then((result) => setData({ parts: result.parts, games: result.games, requirements: result.requirements ?? {} }))
       .catch((caught) => setError(errorText(caught)));
   }, [round]);
 
@@ -325,7 +252,7 @@ export const AdminWizard = () => {
       <>
         <AdminPageHeader title="PC Sihirbazı" />
         <EmptyState icon={ServerOff} title="Bu sayfa sunucu gerektirir">
-          Parça ve oyun görseli ekleme canlı sitede çalışır.
+          Parça ekleme, oyun kapakları ve gereksinim düzenleme canlı sitede çalışır.
         </EmptyState>
       </>
     );
@@ -350,7 +277,7 @@ export const AdminWizard = () => {
     <>
       <AdminPageHeader
         title="PC Sihirbazı"
-        description="Sitedeki PC Toplama Sihirbazı'nın hazır kataloğuna kendi parçalarını ekle, FPS kartlarına görsel koy."
+        description="Sitedeki PC Toplama Sihirbazı'nın hazır kataloğuna kendi parçalarını ekle; oyunların kapak görsellerini ve sistem gereksinimlerini düzenle."
         actions={
           <>
             <ButtonLink href="/pc-toplama/" variant="secondary" target="_blank">
@@ -373,14 +300,19 @@ export const AdminWizard = () => {
           onChange={setTab}
           options={[
             { value: "parcalar", label: "Eklenen Parçalar", count: data?.parts.length },
-            { value: "oyunlar", label: "Oyun Görselleri" },
+            { value: "oyunlar", label: "Oyunlar" },
           ]}
         />
       </div>
       {!data ? (
         <LoadingBlock label="Yükleniyor" />
       ) : tab === "oyunlar" ? (
-        <GameImages images={data.games} onChange={(images) => setData({ ...data, games: images })} />
+        <AdminGames
+          images={data.games}
+          requirements={data.requirements}
+          onImages={(images) => setData({ ...data, games: images })}
+          onRequirements={(requirements) => setData({ ...data, requirements })}
+        />
       ) : data.parts.length === 0 ? (
         <EmptyState icon={Plus} title="Henüz parça eklemedin">
           Sihirbazın hazır kataloğunda {builtInParts.length} gerçek model var. Katalogda olmayan bir modeli (örneğin elindeki bir kartın üretici versiyonunu) buradan ekleyebilirsin.

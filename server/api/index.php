@@ -122,6 +122,7 @@ $routes = [
         'admin/pc-part' => 'admin_pc_part',
         'admin/pc-part-delete' => 'admin_pc_part_delete',
         'admin/game-image' => 'admin_game_image',
+        'admin/game-requirements' => 'admin_game_requirements',
         'blog/comment' => 'blog_comment',
         'admin/post' => 'admin_post_save',
         'admin/post-delete' => 'admin_post_delete',

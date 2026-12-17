@@ -13,6 +13,10 @@ describe("titleCase", () => {
     expect(titleCase("Kargo ya da elden teslim için")).toBe("Kargo ya da Elden Teslim için");
   });
 
+  it("keeps the English 'of' in game names small", () => {
+    expect(titleCase("League of Legends")).toBe("League of Legends");
+  });
+
   it("keeps the question particle small", () => {
     expect(titleCase("Aradığını bulamadın mı?")).toBe("Aradığını Bulamadın mı?");
     expect(titleCase("Hazır mısın?")).toBe("Hazır mısın?");

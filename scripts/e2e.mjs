@@ -870,6 +870,16 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   await expectVisible(cs2.getByText("~220"));
   await page.getByRole("radio", { name: "4K" }).click();
   if (await cs2.getByText("~220").count()) throw new Error("4K seçilince FPS değişmedi");
+  // A game card opens its official requirements beside the chosen parts.
+  await cs2.getByRole("button", { name: /^Counter-Strike 2/ }).click();
+  const reqs = page.getByRole("dialog", { name: "Counter-Strike 2" });
+  await expectVisible(reqs.getByRole("columnheader", { name: "En Düşük" }));
+  await expectVisible(reqs.getByRole("table").getByText(/Intel Core i5 750/));
+  await expectVisible(reqs.getByRole("cell", { name: "GeForce RTX 3060 12GB" }));
+  if ((await reqs.getByRole("link", { name: /Steam mağaza sayfası/ }).getAttribute("href")) !== "https://store.steampowered.com/app/730/") throw new Error("kaynak bağlantısı yanlış");
+  await expectVisible(reqs.getByText(/Son kontrol: Aralık 2026/));
+  await page.keyboard.press("Escape");
+  await reqs.waitFor({ state: "hidden" });
   // An AM5 board under an AM4 processor: the picker hides it by default, the check flags it once chosen.
   await page.getByRole("button", { name: "Anakart seç" }).click();
   const dialog = page.getByRole("dialog");
@@ -886,6 +896,16 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce RTX 3060 12GB"));
   await page.getByRole("button", { name: "Bu Sistemi Talep Et" }).click();
   await expectVisible(page.getByRole("dialog").getByText("Seçtiğin Parçalar"));
+  await page.keyboard.press("Escape");
+  // With no parts chosen the game cards still open their requirements.
+  await go("/pc-toplama/");
+  await page.locator("[data-game=eldenring]").getByRole("button", { name: /^Elden Ring/ }).click();
+  const elden = page.getByRole("dialog", { name: "Elden Ring" });
+  await expectVisible(elden.getByRole("table").getByText("NVIDIA GeForce GTX 1060 3 GB / AMD Radeon RX 580 4 GB"));
+  await expectVisible(elden.getByRole("table").getByText("Intel Core i7-8700K / AMD Ryzen 5 3600X"));
+  await page.keyboard.press("Escape");
+  await page.locator("[data-game=lol]").getByRole("button", { name: /^League of Legends/ }).click();
+  await expectVisible(page.getByRole("dialog", { name: "League of Legends" }).getByText(/güncel listeyi resmi sayfada/));
   await page.keyboard.press("Escape");
   await go("/pc-toplama/?cpu=yok-boyle-islemci&gpu=geforce-rtx-4060");
   await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce RTX 4060"));
