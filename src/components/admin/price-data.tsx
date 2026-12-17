@@ -80,7 +80,7 @@ export const PriceData = ({ text, offerId, listingId }: { text: string; offerId?
         ) : (
           <>
             <p>
-              Model: <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-xs">{key}</span>
+              Model: <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-xs text-fg">{key}</span>
               <span className="text-muted"> · son 12 ay</span>
             </p>
             <div className="flex flex-col gap-2">

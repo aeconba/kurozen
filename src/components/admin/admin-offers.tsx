@@ -224,7 +224,7 @@ export const AdminOffers = () => {
               {results.length} teklif
               {filtered ? ` · ${countFor("")} içinden` : ""}
             </p>
-            <div className="hidden overflow-hidden rounded-xl border border-line bg-canvas md:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-line bg-canvas md:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-line text-xs text-subtle">
                   <tr>
@@ -280,7 +280,7 @@ export const AdminOffers = () => {
                 <tbody className="divide-y divide-line">
                   {results.map((offer) => (
                     <tr key={offer.id} className="group relative transition-colors hover:bg-surface">
-                      <td className="max-w-md px-4 py-3">
+                      <td className="w-full min-w-56 max-w-0 px-4 py-3">
                         <div className="flex items-center gap-3">
                           <PhotoView
                             photo={offer.photos[0]}

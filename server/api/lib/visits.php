@@ -123,8 +123,119 @@ function format_visit(array $time): string
 /** What a customer sees of their interest: no admin fields, no phone. */
 function customer_interest_view(array $interest): array
 {
-    $view = array_intersect_key($interest, array_flip(['id', 'listingId', 'listingTitle', 'createdAt', 'visit', 'queued']));
+    $view = array_intersect_key($interest, array_flip(['id', 'listingId', 'listingTitle', 'createdAt', 'visit', 'queued', 'bundle', 'bundleQuote']));
     return $view;
+}
+
+/* ------------------------ "Birlikte almak istiyorum" ------------------------ */
+
+const BUNDLE_MIN = 2;
+const BUNDLE_MAX = 5;
+
+/**
+ * The listings of a combined request, checked: 2 to 5 different listings, each public and on sale (not reserved or
+ * sold). Title and price are copied as they were at the time, so the request still reads right if they change.
+ */
+function bundle_items(mixed $ids): array
+{
+    if (!is_array($ids) || !array_is_list($ids)) {
+        throw new HttpError(422, 'Birlikte almak için ilan seç.');
+    }
+    $ids = array_values(array_unique(array_map('record_id', $ids)));
+    if (count($ids) < BUNDLE_MIN || count($ids) > BUNDLE_MAX) {
+        throw new HttpError(422, 'Birlikte almak için ' . BUNDLE_MIN . ' ile ' . BUNDLE_MAX . ' arasında ilan seç.');
+    }
+    $items = [];
+    foreach ($ids as $id) {
+        $row = fetch_record('listing', $id);
+        if ($row === null || (int) $row['is_public'] !== 1) {
+            throw new HttpError(404, 'Seçtiğin ilanlardan biri artık yayında değil. Listeni güncelleyip tekrar dene.');
+        }
+        $data = decode_record($row);
+        if (($data['status'] ?? '') !== 'yayinda') {
+            throw new HttpError(409, '"' . (string) ($data['title'] ?? '') . '" artık satışta değil. Listenden çıkarıp tekrar dene.');
+        }
+        $items[] = ['listingId' => $id, 'title' => (string) ($data['title'] ?? ''), 'price' => (int) round(listing_price($data) ?? 0)];
+    }
+    return $items;
+}
+
+function bundle_total(array $items): int
+{
+    return array_sum(array_map(static fn (array $item): int => (int) ($item['price'] ?? 0), $items));
+}
+
+/** "RTX 3060 + Ryzen 5 5600 + 1 ilan daha", short enough for a subject line. */
+function bundle_title(array $items): string
+{
+    $first = mb_strimwidth((string) ($items[0]['title'] ?? ''), 0, 40, '…');
+    $second = mb_strimwidth((string) ($items[1]['title'] ?? ''), 0, 40, '…');
+    $more = count($items) - 2;
+    return "$first + $second" . ($more > 0 ? " + $more ilan daha" : '');
+}
+
+function bundle_cards(array $items): array
+{
+    return array_values(array_filter(array_map(static fn (array $item): ?array => mail_listing_card_by_id((string) $item['listingId']), $items)));
+}
+
+/**
+ * The admin's package price for a combined request, as saved from the panel: a whole number of lira and an optional
+ * note. The listings in the request cannot be changed from the panel.
+ */
+function clean_bundle_quote(array $before, array $after): array
+{
+    if (!is_array($before['bundle'] ?? null)) {
+        unset($after['bundle'], $after['bundleQuote']);
+        return $after;
+    }
+    $after['bundle'] = $before['bundle'];
+    $quote = $after['bundleQuote'] ?? null;
+    if ($quote === null) {
+        unset($after['bundleQuote']);
+        return $after;
+    }
+    $price = is_array($quote) ? ($quote['price'] ?? null) : null;
+    if (!is_int($price) || $price < 1 || $price > 100000000) {
+        throw new HttpError(422, 'Paket fiyatını rakamla yaz.');
+    }
+    $note = is_string($quote['note'] ?? null) ? trim($quote['note']) : '';
+    if (mb_strlen($note) > 500) {
+        throw new HttpError(422, 'Not en fazla 500 karakter olabilir.');
+    }
+    $old = is_array($before['bundleQuote'] ?? null) ? $before['bundleQuote'] : null;
+    $same = $old !== null && ($old['price'] ?? null) === $price && ($old['note'] ?? '') === $note;
+    $after['bundleQuote'] = ['price' => $price, 'note' => $note, 'at' => $same ? (string) $old['at'] : iso_now()];
+    return $after;
+}
+
+/** Tells the visitor when the package price is set or changed; a note-only edit stays quiet. */
+function interest_bundle_event(array $before, array $after): void
+{
+    $quote = is_array($after['bundleQuote'] ?? null) ? $after['bundleQuote'] : null;
+    $bundle = is_array($after['bundle'] ?? null) ? $after['bundle'] : null;
+    if ($quote === null || $bundle === null) {
+        return;
+    }
+    $old = is_array($before['bundleQuote'] ?? null) ? $before['bundleQuote'] : null;
+    if ($old !== null && ($old['price'] ?? null) === $quote['price']) {
+        return;
+    }
+    $id = (string) $after['id'];
+    notify_event('bundle-quote', "interest:$id", [
+        'phone' => $before['phone'] ?? null,
+        'phoneVerified' => ($before['phoneVerified'] ?? false) === true,
+        'kind' => 'interest',
+        'id' => $id,
+    ], [
+        'listingTitle' => (string) ($after['listingTitle'] ?? ''),
+        'bundleCount' => count($bundle),
+        'listings' => bundle_cards($bundle),
+        'price' => format_try((float) $quote['price']),
+        'total' => format_try((float) bundle_total($bundle)),
+        'reply' => (string) $quote['note'],
+        'link' => panel_url('/hesabim/#ilgilerim'),
+    ]);
 }
 
 /** A visit time an admin chose: a real date and a known slot. Not limited to the meeting setting. */

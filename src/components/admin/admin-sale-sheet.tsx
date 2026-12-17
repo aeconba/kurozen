@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowLeft, Check, FileX, Minus, Printer } from "lucide-react";
+import { ArrowLeft, Check, FileX, Minus, Printer, ServerOff } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { saleChecklistLabel, type Sale, type SaleChecklist } from "@/lib/aftersale";
-import { apiGet, errorText } from "@/lib/api";
+import { apiGet, errorText, serverMode } from "@/lib/api";
 import { formatDate, formatPrice } from "@/lib/labels";
 import { site } from "@/lib/site-config";
 import { formatPhoneIntl } from "@/lib/validation";
 import { Logo } from "../brand";
 import { Button, ButtonLink } from "../ui/button";
+import { AdminPageHeader } from "./admin-shell";
 import { EmptyState, Notice, Skeleton } from "../ui/states";
 
 type Device = { serial: string } | null;
@@ -40,6 +41,7 @@ export const AdminSaleSheet = () => {
   const [error, setError] = useState<string>();
 
   useEffect(() => {
+    if (!serverMode || !listingId) return;
     let live = true;
     Promise.all([
       apiGet<{ sale: Sale | null }>("admin/sale", { listingId }),
@@ -66,6 +68,22 @@ export const AdminSaleSheet = () => {
   }, [sale]);
 
   const back = `/yonetim/ilan/?id=${encodeURIComponent(listingId)}`;
+  if (!serverMode || !listingId) {
+    return (
+      <>
+        <AdminPageHeader title="Teslim Tutanağı" />
+        <EmptyState
+          icon={serverMode ? FileX : ServerOff}
+          title={serverMode ? "Önce bir ilan seç" : "Bu sayfa sunucu gerektirir"}
+          action={serverMode ? <ButtonLink href="/yonetim/ilanlar/">İlanlara git</ButtonLink> : undefined}
+        >
+          {serverMode
+            ? "Teslim tutanağı satılan bir ilanın sayfasından açılır."
+            : "Teslim tutanağı kurozen.tr üzerindeki satış kayıtlarından hazırlanır; demo sürümünde yoktur."}
+        </EmptyState>
+      </>
+    );
+  }
   if (error) return <Notice tone="danger">{error}</Notice>;
   if (sale === undefined) return <Skeleton className="h-96 w-full rounded-2xl" />;
   if (sale === null) {

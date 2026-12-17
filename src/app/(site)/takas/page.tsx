@@ -40,7 +40,7 @@ export default function TradePage() {
   return (
     <Container>
       <JsonLd data={breadcrumbLd([{ name: "Takas", path: "/takas/" }])} />
-      <PageHeader eyebrow={`${site.serviceArea} · Takas`} title="Bilgisayar ve parça takası">
+      <PageHeader title="Bilgisayar ve parça takası">
         Eski sistemini, ekran kartını ya da başka bir parçanı ver, yayındaki ilanlarımızdan biriyle değiştir. Takas{" "}
         {site.serviceArea} içinde, elden yapılır.
       </PageHeader>

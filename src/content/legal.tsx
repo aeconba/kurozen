@@ -193,7 +193,7 @@ const privacy = (
     <ul>
       <li>Hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran (numarana kod ya da reklam gönderilmez; yalnızca seninle iletişim için kullanılır),</li>
       <li>Teklif formunda girdiğin cihaz bilgileri, açıklamalar ve fotoğraflar,</li>
-      <li>İlan sayfasında ilgi bildirirken paylaştığın ad, telefon ve mesaj,</li>
+      <li>İlan sayfasında ilgi bildirirken ya da birden fazla ilanı “Birlikte al” ile sorarken paylaştığın ad, telefon ve mesaj ile seçtiğin ilanlar,</li>
       <li>Parça talebi formunda paylaştığın ad, telefon, aradığın parça, bütçe ve notlar,</li>
       <li>&ldquo;Bana sistem topla&rdquo; formunda paylaştığın ad, telefon, bütçe, kullanım amacı ve notlar; görmeye gelmek istersen seçtiğin zamanlar,</li>
       <li>Tema tercihi ve favori ilanların gibi yalnızca tarayıcında tutulan tercihler.</li>
@@ -241,6 +241,8 @@ const storageRows: Array<[string, string, string, string]> = [
   ["kurozen:tei-izin", "Tarayıcı depolaması (yerel)", "İsteğe bağlı ticari ileti tercihini tutar.", "Sen değiştirene kadar"],
   ["kurozen:admin-demo", "Tarayıcı depolaması (yerel)", "Demo yönetim paneli oturumunu tutar.", "Oturum kapatılana kadar"],
   ["kurozen:favoriler", "Tarayıcı depolaması (yerel)", "Favorilere eklediğin ilanları hatırlar.", "Sen silene kadar"],
+  ["kurozen:karsilastir", "Tarayıcı depolaması (yerel)", "Karşılaştırmaya eklediğin ilanları hatırlar.", "Sen silene kadar"],
+  ["kurozen:birlikte-al", "Tarayıcı depolaması (yerel)", "“Birlikte al” listene eklediğin ilanları hatırlar.", "Gönderene ya da silene kadar"],
   [
     "kurozen:kayitlarim",
     "Tarayıcı depolaması (yerel)",
@@ -337,8 +339,9 @@ const terms = (
     </ul>
     <h2>4. İlanlar</h2>
     <p>
-      İlanlardaki bilgiler, fiyatlar ve stok durumu önceden haber verilmeksizin değişebilir. İlana ilgi bildirmek satın alma
-      taahhüdü değildir. Satışlar şimdilik yalnızca {site.serviceArea} içinde yapılır.
+      İlanlardaki bilgiler, fiyatlar ve stok durumu önceden haber verilmeksizin değişebilir. İlana ilgi bildirmek ya da birden
+      fazla ilan için birlikte alım isteği göndermek satın alma taahhüdü değildir; Kurozen Gear&apos;ın yazdığı paket fiyatı bir
+      öneridir ve ilanları ayırmaz. Satışlar şimdilik yalnızca {site.serviceArea} içinde yapılır.
     </p>
     <h2>5. Yasaklanan Kullanımlar</h2>
     <ul>

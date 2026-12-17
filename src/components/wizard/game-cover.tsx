@@ -14,12 +14,15 @@ export const GameCoverImage = ({
   alt = "",
   imgClassName,
   showGenre = false,
+  sizes = "(min-width: 640px) 240px, 45vw",
 }: {
   game: Pick<Game, "key" | "mark" | "genre">;
   uploads: Record<string, string>;
   alt?: string;
   imgClassName?: string;
   showGenre?: boolean;
+  /** How wide the cover is shown, so the browser can take the half-size copy (public/games/sm) for small cards. */
+  sizes?: string;
 }) => {
   const cover = coverFor(game.key, uploads);
   const img = cn("h-full w-full object-cover", imgClassName);
@@ -27,7 +30,20 @@ export const GameCoverImage = ({
     return <PhotoView photo={{ kind: "server", id: cover.id, alt }} alt={alt} sizes="" className="h-full" imgClassName={img} />;
   }
   if (cover?.kind === "static") {
-    return <img src={withBase(cover.src)} alt={alt} width={616} height={353} loading="lazy" decoding="async" className={img} />;
+    const small = withBase(cover.src.replace("/games/", "/games/sm/"));
+    return (
+      <img
+        src={withBase(cover.src)}
+        srcSet={`${small} 308w, ${withBase(cover.src)} 616w`}
+        sizes={sizes}
+        alt={alt}
+        width={616}
+        height={353}
+        loading="lazy"
+        decoding="async"
+        className={img}
+      />
+    );
   }
   return (
     <span aria-hidden className="flex h-full items-center justify-between gap-2 px-3 text-inverse-fg sm:px-4">

@@ -36,7 +36,7 @@ const facts = [
 export default function AboutPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Hakkımızda" title="Kurozen Gear">
+      <PageHeader title="Kurozen Gear">
         İkinci el bilgisayar donanımını, nereden geldiği ve hangi durumda olduğu açıkça yazılmış biçimde alıp satıyoruz.
       </PageHeader>
 

@@ -8,6 +8,7 @@ import { seoCategory } from "@/lib/seo-pages";
 import { site } from "@/lib/site-config";
 import { versionLabel } from "@/lib/version";
 import { Logo } from "./brand";
+import { FooterGroup } from "./footer-group";
 import { GoogleReviewLink } from "./google-review-link";
 import { titleCase } from "@/lib/title-case";
 
@@ -24,6 +25,7 @@ const columns = [
       ...categoryGroups
         .filter((group) => group.id !== "diger")
         .map((group) => ({ href: `/ilanlar/?grup=${group.id}`, label: titleCase(group.label) })),
+      { href: "/birlikte-al/", label: "Birlikte Al" },
       { href: "/favoriler/", label: "Favorilerim" },
       { href: "/son-satilanlar/", label: "Son Satılanlar" },
     ],
@@ -84,7 +86,7 @@ const businessRows = [
 export const SiteFooter = () => (
   <footer className="dark mt-24 bg-canvas text-fg">
     {/* Brand and menus */}
-    <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:px-8">
+    <div className="mx-auto grid max-w-7xl gap-12 px-4 pt-14 sm:px-6 sm:py-14 lg:grid-cols-12 lg:px-8">
       <div className="lg:col-span-4">
         <Logo size="lg" />
         <p className="mt-6 font-display text-xl font-normal">{site.slogan}</p>
@@ -111,27 +113,24 @@ export const SiteFooter = () => (
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:col-span-8 xl:grid-cols-5">
+      <div className="border-t border-line sm:grid sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 sm:border-0 lg:col-span-8 xl:grid-cols-5">
         {columns.map((column) => (
-          <nav key={column.title} aria-label={column.title}>
-            <h2 className="eyebrow">{column.title}</h2>
-            <ul className="mt-4 flex flex-col gap-3 text-sm">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  <Link href={link.href} className="text-muted transition-colors hover:text-fg">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <FooterGroup key={column.title} title={column.title}>
+            {column.links.map((link) => (
+              <li key={link.label}>
+                <Link href={link.href} className="text-muted transition-colors hover:text-fg">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </FooterGroup>
         ))}
       </div>
     </div>
 
     {/* Legal */}
-    <div className="border-t border-line">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:px-8">
+    <div className="border-line sm:border-t">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-10 sm:px-6 sm:py-10 lg:grid-cols-12 lg:px-8">
         <div className="lg:col-span-4">
           <h2 className="eyebrow">Resmi Bilgiler</h2>
           <dl className="mt-4 flex flex-col gap-2 text-sm">
@@ -147,18 +146,19 @@ export const SiteFooter = () => (
             </div>
           </dl>
         </div>
-        <nav aria-label="Yasal" className="lg:col-span-8">
-          <h2 className="eyebrow">Yasal</h2>
-          <ul className="mt-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-            {legalDocs.map((doc) => (
-              <li key={doc.slug}>
-                <Link href={`/yasal/${doc.slug}/`} className="text-muted transition-colors hover:text-fg">
-                  {titleCase(doc.title)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <FooterGroup
+          title="Yasal"
+          className="max-sm:order-first lg:col-span-8"
+          listClassName="flex-col sm:grid sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3"
+        >
+          {legalDocs.map((doc) => (
+            <li key={doc.slug}>
+              <Link href={`/yasal/${doc.slug}/`} className="text-muted transition-colors hover:text-fg">
+                {titleCase(doc.title)}
+              </Link>
+            </li>
+          ))}
+        </FooterGroup>
       </div>
     </div>
 

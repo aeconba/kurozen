@@ -92,8 +92,15 @@ const saved = async (page) => {
   if (await page.getByText("Kaydedilemedi").count()) throw new Error("kaydedilemedi");
 };
 
+// Only shown images count: the theme-paired logo keeps its hidden twin lazy and never downloads it.
 const imagesLoaded = (page, scope) =>
-  page.locator(scope).locator("img").evaluateAll((images) => images.length > 0 && images.every((img) => img.complete && img.naturalWidth > 0));
+  page
+    .locator(scope)
+    .locator("img")
+    .evaluateAll((images) => {
+      const shown = images.filter((img) => img.getClientRects().length > 0);
+      return shown.length > 0 && shown.every((img) => img.complete && img.naturalWidth > 0);
+    });
 
 const adminLogin = async ({ page, go }, username, temporary, final) => {
   await go("/yonetim/");
@@ -590,6 +597,68 @@ await step("Görme zamanı: ziyaretçi seçer, yönetici onaylar, Hesabım'da g�
   await visitor.page.getByRole("button", { name: "İlgileniyorum" }).filter({ visible: true }).first().click();
   if (await visitor.page.getByRole("dialog").getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked()) throw new Error("İlgileniyorum penceresinde zaman seçimi önceden işaretli");
   await visitor.page.keyboard.press("Escape");
+});
+
+await step("Birlikte al: üye iki ilanı listeye ekler, tek istek gönderir; panel paket fiyatı yazar; üyeye e-posta gider, Hesabım'da görünür", async () => {
+  const at = new Date().toISOString();
+  const item = (id, title, price) => ({
+    id, title, category: "ram", condition: "iyi", price, summary: "", brand: "", hasBox: false, description: "", specs: [], photos: [],
+    status: "yayinda", featured: false, isSample: false, createdAt: at, updatedAt: at, soldAt: null,
+  });
+  const items = [item("paket_a", "Paket Testi 16 GB RAM", 1500), item("paket_b", "Paket Testi 1 TB SSD", 2000)];
+  const sync = (changes) => admin.page.evaluate((body) =>
+    fetch("/api/?r=admin/sync", { method: "POST", headers: { "content-type": "application/json", "x-kurozen": "1" }, body: JSON.stringify(body) }).then((r) => r.status), { changes });
+  if ((await sync(items.map((data) => ({ kind: "listing", id: data.id, op: "put", base: null, data })))) !== 200) throw new Error("paket ilanları yazılamadı");
+
+  const { page, go } = seller;
+  for (const data of items) {
+    await go(`/ilan/?id=${data.id}`);
+    await visible(page.getByRole("heading", { name: data.title }));
+    await page.getByRole("button", { name: "Birlikte al", exact: true }).click();
+    await visible(page.getByRole("button", { name: "Birlikte al listende" }));
+  }
+  await page.getByRole("region", { name: "Birlikte al listesi" }).getByRole("link", { name: "Listeyi gör" }).click();
+  await page.waitForURL(/\/birlikte-al\//);
+  await visible(page.getByText("₺3.500"));
+  await shotBoth(page, "birlikte-al", page.locator("main"));
+  await page.getByRole("button", { name: "Birlikte almak istiyorum" }).click();
+  const dialog = page.getByRole("dialog");
+  if ((await dialog.getByLabel("Adın").inputValue()) !== "Satıcı Kişi") throw new Error("birlikte al formunda hesaptaki ad dolu gelmedi");
+  await dialog.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
+  const before = smtp.messages.length;
+  await dialog.getByRole("button", { name: "Paket fiyatı iste" }).click();
+  await visible(dialog.getByText("İsteğin iletildi"));
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+  await visible(page.getByRole("heading", { name: "Birlikte Al Listen Boş" }));
+  for (let i = 0; i < 30 && !smtp.messages.slice(before).some((m) => m.to.includes(SELLER_EMAIL)); i++) await page.waitForTimeout(200);
+  if (!smtp.messages.slice(before).some((m) => m.to.includes(SELLER_EMAIL) && decodeSubject(m.data) === "Birlikte alma isteğini aldık: 2 ilan")) {
+    throw new Error("üyeye 'isteğini aldık' e-postası gitmedi");
+  }
+
+  await admin.go("/yonetim/ilgi/");
+  const card = admin.page.locator("article", { hasText: "Birlikte alım · 2 ilan" }).first();
+  await visible(card.getByText("Paket Testi 1 TB SSD"));
+  await card.getByLabel("Paket fiyatı (₺)").fill("3200");
+  await card.getByLabel(/Not \(isteğe bağlı/).fill("İkisi birlikte");
+  const beforeQuote = smtp.messages.length;
+  await card.getByRole("button", { name: "Paket fiyatını kaydet" }).click();
+  await saved(admin.page);
+  await visible(card.getByText("Paket fiyatı: ₺3.200"));
+  await shotBoth(admin.page, "yonetim-birlikte-al", card);
+  for (let i = 0; i < 30 && !smtp.messages.slice(beforeQuote).some((m) => m.to.includes(SELLER_EMAIL)); i++) await page.waitForTimeout(200);
+  if (!smtp.messages.slice(beforeQuote).some((m) => m.to.includes(SELLER_EMAIL) && decodeSubject(m.data) === "Paket fiyatımız: ₺3.200")) {
+    throw new Error("üyeye paket fiyatı e-postası gitmedi");
+  }
+
+  await go("/hesabim/");
+  const section = page.locator("#ilgilerim");
+  await visible(section.getByText("Birlikte alım · 2 ilan"));
+  await visible(section.getByText("Paket fiyatı: ₺3.200"));
+  await visible(section.getByText("İkisi birlikte"));
+  await shotBoth(page, "hesabim-birlikte-al", section);
+
+  const versions = await admin.page.evaluate(() => fetch("/api/?r=admin/snapshot", { headers: { "x-kurozen": "1" } }).then((r) => r.json()).then((d) => d.versions));
+  await sync(items.map((data) => ({ kind: "listing", id: data.id, op: "delete", base: versions[`listing:${data.id}`] })));
 });
 
 let buildLinkPath = "";

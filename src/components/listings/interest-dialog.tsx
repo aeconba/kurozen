@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { getSession, mutateDb, useSession } from "@/lib/client-store";
 import { apiPost, errorText, serverMode } from "@/lib/api";
-import { addInterest, newId } from "@/lib/domain";
+import { addBundleInterest, addInterest, newId } from "@/lib/domain";
+import { clearBundle } from "@/lib/browser-lists";
+import { formatPrice } from "@/lib/labels";
 import type { Interest, Listing } from "@/lib/types";
 import { rememberInterest } from "@/lib/my-records";
 import { customerInterest, updateServerDb } from "@/lib/server-db";
@@ -33,8 +35,23 @@ const validate = (values: { name: string; phone: string; consent: boolean }): Er
   return errors;
 };
 
-/** `visit`: opened from "Görmeye Gel", so the viewing times are asked for from the start. */
-export const InterestDialog = ({ listing, open, onClose, visit = false }: { listing: Listing; open: boolean; onClose: () => void; visit?: boolean }) => {
+/**
+ * `visit`: opened from "Görmeye Gel", so the viewing times are asked for from the start.
+ * `bundle`: "Birlikte almak istiyorum", one request for all these listings (`listing` is the first of them).
+ */
+export const InterestDialog = ({
+  listing,
+  open,
+  onClose,
+  visit = false,
+  bundle,
+}: {
+  listing: Listing;
+  open: boolean;
+  onClose: () => void;
+  visit?: boolean;
+  bundle?: Listing[];
+}) => {
   const [values, setValues] = useState(() => {
     const session = typeof window === "undefined" ? null : getSession();
     // Signed in: name and number come from the account and stay editable for this one request.
@@ -87,7 +104,7 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
         const extra = emailPayload(email);
         const result = await apiPost<{ key?: string; interest?: Interest; email?: { status: EmailStatus } }>("interests/create", {
           turnstile,
-          listingId: listing.id,
+          ...(bundle ? { listingIds: bundle.map((item) => item.id) } : { listingId: listing.id }),
           name: values.name,
           phone: normalizeContactPhone(values.phone) ?? values.phone,
           message: values.message,
@@ -103,6 +120,7 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
         setVisitSent(meeting !== null && wantsVisit && visitOptions.length > 0);
         setEmailNote(emailStatusText(result.email?.status ?? "none", extra.email ?? ""));
         setSent(true);
+        if (bundle) clearBundle();
       } catch (error) {
         setErrors({ form: errorText(error) });
       } finally {
@@ -112,17 +130,18 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
       return;
     }
     try {
+      const base = {
+        id: newId("ilgi"),
+        name: values.name,
+        phone: normalizeContactPhone(values.phone) ?? values.phone,
+        message: values.message,
+        now: new Date().toISOString(),
+      };
       mutateDb((db) =>
-        addInterest(db, {
-          id: newId("ilgi"),
-          listingId: listing.id,
-          name: values.name,
-          phone: normalizeContactPhone(values.phone) ?? values.phone,
-          message: values.message,
-          now: new Date().toISOString(),
-        }),
+        bundle ? addBundleInterest(db, { ...base, listingIds: bundle.map((item) => item.id) }) : addInterest(db, { ...base, listingId: listing.id }),
       );
       setSent(true);
+      if (bundle) clearBundle();
     } catch (error) {
       setErrors({ form: error instanceof Error ? error.message : "Gönderilemedi, tekrar dene." });
     }
@@ -142,14 +161,21 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
   };
 
   return (
-    <Dialog open={open} onClose={close} title={visit ? "Görmeye gel" : "İlgini bildir"} description={listing.title}>
+    <Dialog
+      open={open}
+      onClose={close}
+      title={bundle ? "Birlikte almak istiyorum" : visit ? "Görmeye gel" : "İlgini bildir"}
+      description={bundle ? `${bundle.length} ilan · ayrı ayrı toplam ${formatPrice(bundle.reduce((sum, item) => sum + item.price, 0))}` : listing.title}
+    >
       {sent ? (
         <div className="flex flex-col items-start gap-4" role="status">
           <CheckCircle2 className="size-8 text-ok" aria-hidden />
           <div>
-            <p className="font-display text-lg font-bold">İlgin iletildi</p>
+            <p className="font-display text-lg font-bold">{bundle ? "İsteğin iletildi" : "İlgin iletildi"}</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Kurozen Gear seninle {values.phone} numarasından iletişime geçecek.
+              {bundle
+                ? "Paket fiyatını hazırlayınca Hesabım'daki İlgilendiğim ilanlar bölümünde görünecek; seninle " + values.phone + " numarasından da iletişime geçebiliriz."
+                : `Kurozen Gear seninle ${values.phone} numarasından iletişime geçecek.`}
             </p>
             {visitSent && <p className="mt-2 text-sm leading-relaxed text-fg">Görme zamanını onaylayınca haber vereceğiz.</p>}
             {emailNote && <p className="mt-2 text-sm leading-relaxed text-fg">{emailNote}</p>}
@@ -195,7 +221,17 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
               />
             )}
           </Field>
-          <Field label="Mesajın" optional hint="Örneğin uygun olduğun saatler ya da sorun.">
+          {bundle && (
+            <ul className="flex flex-col divide-y divide-line rounded-xl border border-line text-sm" aria-label="Birlikte istenen ilanlar">
+              {bundle.map((item) => (
+                <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="min-w-0 truncate">{item.title}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatPrice(item.price)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Field label="Mesajın" optional hint={bundle ? "Örneğin hedeflediğin fiyat ya da uygun olduğun saatler." : "Örneğin uygun olduğun saatler ya da sorun."}>
             {(props) => (
               <textarea
                 {...props}
@@ -229,7 +265,7 @@ export const InterestDialog = ({ listing, open, onClose, visit = false }: { list
             <Button variant="ghost" onClick={close}>
               Vazgeç
             </Button>
-            <Button type="submit" disabled={sending}>İlgimi bildir</Button>
+            <Button type="submit" disabled={sending}>{bundle ? "Paket fiyatı iste" : "İlgimi bildir"}</Button>
           </div>
         </form>
       )}

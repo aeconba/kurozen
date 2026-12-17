@@ -3,6 +3,7 @@ import type { AttributeFilter, AttributeFilters } from "./listing-filters";
 import { categoryLabel } from "./labels";
 import { hasReport } from "./inspection";
 import type {
+  BundleItem,
   Db,
   Interest,
   Listing,
@@ -564,6 +565,67 @@ export const addInterest = (db: Db, input: InterestInput): Db => {
     handled: false,
   };
   return { ...db, interests: [interest, ...db.interests] };
+};
+
+/* ------------------------- "Birlikte almak istiyorum" ------------------------ */
+
+export const BUNDLE_MIN = 2;
+export const BUNDLE_MAX = 5;
+
+export const bundleTotal = (items: BundleItem[]) => items.reduce((sum, item) => sum + item.price, 0);
+
+/** "RTX 3060 + Ryzen 5 5600 + 1 ilan daha": the same short title the server writes. */
+export const bundleTitle = (items: Array<{ title: string }>) => {
+  const cut = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+  const more = items.length - 2;
+  return `${cut(items[0]?.title ?? "")} + ${cut(items[1]?.title ?? "")}${more > 0 ? ` + ${more} ilan daha` : ""}`;
+};
+
+type BundleInput = Omit<InterestInput, "listingId"> & { listingIds: string[] };
+
+/**
+ * One interest for several listings, so the admin can quote a package price. Not a cart: nothing is reserved or
+ * paid. Every listing must be public and on sale (the server checks the same).
+ */
+export const addBundleInterest = (db: Db, input: BundleInput): Db => {
+  const ids = [...new Set(input.listingIds)];
+  if (ids.length < BUNDLE_MIN || ids.length > BUNDLE_MAX) throw new Error(`Birlikte almak için ${BUNDLE_MIN} ile ${BUNDLE_MAX} arasında ilan seç.`);
+  const bundle = ids.map((id): BundleItem => {
+    const listing = db.listings.find((item) => item.id === id);
+    if (!listing || !isPublic(listing)) throw new Error("Seçtiğin ilanlardan biri artık yayında değil. Listeni güncelleyip tekrar dene.");
+    if (listing.status !== "yayinda") throw new Error(`"${listing.title}" artık satışta değil. Listenden çıkarıp tekrar dene.`);
+    return { listingId: listing.id, title: listing.title, price: listing.price };
+  });
+  const interest: Interest = {
+    id: input.id,
+    listingId: bundle[0]?.listingId ?? "",
+    listingTitle: bundleTitle(bundle),
+    name: input.name.trim(),
+    phone: input.phone,
+    message: input.message.trim(),
+    createdAt: input.now,
+    handled: false,
+    bundle,
+  };
+  return { ...db, interests: [interest, ...db.interests] };
+};
+
+/** The admin's package price for a bundle interest; null takes it back. */
+export const setBundleQuote = (db: Db, id: string, quote: { price: number; note: string } | null, now: string): Db => {
+  const target = db.interests.find((interest) => interest.id === id);
+  if (!target?.bundle) throw new Error("Bu bildirim birlikte alım isteği değil.");
+  if (quote !== null && (!Number.isInteger(quote.price) || quote.price < 1 || quote.price > 100_000_000)) throw new Error("Paket fiyatını rakamla yaz.");
+  return {
+    ...db,
+    interests: db.interests.map((interest) => {
+      if (interest.id !== id) return interest;
+      if (quote === null) {
+        const { bundleQuote: _removed, ...rest } = interest;
+        return rest;
+      }
+      return { ...interest, bundleQuote: { price: quote.price, note: quote.note.trim(), at: now } };
+    }),
+  };
 };
 
 export const setInterestHandled = (db: Db, id: string, handled: boolean): Db => ({

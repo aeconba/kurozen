@@ -280,6 +280,8 @@ function event_message(string $event, array $vars): array
     $offerRows = array_values(array_filter([['Kayıt numarası', $number], $title === '' ? null : ['Teklif', $title]]));
     $visitRows = array_values(array_filter([['Zaman', $visitTime], $place === '' ? null : ['Buluşma yeri', $place]]));
     $offerEyebrow = 'Teklif · ' . $number;
+    $bundleCount = (int) ($vars['bundleCount'] ?? 0);
+    $total = (string) ($vars['total'] ?? '');
 
     // [sms, subject, eyebrow, title, paragraphs, rows, button label]
     [$sms, $subject, $eyebrow, $heading, $paragraphs, $rows, $button] = match ($event) {
@@ -313,7 +315,12 @@ function event_message(string $event, array $vars): array
             ['Teklifin bu sefer olumlu sonuçlanmadı. İlgin için teşekkür ederiz; başka bir sistemin olursa yine bekleriz.'],
             $offerRows, 'Teklifimi gör',
         ],
-        'interest-received' => [
+        'interest-received' => $bundleCount > 0 ? [
+            "Kurozen Gear: $bundleCount ilanı birlikte alma isteğini aldık. Paket fiyatımızı hazırlayınca haber vereceğiz.",
+            "Birlikte alma isteğini aldık: $bundleCount ilan", 'Birlikte alım', 'İsteğini aldık',
+            ["Birlikte almak istediğin $bundleCount ilanı aldık. Ayrı ayrı toplamı $price; paket fiyatımızı hazırlayınca haber vereceğiz.", 'Bu bir sipariş değil; sitede ödeme alınmaz.'],
+            [['İlan sayısı', (string) $bundleCount], ['Ayrı ayrı toplam', $price]], 'İlgilendiğim ilanlar',
+        ] : [
             "Kurozen Gear: \"$listing\" ilanıyla ilgilendiğini aldık. Seninle iletişime geçeceğiz.",
             "İlgini aldık: $listing", 'İlan', 'İlgini aldık',
             ["\"$listing\" ilanıyla ilgilendiğini aldık. Seninle en kısa sürede iletişime geçeceğiz."],
@@ -348,6 +355,12 @@ function event_message(string $event, array $vars): array
             "Görme zamanın onaylandı: $listing", 'Görme zamanı', 'Görme zamanın onaylandı',
             ["\"$listing\" ilanını görme zamanın onaylandı. Görüşmek üzere."],
             $visitRows, 'İlgilendiğim ilanlar',
+        ],
+        'bundle-quote' => [
+            "Kurozen Gear: birlikte almak istediğin $bundleCount ilan için paket fiyatımız $price. $link",
+            "Paket fiyatımız: $price", 'Birlikte alım', 'Paket fiyatımız hazır',
+            array_values(array_filter(["Birlikte almak istediğin $bundleCount ilan için paket fiyatımız $price.", $reply, 'Uygunsa bize yaz ya da ara; ödeme ve teslim Antalya içinde, birlikte yapılır.'])),
+            array_values(array_filter([$total === '' ? null : ['Ayrı ayrı toplam', $total], ['Paket fiyatı', $price]])), 'İlgilendiğim ilanlar',
         ],
         'listing-available' => [
             "Kurozen Gear: sırada beklediğin \"$listing\" yeniden satışta. $link",
@@ -385,7 +398,10 @@ function event_message(string $event, array $vars): array
             "Kurozen Gear: Satıcı $number fiyat teklifini $decision. $link", "Satıcı fiyat teklifini $decision: $number", 'Yönetim', "Satıcı fiyat teklifini $decision",
             ["Satıcı fiyat teklifimizi $decision."], $offerRows, 'Panelde aç',
         ],
-        'admin-new-interest' => [
+        'admin-new-interest' => $bundleCount > 0 ? [
+            "Kurozen Gear: $bundleCount ilan için birlikte alım isteği var. $link", "Birlikte alım isteği: $bundleCount ilan", 'Yönetim', 'Birlikte alım isteği',
+            ["Biri $bundleCount ilanı birlikte almak istiyor. Ayrı ayrı toplamı $price; paket fiyatını panelden yazabilirsin."], [['Ayrı ayrı toplam', $price]], 'Panelde aç',
+        ] : [
             "Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", 'Yönetim', 'İlana ilgi var',
             ["\"$listing\" ilanıyla ilgilenen biri var. İletişim bilgileri panelde."], [], 'Panelde aç',
         ],

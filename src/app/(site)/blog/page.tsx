@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function BlogPage() {
   return (
     <Container className="pb-20">
-      <PageHeader eyebrow="Kurozen Blog" title="Rehberler ve donanım yazıları">
+      <PageHeader title="Rehberler ve donanım yazıları">
         İkinci el bilgisayar ve parça alırken, satarken ya da sistem toplarken işine yarayacak yazılar.
       </PageHeader>
       <BlogList />

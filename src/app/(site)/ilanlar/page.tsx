@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({
 export default function ListingsPage() {
   return (
     <Container>
-      <PageHeader eyebrow="İlanlar" title="İkinci el bilgisayar, telefon ve aksesuar">
+      <PageHeader title="İkinci el bilgisayar, telefon ve aksesuar">
         Kurozen Gear&rsquo;ın yayınladığı ilanlar. Satışlar şimdilik yalnızca {site.serviceArea} içinde; sitede ödeme
         alınmaz, ilgini bildirdiğinde seninle iletişime geçilir.
       </PageHeader>

@@ -35,7 +35,7 @@ export default async function CategoryLandingPage({ params }: Props) {
   return (
     <Container>
       <JsonLd data={breadcrumbLd([{ name: "İlanlar", path: "/ilanlar/" }, { name: page.heading, path }])} />
-      <PageHeader eyebrow={`${site.serviceArea} · İkinci el`} title={`${page.heading}, ${site.serviceArea}`}>
+      <PageHeader title={`${page.heading}, ${site.serviceArea}`}>
         {page.intro}
       </PageHeader>
       <div className="grid gap-12 py-10 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-14">

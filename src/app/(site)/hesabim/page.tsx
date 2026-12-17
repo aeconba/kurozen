@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function AccountPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Hesap" title="Hesabım" />
+      <PageHeader title="Hesabım" />
       <div className="py-10">
         <AccountView />
       </div>

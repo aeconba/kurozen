@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 export default function LegalIndexPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Yasal" title="Yasal bilgiler">
+      <PageHeader title="Yasal bilgiler">
         Tüm metinler taslaktır ve yayından önce bir hukukçu tarafından gözden geçirilmelidir.
       </PageHeader>
       <ul className="grid gap-4 py-10 sm:grid-cols-2">

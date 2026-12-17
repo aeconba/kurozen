@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function ComparePage() {
   return (
     <Container>
-      <PageHeader eyebrow="İlanlar" title="Karşılaştır">
+      <PageHeader title="Karşılaştır">
         En fazla 3 ilanı yan yana gör. Liste yalnızca bu tarayıcıda saklanır.
       </PageHeader>
       <div className="py-10">

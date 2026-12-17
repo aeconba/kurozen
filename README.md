@@ -531,6 +531,13 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 - Hesap silinince yanıtlanmamış soruları silinir; yanıtlanmış olanlar ilanda adsız kalır.
 - Soru-Cevap yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir. Veritabanı değişikliği gerektirmez (mevcut kayıt tablosunu kullanır).
 
+### Birlikte Al
+
+- İlan kartında ve ilan sayfasında **Birlikte al** düğmesi var (yalnızca yayındaki ilanlarda). Ziyaretçi 2–5 ilanı listesine ekler; liste bu tarayıcıda saklanır (`kurozen:birlikte-al`). Ekranın altında "Birlikte al · N ilan" çubuğu çıkar, **`/birlikte-al/`** sayfasında liste, ayrı ayrı toplam ve **Birlikte Almak İstiyorum** düğmesi var.
+- Bu bir sepet ya da sipariş değildir, sitede ödeme alınmaz. Form tek bir ilgi bildirimi gönderir: panelde **İlgi Bildirimleri**'nde "Birlikte alım · N ilan" olarak görünür, ilanların güncel durumu ve fiyatıyla. Sunucu her ilanın hâlâ yayında olduğunu kontrol eder; satılmış ya da kalkmış ilan varsa isteği kabul etmez.
+- Panelde **Paket fiyatı** (₺, rakamla) ve isteğe bağlı not yazılır. Fiyat kaydedilince müşteriye bir kez "Paket fiyatımız" e-postası gider (`bundle-quote` olayı, bildirim merkezinden kapatılabilir); fiyatı değiştirirsen yeni fiyat yine gönderilir, yalnızca notu değiştirmek e-posta göndermez. Paket fiyatı bir öneridir, ilanları ayırmaz.
+- Üye isteğini ve paket fiyatını **Hesabım → İlgilendiğim ilanlar**'da görür. Veritabanı değişikliği gerektirmez.
+
 ### Bütçeye Göre, Görmeye Gel, Son Satılanlar
 
 - **Bütçeye Göre** (`/butceye-gore/`): ziyaretçi bütçesini ve türü (masaüstü / dizüstü) seçer; yayındaki hazır sistem ve dizüstü ilanlarından bütçeye uyanlar, en fazla %15 üstündekiler ayrıca listelenir. "Oyun için" seçilirse ilandaki ekran kartı alanı sihirbaz kataloğuyla eşleştirilip güçlü olan öne alınır; işlemci de eşleşirse "Tahmini FPS'i gör" bağlantısı çıkar. Uygun ilan yoksa "Bu Bütçeyle Sistem Toplayalım" bütçe dolu olarak Sistem Topla formunu açar.
@@ -655,4 +662,5 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
 - `src/lib/`: türler, doğrulama, iş kuralları (`domain.ts`), demo depo, fotoğraf işleme, tema, SEO.
 - `src/components/`: arayüz bileşenleri (`ui/`), ilanlar, hesap, teklifler, yönetim, yasal.
 - `src/app/(site)/`: herkese açık sayfalar; `src/app/yonetim/`: yönetim paneli (`noindex`).
+- Hız ve erişilebilirlik: oyun kapaklarının ve logonun yarım boy kopyaları var (`public/games/sm/`, `public/brand/mark-*-200.webp`); tarayıcı ekrana göre küçüğünü seçer. Herkese açık sayfalar ve panel axe-core taramasından hatasız geçer (tek istisna aşağıda). Sayfa yakınlaştırması kapalı (`src/app/layout.tsx`, `userScalable: false`): bu senin tercihin, ama erişilebilirlik taramaları bunu hata sayar; açmak istersen o iki satırı silmen yeter.
 - Testler: `src/lib/*.test.ts` (Vitest), `scripts/e2e.mjs` (demo, Playwright), `scripts/api-test.mjs` ve `scripts/server-e2e.mjs` (sunucu).

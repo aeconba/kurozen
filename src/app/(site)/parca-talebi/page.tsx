@@ -22,7 +22,7 @@ const steps = [
 export default function PartRequestPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Parça talebi" title="Bu parçayı arıyorum">
+      <PageHeader title="Bu parçayı arıyorum">
         Aradığın parça ilanlarda yoksa talep bırak. Elimize geçtiğinde sana haber verelim. Şimdilik yalnızca{" "}
         {site.serviceArea} içi.
       </PageHeader>

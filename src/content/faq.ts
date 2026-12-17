@@ -18,6 +18,10 @@ const common: Faq[] = [
     a: "Hayır. Sitede sepet ya da online ödeme yok. Beğendiğin ilan için ilgini bildir ya da Instagram'dan yaz; ödeme ve teslim ayrıntılarını birlikte belirleriz.",
   },
   {
+    q: "Birkaç ilanı birlikte alırsam fiyat değişir mi?",
+    a: "İlgilendiğin ilanlarda “Birlikte al”a bas, listeni açıp “Birlikte almak istiyorum” de. Hepsi için tek bir paket fiyatı hazırlayıp Hesabım'da gösteririz. Bu bir sepet değil; ödeme alınmaz, ilanlar ayrılmaz.",
+  },
+  {
     q: "Bir ilanı görmeye gelebilir miyim?",
     a: "İlan sayfasında “İlgileniyorum” deyip formu doldur. Formda gün ve saat aralığı seçimi varsa sana uyan zamanları işaretleyebilirsin; zamanı onayladığımızda ya da başka bir zaman önerdiğimizde Hesabım'da görürsün. Seçim yoksa seninle iletişime geçip birlikte belirleriz.",
   },

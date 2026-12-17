@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 export default function UpgradePage() {
   return (
     <Container>
-      <PageHeader eyebrow="Sistemini Yükselt" title="Hangi parça en çok fark yaratır?">
+      <PageHeader title="Hangi parça en çok fark yaratır?">
         Bilgisayarındaki parçaları ve oynadığın oyunları seç; ekran kartı, işlemci, bellek ya da depolama değişiminin tahmini FPS farkını
         sıralayalım. Stokta uygun parça varsa yanında gösteriyoruz, eskisini takasla değerlendirebiliriz.
       </PageHeader>

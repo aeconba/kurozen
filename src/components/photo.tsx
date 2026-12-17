@@ -31,9 +31,10 @@ export const PhotoView = ({
       {status === "loading" && <div aria-hidden className="absolute inset-0 animate-pulse bg-raised" />}
       {status === "missing" && fallback}
       {status === "missing" && !fallback && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-subtle">
-          <ImageOff className="size-6" strokeWidth={1.5} aria-hidden />
-          <span className="text-xs">Fotoğraf yok</span>
+        // Container query: on small thumbnails only the icon shows; the words would be cut off.
+        <div className="@container absolute inset-0 flex flex-col items-center justify-center gap-2 text-subtle">
+          <ImageOff className="size-4 @min-[6.5rem]:size-6" strokeWidth={1.5} aria-hidden />
+          <span className="sr-only text-xs @min-[6.5rem]:not-sr-only">Fotoğraf yok</span>
         </div>
       )}
       {src && (

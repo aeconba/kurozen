@@ -61,7 +61,7 @@ export const GameRequirementsDialog = ({
         <div className="flex flex-col gap-5">
           {coverFor(game.key, uploads) && (
             <div className="aspect-[616/353] overflow-hidden rounded-lg bg-inverse">
-              <GameCoverImage game={game} uploads={uploads} alt={game.name} />
+              <GameCoverImage game={game} uploads={uploads} alt={game.name} sizes="(min-width: 640px) 560px, 100vw" />
             </div>
           )}
 

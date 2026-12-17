@@ -25,6 +25,7 @@ import { OFFER_ORDER_KEY } from "./admin-offers";
 import { ContactActions, Kbd, Panel, RelativeTime } from "./admin-ui";
 import { PriceData } from "./price-data";
 import { PhotoGallery } from "./photo-gallery";
+import { AdminPageHeader } from "./admin-shell";
 import { useServerMeta } from "@/lib/server-db";
 
 const decisions: Array<{ status: OfferStatus; label: string; help: string }> = [
@@ -393,14 +394,17 @@ export const AdminOfferReview = () => {
   const offer = db.offers.find((item) => item.id === id);
   if (!offer) {
     return (
-      <EmptyState
-        icon={FileX}
-        className="bg-canvas"
-        title="Teklif bulunamadı"
-        action={<ButtonLink href="/yonetim/teklifler/">Tekliflere dön</ButtonLink>}
-      >
-        Teklif silinmiş ya da bağlantı hatalı olabilir.
-      </EmptyState>
+      <>
+        <AdminPageHeader title="Teklif" />
+        <EmptyState
+          icon={FileX}
+          className="bg-canvas"
+          title="Teklif bulunamadı"
+          action={<ButtonLink href="/yonetim/teklifler/">Tekliflere dön</ButtonLink>}
+        >
+          Teklif silinmiş ya da bağlantı hatalı olabilir.
+        </EmptyState>
+      </>
     );
   }
 

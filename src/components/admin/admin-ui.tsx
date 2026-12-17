@@ -73,7 +73,7 @@ export const FilterTabs = <T extends string>({
               <span
                 className={cn(
                   "rounded px-1.5 text-xs tabular-nums",
-                  active ? "bg-inverse text-inverse-fg" : "bg-raised text-subtle",
+                  active ? "bg-inverse text-inverse-fg" : "bg-raised text-muted",
                 )}
               >
                 {option.count}

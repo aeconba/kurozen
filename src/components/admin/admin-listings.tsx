@@ -313,7 +313,7 @@ export const AdminListings = () => {
             <p className="mb-2 px-1 text-xs text-subtle" aria-live="polite">
               {results.length} ilan
             </p>
-            <div className="hidden overflow-hidden rounded-xl border border-line bg-canvas lg:block">
+            <div className="hidden overflow-x-auto rounded-xl border border-line bg-canvas lg:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-line text-xs text-subtle">
                   <tr>
@@ -349,7 +349,7 @@ export const AdminListings = () => {
                 <tbody className="divide-y divide-line">
                   {results.map((listing) => (
                     <tr key={listing.id} data-listing={listing.id} className="transition-colors hover:bg-surface">
-                      <td className="max-w-lg px-4 py-3">
+                      <td className="w-full min-w-56 max-w-0 px-4 py-3">
                         <div className="flex items-center gap-3">
                           <PhotoView
                             photo={listing.photos[0]}

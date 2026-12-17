@@ -54,12 +54,12 @@ import { Kbd } from "./admin-ui";
 
 const AdminGate = () => (
   <div className="grid min-h-dvh lg:grid-cols-2">
-    <div className="dark hidden flex-col justify-between bg-canvas p-12 text-fg lg:flex">
+    <div aria-hidden className="dark hidden flex-col justify-between bg-canvas p-12 text-fg lg:flex">
       <Logo size="lg" tone="white" className="self-start" />
       <Mark tone="white" className="w-32 self-start" />
       <p className="text-xs text-subtle">Kurozen Gear · Yönetim paneli (demo)</p>
     </div>
-    <div className="flex items-center justify-center px-4 py-16">
+    <main id="icerik" tabIndex={-1} className="flex items-center justify-center px-4 py-16 outline-none">
       <div className="w-full max-w-md">
         <Logo size="lg" className="lg:hidden" />
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight lg:mt-0">Yönetim Paneli (Demo)</h1>
@@ -83,7 +83,7 @@ const AdminGate = () => (
           </ButtonLink>
         </div>
       </div>
-    </div>
+    </main>
   </div>
 );
 
@@ -672,10 +672,10 @@ export const AdminShell = ({ children }: { children: ReactNode }) => {
 
       <div className="flex min-w-0 flex-col">
         {!serverMode && (
-          <div className="border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-xs text-warn lg:hidden">
+          <aside aria-label="Demo bildirimi" className="border-b border-warn/30 bg-warn-soft px-4 py-1.5 text-xs text-warn lg:hidden">
             <span className="font-semibold">Demo yönetim paneli.</span> Erişim kontrolü yok, veriler yalnızca bu
             tarayıcıda.
-          </div>
+          </aside>
         )}
         <header className="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur supports-[backdrop-filter]:bg-canvas/85">
           <div className="flex h-14 items-center gap-2 px-3 sm:px-6 lg:px-8">

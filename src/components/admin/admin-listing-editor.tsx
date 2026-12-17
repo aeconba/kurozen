@@ -36,6 +36,7 @@ import { SampleBadge } from "../ui/badge";
 import { Button, ButtonLink, IconButton } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Checkbox, Field } from "../ui/field";
+import { AdminPageHeader } from "./admin-shell";
 import { EmptyState, LoadingBlock, Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
@@ -857,13 +858,16 @@ export const AdminListingEditor = () => {
   const listing = db.listings.find((item) => item.id === id);
   if (!listing) {
     return (
-      <EmptyState
-        icon={FileX}
-        title="İlan bulunamadı"
-        action={<ButtonLink href="/yonetim/ilanlar/">İlanlara dön</ButtonLink>}
-      >
-        İlan silinmiş olabilir.
-      </EmptyState>
+      <>
+        <AdminPageHeader title="İlan" />
+        <EmptyState
+          icon={FileX}
+          title="İlan bulunamadı"
+          action={<ButtonLink href="/yonetim/ilanlar/">İlanlara dön</ButtonLink>}
+        >
+          İlan silinmiş olabilir.
+        </EmptyState>
+      </>
     );
   }
   return <Editor key={listing.id} listing={listing} />;

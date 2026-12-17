@@ -20,6 +20,7 @@ const NOTIFY_EVENTS = [
     'price-drop' => ['Fiyat alarmı: fiyat düştü', 'customer', true, true],
     'visit-proposed' => ['Görme zamanı önerildi', 'customer', true, true],
     'visit-confirmed' => ['Görme zamanı onaylandı', 'customer', true, true],
+    'bundle-quote' => ['Birlikte alım: paket fiyatı verildi', 'customer', true, true],
     'listing-available' => ['Rezerve ilan yeniden satışta', 'customer', true, true],
     'alert-sold' => ['Fiyat alarmı: ilan satıldı', 'customer', false, true],
     'build-received' => ['Sistem topla: talep alındı', 'customer', false, true],

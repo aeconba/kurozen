@@ -307,7 +307,7 @@ export const ListingGallery = ({
             if (count > 0) setViewer(current);
           }}
           disabled={count === 0}
-          aria-label={count > 0 ? `Fotoğrafı büyüt: ${photos[current]?.alt ?? title}` : "Fotoğraf yok"}
+          aria-label={count > 0 ? `Fotoğrafı büyüt: ${photos[current]?.alt ?? title}` : undefined}
           className="block w-full cursor-zoom-in touch-pan-y select-none disabled:cursor-default"
         >
           <PhotoView

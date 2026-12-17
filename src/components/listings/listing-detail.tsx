@@ -37,6 +37,7 @@ import { cn } from "../ui/cn";
 import { EmptyState, Notice, Skeleton } from "../ui/states";
 import { FavoriteButton } from "./favorite-button";
 import { CompareButton } from "./compare-toggle";
+import { BundleButton } from "./bundle-toggle";
 import { PriceAlert } from "./price-alert";
 import { BuyerReviews } from "../reviews/buyer-reviews";
 import { RecentlyViewed } from "./recently-viewed";
@@ -158,6 +159,7 @@ export const ListingDetail = () => {
   const reserved = listing.status === "rezerve";
   const isFavorite = Boolean(favorites?.includes(listing.id));
   const keySpecs = listing.specs.slice(0, 4);
+  const specColumns: Record<number, string> = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
   // Category details first (in the template's order), then the free-form rows.
   // A free-form row with the same name as a detail ("Soket") would repeat it, so the detail wins.
   const details = (templates[listing.category] ?? []).flatMap((field) => {
@@ -317,6 +319,7 @@ export const ListingDetail = () => {
               <div className="mt-5 flex flex-wrap items-center gap-1 border-t border-line pt-4">
                 <FavoriteButton listing={listing} className="px-2.5" />
                 <CompareButton listing={listing} className="px-2.5" />
+                <BundleButton listing={listing} className="px-2.5" />
                 <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)} className="px-2.5">
                   <Share2 className="size-4" aria-hidden />
                   Paylaş
@@ -387,7 +390,7 @@ export const ListingDetail = () => {
               <h2 id="one-cikan-ozellikler" className="sr-only">
                 Öne Çıkan Özellikler
               </h2>
-              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
+              <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line [&>div:last-child:nth-child(odd)]:col-span-2 sm:[&>div:last-child:nth-child(odd)]:col-span-1", specColumns[keySpecs.length])}>
                 {keySpecs.map((spec) => (
                   <div key={spec.label} className="bg-canvas p-4">
                     <dt className="text-xs text-subtle">{spec.label}</dt>

@@ -22,7 +22,7 @@ const steps = [
 export default function BuildRequestPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Sistem talebi" title="Bana sistem topla">
+      <PageHeader title="Bana sistem topla">
         Hangi parçaları seçeceğini bilmiyorsan bütçeni ve ihtiyacını yaz, sana uygun bir sistem önerelim. Şimdilik yalnızca{" "}
         {site.serviceArea} içi.
       </PageHeader>

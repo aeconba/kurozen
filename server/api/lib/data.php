@@ -446,8 +446,9 @@ function admin_sync(): array
                 build_proposal_event($before, $data);
             }
             if ($kind === 'interest' && $current !== null) {
-                $data = clean_admin_interest(decode_record($current), $data);
+                $data = clean_bundle_quote(decode_record($current), clean_admin_interest(decode_record($current), $data));
                 interest_visit_event(decode_record($current), $data);
+                interest_bundle_event(decode_record($current), $data);
             }
             if ($kind === 'listing') {
                 $data = clean_listing_attributes($data);
@@ -739,7 +740,9 @@ function interests_create(): array
     $in = input();
     turnstile_check();
     $email = normalize_email($in['email'] ?? null);
-    $listingId = record_id($in['listingId'] ?? null);
+    // "Birlikte almak istiyorum": several listings in one request; the first one stands for the request.
+    $bundle = array_key_exists('listingIds', $in) ? bundle_items($in['listingIds']) : null;
+    $listingId = $bundle === null ? record_id($in['listingId'] ?? null) : $bundle[0]['listingId'];
     $listing = fetch_record('listing', $listingId);
     if ($listing === null || (int) $listing['is_public'] !== 1) {
         throw new HttpError(404, 'İlan bulunamadı.');
@@ -754,7 +757,7 @@ function interests_create(): array
     $interest = [
         'id' => random_id('ilgi'),
         'listingId' => $listingId,
-        'listingTitle' => (string) ($listingData['title'] ?? ''),
+        'listingTitle' => $bundle === null ? (string) ($listingData['title'] ?? '') : bundle_title($bundle),
         'name' => $name,
         'phone' => $phone,
         'message' => text_field($in, 'message', 1000),
@@ -762,8 +765,11 @@ function interests_create(): array
         'handled' => false,
         'phoneVerified' => false,
         // Left while the listing was reserved: this visitor is waiting in line for it.
-        'queued' => ($listingData['status'] ?? '') === 'rezerve',
+        'queued' => $bundle === null && ($listingData['status'] ?? '') === 'rezerve',
     ];
+    if ($bundle !== null) {
+        $interest['bundle'] = $bundle;
+    }
     if ($options !== []) {
         $interest['visit'] = ['options' => $options, 'status' => 'bekliyor'];
     }
@@ -779,6 +785,9 @@ function interests_create(): array
     }
     $ref = 'interest:' . $interest['id'];
     $vars = ['listingTitle' => $interest['listingTitle'], 'listing' => mail_listing_card($listingData)];
+    if ($bundle !== null) {
+        $vars += ['bundleCount' => count($bundle), 'listings' => bundle_cards($bundle), 'price' => format_try(bundle_total($bundle))];
+    }
     notify_event('admin-new-interest', $ref, [], $vars + ['link' => panel_url('/yonetim/ilgi/')]);
     notify_event('interest-received', $ref, ['phone' => $phone, 'phoneVerified' => $interest['phoneVerified'], 'kind' => 'interest', 'id' => $interest['id']],
         $vars + ['link' => panel_url('/ilan/?id=' . rawurlencode($listingId))]);

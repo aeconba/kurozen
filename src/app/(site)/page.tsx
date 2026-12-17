@@ -135,7 +135,6 @@ export default function HomePage() {
       <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
         <Container>
           <SectionHeader
-            eyebrow="İlanlar"
             title="Öne çıkan ilanlar"
             id="one-cikanlar"
             action={

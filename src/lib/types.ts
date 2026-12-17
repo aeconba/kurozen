@@ -178,7 +178,17 @@ export type Interest = {
   queued?: boolean;
   /** Set by the server when the number is the visitor's SMS-verified one. */
   phoneVerified?: boolean;
+  /**
+   * "Birlikte almak istiyorum": every listing of a combined request, as it was when sent (the first one is
+   * `listingId`). Absent on an ordinary interest.
+   */
+  bundle?: BundleItem[];
+  /** The package price the admin offers for the whole bundle. */
+  bundleQuote?: BundleQuote;
 };
+
+export type BundleItem = { listingId: string; title: string; price: number };
+export type BundleQuote = { price: number; note: string; at: string };
 
 /** "Bu parçayı arıyorum": a visitor asks to be told when a part comes in. */
 export type PartRequest = {

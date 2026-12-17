@@ -11,6 +11,7 @@ import { EmptyState, LoadingBlock } from "../ui/states";
 import { InboxCard, InboxToolbar, type InboxFilter } from "./admin-inbox";
 import { AdminPageHeader } from "./admin-shell";
 import { ContactActions } from "./admin-ui";
+import { AdminBundle } from "./admin-bundle";
 import { AdminVisit } from "./admin-visit";
 
 export const AdminInterests = () => {
@@ -51,7 +52,7 @@ export const AdminInterests = () => {
     <>
       <AdminPageHeader
         title="İlgi Bildirimleri"
-        description="Ziyaretçilerin ilan sayfasından “İlgileniyorum” diyerek bıraktığı notlar. Dönüş yaptıklarını işaretle."
+        description="Ziyaretçilerin “İlgileniyorum” ya da “Birlikte almak istiyorum” diyerek bıraktığı notlar. Birlikte alımlara paket fiyatı yaz, dönüş yaptıklarını işaretle."
       />
       <InboxToolbar
         filter={filter}
@@ -107,15 +108,22 @@ export const AdminInterests = () => {
                             {interest.listingTitle}
                           </span>
                           <span className="block text-xs text-subtle">
-                            {listing
-                              ? `${formatPrice(listing.price)} · ${listingStatusLabel[listing.status]}`
-                              : "İlan silinmiş"}
+                            {interest.bundle
+                              ? `Birlikte alım · ${interest.bundle.length} ilan`
+                              : listing
+                                ? `${formatPrice(listing.price)} · ${listingStatusLabel[listing.status]}`
+                                : "İlan silinmiş"}
                           </span>
                         </span>
                       </Link>
                     }
                     message={interest.message}
-                    extra={<AdminVisit interest={interest} />}
+                    extra={
+                      <>
+                        <AdminBundle interest={interest} />
+                        <AdminVisit interest={interest} />
+                      </>
+                    }
                     contact={<ContactActions phone={interest.phone} name={interest.name} />}
                   />
                 </li>

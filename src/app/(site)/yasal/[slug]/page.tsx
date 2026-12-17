@@ -31,8 +31,7 @@ export default async function LegalPage({ params }: { params: Promise<Params> })
   return (
     <Container className="grid gap-12 py-12 lg:grid-cols-[1fr_260px] lg:py-16">
       <article className="min-w-0">
-        <p className="eyebrow">Yasal</p>
-        <h1 className="mt-3 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{doc.title}</h1>
+        <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">{doc.title}</h1>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-subtle">
           <Badge tone="warn">Taslak</Badge>
           <Badge tone="outline">{applicabilityLabel[doc.applicability]}</Badge>

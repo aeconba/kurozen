@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 export default function PcWizardPage() {
   return (
     <Container>
-      <PageHeader eyebrow="PC Toplama Sihirbazı" title="Kendi sistemini topla">
+      <PageHeader title="Kendi sistemini topla">
         İşlemciden kasaya parçalarını seç; uyumsuzlukları, sistem skorunu ve popüler oyunlarda tahmini FPS&apos;i anında gör. Beğendiğin sistemi
         hesabına kaydet ya da bize gönder, eldeki parçalarla teklif hazırlayalım.
       </PageHeader>

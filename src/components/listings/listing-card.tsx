@@ -83,7 +83,7 @@ export const ListingCard = ({
         </Heading>
 
         {keySpecs.length > 0 && !compact && (
-          <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line text-[12px]">
+          <dl className={cn("mt-4 grid gap-px overflow-hidden rounded-lg border border-line bg-line text-[12px]", keySpecs.length > 1 ? "grid-cols-2" : "grid-cols-1")}>
             {keySpecs.map((spec) => (
               <div key={spec.label} className="min-w-0 bg-surface px-3 py-2">
                 <dt className="truncate text-subtle">{spec.label}</dt>

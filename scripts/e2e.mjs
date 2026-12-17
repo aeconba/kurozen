@@ -680,6 +680,51 @@ await step("Karşılaştırma: iki ilan, tablo, farklar vurgulu", async () => {
   await expectVisible(page.getByText("Karşılaştırmak için ilanlarda Karşılaştır'a bas"));
 });
 
+await step("Birlikte al: iki ilan listeye eklenir, tek istek gider, yönetici paket fiyatı yazar, Hesabım'da görünür", async () => {
+  await go("/birlikte-al/");
+  await expectVisible(page.getByRole("heading", { name: "Birlikte Al Listen Boş" }));
+  await go("/ilanlar/");
+  const links = await page.locator("main a[href*='/ilan/?id=']").evaluateAll((items) => [...new Set(items.map((a) => a.getAttribute("href")))]);
+  let added = 0;
+  for (const href of links) {
+    if (added === 2) break;
+    await page.goto(new URL(href, BASE).href, { waitUntil: "networkidle" });
+    const button = page.getByRole("button", { name: "Birlikte al", exact: true });
+    if ((await button.count()) === 0) continue;
+    await button.click();
+    await expectVisible(page.getByRole("button", { name: "Birlikte al listende" }));
+    added += 1;
+  }
+  if (added !== 2) throw new Error("satışta iki ilan bulunamadı");
+  const bar = page.getByRole("region", { name: "Birlikte al listesi" });
+  await expectVisible(bar.getByText("Birlikte al · 2 ilan"));
+  await bar.getByRole("link", { name: "Listeyi gör" }).click();
+  await page.waitForURL(/\/birlikte-al\//);
+  if ((await page.locator("[data-bundle-item]").count()) !== 2) throw new Error("listede iki ilan yok");
+  await expectVisible(page.getByText("Bu bir sepet değil: sitede ödeme alınmaz, ilanlar ayrılmaz."));
+  await shot("birlikte-al", page.locator("main"));
+  await page.getByRole("button", { name: "Birlikte almak istiyorum" }).click();
+  const dialog = page.getByRole("dialog");
+  await expectVisible(dialog.getByText(/^2 ilan · ayrı ayrı toplam ₺/));
+  await dialog.getByRole("button", { name: "Paket fiyatı iste" }).click();
+  await expectVisible(dialog.getByText("Devam etmek için aydınlatma metnini okuduğunu onayla."));
+  await dialog.getByRole("checkbox", { name: /aydınlatma metnini/i }).check();
+  await dialog.getByRole("button", { name: "Paket fiyatı iste" }).click();
+  await expectVisible(dialog.getByText("İsteğin iletildi"));
+  await dialog.getByRole("button", { name: "Tamam" }).click();
+  await expectVisible(page.getByRole("heading", { name: "Birlikte Al Listen Boş" }));
+  await go("/yonetim/ilgi/");
+  const card = page.locator("article", { hasText: "Birlikte alım · 2 ilan" }).first();
+  await expectVisible(card);
+  await card.getByLabel("Paket fiyatı (₺)").fill("12345");
+  await card.getByRole("button", { name: "Paket fiyatını kaydet" }).click();
+  await expectVisible(card.getByText("Paket fiyatı: ₺12.345"));
+  await go("/hesabim/");
+  const mine = page.locator("#ilgilerim");
+  await expectVisible(mine.getByText("Birlikte alım · 2 ilan"));
+  await expectVisible(mine.getByText("Paket fiyatı: ₺12.345"));
+});
+
 await step("Son baktıkların ilanlar sayfasında görünür", async () => {
   await go("/ilan/?id=ornek-i5-12400f");
   await go("/ilan/?id=ornek-rtx-3070");
@@ -895,7 +940,12 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   // Steam games ship their store cover (loaded from our own files); a game without one keeps the plain name card.
   const cover = cs2.locator("img");
   await cover.scrollIntoViewIfNeeded();
-  await page.waitForFunction((el) => el.complete && el.naturalWidth === 616, await cover.elementHandle(), { timeout: 10000 });
+  // srcset picks the half-size copy (games/sm) or the full one; either way a real cover must load.
+  await page.waitForFunction(
+    (el) => el.complete && el.naturalWidth > 0 && /\/games\/(sm\/)?cs2\.webp$/.test(el.currentSrc),
+    await cover.elementHandle(),
+    { timeout: 10000 },
+  );
   if (!(await cover.getAttribute("src"))?.endsWith("/games/cs2.webp")) throw new Error("CS2 kapağı yanlış dosyadan geldi");
   if (await page.locator("[data-game=fortnite] img").count()) throw new Error("Fortnite'a hazır kapak çıkmamalı");
   await page.getByRole("radio", { name: "4K" }).click();
@@ -1111,7 +1161,7 @@ await step("Tüm sayfalar açılır ve tek bir h1 içerir", async () => {
     "/", "/ilanlar/", "/sistemini-sat/", "/hakkimizda/", "/iletisim/", "/demo-hakkinda/", "/yasal/",
     "/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/", "/yasal/cerez/", "/yasal/kullanim-kosullari/",
     "/yasal/on-bilgilendirme/", "/yasal/iade-teslimat/", "/yasal/ticari-ileti/", "/hesabim/", "/yonetim/",
-    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/pc-toplama/", "/butceye-gore/", "/son-satilanlar/", "/favoriler/", "/parca-talebi/", "/karsilastir/",
+    "/yonetim/teklifler/", "/yonetim/ilanlar/", "/yonetim/stok/", "/yonetim/mesajlar/", "/yonetim/kullanicilar/", "/yonetim/ilgi/", "/yonetim/talepler/", "/yonetim/sistem/", "/sistem-topla/", "/pc-toplama/", "/butceye-gore/", "/son-satilanlar/", "/favoriler/", "/parca-talebi/", "/karsilastir/", "/birlikte-al/", "/yonetim/satis/",
   ];
   for (const pathname of paths) {
     const response = await go(pathname);

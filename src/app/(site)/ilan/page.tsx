@@ -18,7 +18,8 @@ export const metadata: Metadata = pageMeta({
 
 export default function ListingPage() {
   return (
-    <Container>
+    // The listing is read in the browser; keeping a screen of room stops the footer from jumping when it arrives.
+    <Container className="min-h-svh">
       <Suspense fallback={<LoadingBlock label="İlan yükleniyor" />}>
         <ListingDetail />
       </Suspense>

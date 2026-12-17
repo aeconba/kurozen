@@ -47,7 +47,7 @@ const limits = [
 export default function DemoAboutPage() {
   return (
     <Container className="pb-16">
-      <PageHeader eyebrow="Demo" title="Bu site bir demo">
+      <PageHeader title="Bu site bir demo">
         Kurozen Gear&rsquo;ın sitesinin nasıl çalışacağını göstermek için hazırlandı. Tüm akışlar denenebilir, ama hiçbir
         şey gerçek bir sunucuya gitmez.
       </PageHeader>

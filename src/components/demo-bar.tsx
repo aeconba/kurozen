@@ -8,7 +8,7 @@ import { serverMode } from "@/lib/api";
 /** The demo build's notice. The server build keeps real data, so it shows nothing. */
 export const DemoBar = () =>
   serverMode ? null : (
-  <div className="bg-inverse text-inverse-fg">
+  <aside aria-label="Demo bildirimi" className="bg-inverse text-inverse-fg">
     <p className="mx-auto max-w-7xl px-4 py-2 text-center text-xs sm:px-6 lg:px-8">
       <span className="font-semibold">Demo sürüm.</span> İlanlar ve teklifler örnektir, veriler yalnızca bu tarayıcıda
       saklanır.{" "}
@@ -16,7 +16,7 @@ export const DemoBar = () =>
         Ayrıntılar
       </Link>
     </p>
-  </div>
+  </aside>
 );
 
 /** One-time note about storage. Only strictly necessary storage is used, so no consent is asked. */

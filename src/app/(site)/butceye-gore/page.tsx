@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 export default function BudgetPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Bütçeye Göre" title="Bütçene uyan sistemi bul">
+      <PageHeader title="Bütçene uyan sistemi bul">
         Ne kadar ayırdığını yaz; yayındaki hazır sistem ve dizüstü ilanlarından bütçene uyanları gösterelim. Uygun yoksa eldeki parçalarla sana
         özel bir sistem toplayalım.
       </PageHeader>

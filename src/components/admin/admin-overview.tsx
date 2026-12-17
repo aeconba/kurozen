@@ -291,13 +291,18 @@ export const AdminOverview = () => {
                   warn: stock.withoutPhotos > 0,
                 },
               ].map((item) => (
-                <div key={item.label} className="bg-canvas">
-                  <Link href={item.href} className="flex flex-col px-5 py-4 transition-colors hover:bg-surface">
-                    <dt className="text-xs text-subtle">{item.label}</dt>
-                    <dd className={cn("mt-1 font-display text-xl font-bold tabular-nums", item.warn && "text-warn")}>
-                      {item.value}
-                    </dd>
-                  </Link>
+                <div key={item.label} className="relative flex flex-col bg-canvas px-5 py-4 transition-colors hover:bg-surface">
+                  <dt className="text-xs text-subtle">
+                    <Link
+                      href={item.href}
+                      className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-fg"
+                    >
+                      {item.label}
+                    </Link>
+                  </dt>
+                  <dd className={cn("mt-1 font-display text-xl font-bold tabular-nums", item.warn && "text-warn")}>
+                    {item.value}
+                  </dd>
                 </div>
               ))}
             </dl>

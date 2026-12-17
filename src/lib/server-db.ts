@@ -108,7 +108,7 @@ type CustomerRecords = {
   offers: Offer[];
   requests: PartRequest[];
   /** The customer's view of an interest: no name, number or note. */
-  interests: Array<Pick<Interest, "id" | "listingId" | "listingTitle" | "createdAt" | "visit" | "queued">>;
+  interests: Array<Pick<Interest, "id" | "listingId" | "listingTitle" | "createdAt" | "visit" | "queued" | "bundle" | "bundleQuote">>;
   missingOffers: string[];
   missingRequests: string[];
   missingInterests: string[];

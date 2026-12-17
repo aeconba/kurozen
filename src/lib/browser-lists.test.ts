@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  clearBundle,
+  readBundleList,
+  removeFromBundle,
+  toggleBundle,
   clearCompare,
   compareRows,
   forgetFavoritePrice,
@@ -39,6 +43,17 @@ describe("recently viewed", () => {
     for (const id of ["1", "2", "3", "4", "5", "6", "7", "8", "9"]) rememberViewed(id);
     rememberViewed("5");
     expect(readRecentlyViewed()).toEqual(["5", "9", "8", "7", "6", "4", "3", "2"]);
+  });
+});
+
+describe("bundle list (Birlikte al)", () => {
+  beforeEach(() => clearBundle());
+
+  it("holds at most 5 listings, in the order added", () => {
+    expect(["a", "b", "c", "d", "e", "f"].map(toggleBundle)).toEqual(["added", "added", "added", "added", "added", "full"]);
+    expect(toggleBundle("b")).toBe("removed");
+    removeFromBundle(["d"]);
+    expect(readBundleList()).toEqual(["a", "c", "e"]);
   });
 });
 

@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMeta({
 export default function NewOfferPage() {
   return (
     <Container className="pb-8">
-      <PageHeader eyebrow="Sistemini sat" title="Teklif oluştur">
+      <PageHeader title="Teklif oluştur">
         Sistemini anlat, fotoğrafları ekle. Göndermeden önce özetini göreceksin. Zorunlu olmayan alanlar &ldquo;isteğe
         bağlı&rdquo; olarak işaretli.
       </PageHeader>

@@ -37,7 +37,7 @@ const outOfScope = [
 export default function WarrantyPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Garanti" title="Kurozen garantisi">
+      <PageHeader title="Kurozen garantisi">
         Sattığımız ürünlerin arkasında duruyoruz. &ldquo;1 ay Kurozen garantisi&rdquo; yazan ilanlarda, teslimden sonraki 1
         ay içinde ortaya çıkan ayıp ve kusurları biz çözüyoruz.
       </PageHeader>

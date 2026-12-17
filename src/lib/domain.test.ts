@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addInterest,
+  addBundleInterest,
+  setBundleQuote,
+  bundleTotal,
+  BUNDLE_MAX,
   addBuildRequest,
   deleteBuildRequest,
   setBuildProposal,
@@ -241,6 +245,61 @@ describe("listings", () => {
     expect(facets.extras).toEqual({ kutulu: 1, faturali: 0, garantili: 0, raporlu: 0 });
     expect(facets.price).toEqual({ min: 1500, max: 1500 });
     expect(listingFacets(db.listings, emptyListingQuery).price).toEqual({ min: 700, max: 21000 });
+  });
+});
+
+describe("bundle interests (Birlikte almak istiyorum)", () => {
+  const threeListings = () => {
+    let db = emptyDb();
+    for (const [id, title, price] of [["l1", "RTX 3070", 9000], ["l2", "Ryzen 5 5600", 3500], ["l3", "B550", 2500]] as const) {
+      db = saveListing(db, { id, input: { ...listingInput(), title, price }, now: "2026-12-01T10:00:00.000Z" }).db;
+    }
+    return db;
+  };
+  const send = (db: Db, listingIds: string[]) =>
+    addBundleInterest(db, { id: "b1", listingIds, name: " Ali ", phone: "5321234567", message: " Hepsi ", now: "2026-12-02T10:00:00.000Z" });
+
+  it("stores one interest for all the listings, with their titles and prices at the time", () => {
+    const next = send(threeListings(), ["l1", "l2", "l3"]);
+    expect(next.interests[0]).toMatchObject({
+      id: "b1",
+      listingId: "l1",
+      listingTitle: "RTX 3070 + Ryzen 5 5600 + 1 ilan daha",
+      name: "Ali",
+      message: "Hepsi",
+      handled: false,
+      bundle: [
+        { listingId: "l1", title: "RTX 3070", price: 9000 },
+        { listingId: "l2", title: "Ryzen 5 5600", price: 3500 },
+        { listingId: "l3", title: "B550", price: 2500 },
+      ],
+    });
+    expect(bundleTotal(next.interests[0]?.bundle ?? [])).toBe(15000);
+  });
+
+  it("needs 2 to 5 different listings", () => {
+    const db = threeListings();
+    expect(() => send(db, ["l1"])).toThrow("2 ile 5");
+    expect(() => send(db, ["l1", "l1"])).toThrow("2 ile 5");
+    expect(() => send(db, ["l1", "l2", "l3", "l4", "l5", "l6"])).toThrow("2 ile 5");
+    expect(BUNDLE_MAX).toBe(5);
+  });
+
+  it("refuses a listing that is not on sale", () => {
+    const db = threeListings();
+    const reserved = { ...db, listings: db.listings.map((item) => (item.id === "l2" ? { ...item, status: "rezerve" as const } : item)) };
+    expect(() => send(reserved, ["l1", "l2"])).toThrow("Ryzen 5 5600");
+    expect(() => send(db, ["l1", "yok"])).toThrow("artık yayında değil");
+  });
+
+  it("sets and clears the package price only on bundle interests", () => {
+    const db = send(threeListings(), ["l1", "l2"]);
+    const quoted = setBundleQuote(db, "b1", { price: 12000, note: " Birlikte 12.000 " }, "2026-12-03T10:00:00.000Z");
+    expect(quoted.interests[0]?.bundleQuote).toEqual({ price: 12000, note: "Birlikte 12.000", at: "2026-12-03T10:00:00.000Z" });
+    expect(setBundleQuote(quoted, "b1", null, "2026-12-04T10:00:00.000Z").interests[0]?.bundleQuote).toBeUndefined();
+    expect(() => setBundleQuote(db, "b1", { price: 0, note: "" }, "2026-12-03T10:00:00.000Z")).toThrow("rakamla");
+    const single = addInterest(db, { id: "i9", listingId: "l3", name: "Veli", phone: "5329876543", message: "", now: "2026-12-02T10:00:00.000Z" });
+    expect(() => setBundleQuote(single, "i9", { price: 100, note: "" }, "2026-12-03T10:00:00.000Z")).toThrow();
   });
 });
 

@@ -13,7 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function RecentlySoldPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Son Satılanlar" title="Yeni sahiplerine ulaşanlar">
+      <PageHeader title="Yeni sahiplerine ulaşanlar">
         Son satılan ürünler, satış günü ve ilandaki fiyatıyla. Benzerini arıyorsan{" "}
         <Link href="/parca-talebi/" className="font-semibold text-fg underline underline-offset-4">
           parça talebi bırak

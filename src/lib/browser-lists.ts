@@ -97,6 +97,30 @@ export const toggleCompare = (id: string): "added" | "removed" | "full" => {
 export const removeFromCompare = (ids: string[]) => compareValue.write(compareValue.read().filter((item) => !ids.includes(item)));
 export const clearCompare = () => compareValue.write(null);
 
+/* --------------------- "Birlikte al" list (several listings) -------------------- */
+
+/** Same limit as the server's: one combined request covers 2 to 5 listings. */
+export const MAX_BUNDLE = 5;
+
+const bundleValue = createStoredValue<string[]>("kurozen:birlikte-al", "local", idList);
+
+export const readBundleList = () => bundleValue.read();
+export const useBundleList = (): string[] => bundleValue.useValue() ?? [];
+
+export const toggleBundle = (id: string): "added" | "removed" | "full" => {
+  const current = bundleValue.read();
+  if (current.includes(id)) {
+    bundleValue.write(current.filter((item) => item !== id));
+    return "removed";
+  }
+  if (current.length >= MAX_BUNDLE) return "full";
+  bundleValue.write([...current, id]);
+  return "added";
+};
+
+export const removeFromBundle = (ids: string[]) => bundleValue.write(bundleValue.read().filter((item) => !ids.includes(item)));
+export const clearBundle = () => bundleValue.write(null);
+
 export type CompareRow = { label: string; values: string[]; differs: boolean };
 
 const row = (label: string, values: string[]): CompareRow => ({ label, values, differs: new Set(values).size > 1 });

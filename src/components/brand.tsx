@@ -9,16 +9,32 @@ type Tone = "auto" | "white" | "black";
  * The supplied eagle mark, unchanged apart from trimming the empty margin.
  * Black artwork in light theme, white artwork in dark theme.
  */
-export const Mark = ({ className, alt = "", tone = "auto" }: { className?: string; alt?: string; tone?: Tone }) => {
+export const Mark = ({
+  className,
+  alt = "",
+  tone = "auto",
+  sizes = "640px",
+}: {
+  className?: string;
+  alt?: string;
+  tone?: Tone;
+  /** Shown width; small logos let the browser take the 200 px copy of the same artwork (mark-*-200.webp). */
+  sizes?: string;
+}) => {
+  const source = (color: "black" | "white") => ({
+    src: withBase(`/brand/mark-${color}.webp`),
+    srcSet: `${withBase(`/brand/mark-${color}-200.webp`)} 200w, ${withBase(`/brand/mark-${color}.webp`)} 640w`,
+    sizes,
+  });
   const props = { alt, width: 640, height: 515 };
   if (tone !== "auto") {
-    return <img src={withBase(`/brand/mark-${tone}.webp`)} {...props} className={cn("w-auto shrink-0", className)} />;
+    return <img {...source(tone)} {...props} className={cn("w-auto shrink-0", className)} />;
   }
   // Lazy so the browser only downloads the variant shown for the current theme.
   return (
     <>
-      <img loading="lazy" src={withBase("/brand/mark-black.webp")} {...props} className={cn("w-auto shrink-0 dark:hidden", className)} />
-      <img loading="lazy" src={withBase("/brand/mark-white.webp")} {...props} className={cn("hidden w-auto shrink-0 dark:block", className)} />
+      <img loading="lazy" {...source("black")} {...props} className={cn("w-auto shrink-0 dark:hidden", className)} />
+      <img loading="lazy" {...source("white")} {...props} className={cn("hidden w-auto shrink-0 dark:block", className)} />
     </>
   );
 };
@@ -61,10 +77,10 @@ export const Logo = ({
         className,
       )}
     >
-      <Mark tone={tone} className={s.mark} />
+      <Mark tone={tone} className={s.mark} sizes="72px" />
       <span className={cn("whitespace-nowrap font-display uppercase leading-none tracking-[0.2em]", s.text)}>
-        <span className="font-extrabold">Kurozen</span>
-        <span className="ml-[0.45em] font-light">Gear</span>
+        {/* A real space between the words (not a margin), so the link's visible text reads "Kurozen Gear". */}
+        <span className="font-extrabold">Kurozen</span> <span className="font-light">Gear</span>
       </span>
     </span>
   );

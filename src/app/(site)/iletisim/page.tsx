@@ -30,7 +30,7 @@ const businessRows: Array<{ field: keyof typeof site.business; label: string }> 
 export default function ContactPage() {
   return (
     <Container>
-      <PageHeader eyebrow="İletişim" title="Bize ulaş">
+      <PageHeader title="Bize ulaş">
         Şu an en hızlı yol Instagram. Bir ilanla ilgili soruların için ilan sayfasındaki &ldquo;İlgileniyorum&rdquo;
         butonunu, sistemini satmak için teklif formunu kullanabilirsin.
       </PageHeader>

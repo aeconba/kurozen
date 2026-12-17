@@ -30,7 +30,7 @@ const statuses = [
 export default function SellPage() {
   return (
     <Container>
-      <PageHeader eyebrow="Sistemini sat" title="Bilgisayarını Kurozen Gear'a sun">
+      <PageHeader title="Bilgisayarını Kurozen Gear'a sun">
         Sistemin hakkındaki bilgileri ve fotoğrafları gönder, inceleyelim. Teklifinin durumunu hesabından takip edersin.
         Şimdilik yalnızca {site.serviceArea} içindeki sistemlerle ilgileniyoruz.
       </PageHeader>
