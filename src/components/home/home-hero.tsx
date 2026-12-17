@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, ClipboardList, Cpu, MapPin, Search, Send, Wallet, Wrench } from "lucide-react";
+import { ArrowRight, ClipboardList, MapPin, Search, Wallet } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { useDb } from "@/lib/client-store";
@@ -22,10 +22,10 @@ const popular = [
 ];
 
 const shortcuts = [
-  { href: "/pc-toplama/", icon: Cpu, title: "PC Sihirbazı", text: "Parça seç, uyumu ve tahmini FPS'i gör" },
-  { href: "/butceye-gore/", icon: Wallet, title: "Bütçeye Göre", text: "Bütçene uyan hazır sistemler" },
-  { href: "/sistemini-sat/", icon: Send, title: "Sistemini Sat", text: "Fotoğrafla gönder, teklifimizi al" },
-  { href: "/sistem-topla/", icon: Wrench, title: "Bana Sistem Topla", text: "Bütçeni yaz, sistemi biz önerelim" },
+  { href: "/pc-toplama/", title: "PC Sihirbazı", text: "Parça seç, uyumu ve tahmini FPS'i gör" },
+  { href: "/butceye-gore/", title: "Bütçeye Göre", text: "Bütçene uyan hazır sistemler" },
+  { href: "/sistemini-sat/", title: "Sistemini Sat", text: "Fotoğrafla gönder, teklifimizi al" },
+  { href: "/sistem-topla/", title: "Bana Sistem Topla", text: "Bütçeni yaz, sistemi biz önerelim" },
 ];
 
 /** Listings on sale right now, from the real data; nothing is shown until it is known. */
@@ -120,27 +120,36 @@ export const HomeHero = () => (
     </div>
 
     <div className="mx-auto w-full max-w-7xl px-4 pb-10 sm:px-6 lg:px-8 lg:pb-14">
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {shortcuts.map((item) => (
-          <li key={item.href}>
-            <Link
-              href={item.href}
-              className="group flex h-full flex-col gap-3 rounded-xl border border-line bg-surface/60 p-4 transition-[border-color,background-color,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface motion-reduce:hover:translate-y-0 sm:p-5"
-            >
-              <span className="flex items-center justify-between">
-                <span className="flex size-10 items-center justify-center rounded-lg border border-line bg-canvas">
-                  <item.icon className="size-5" strokeWidth={1.75} aria-hidden />
+      <nav aria-label="Kısayollar">
+        <ol className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
+          {shortcuts.map((item, index) => (
+            <li key={item.href} className="bg-canvas">
+              <Link
+                href={item.href}
+                className="group relative flex h-full flex-col justify-between gap-6 p-4 transition-colors duration-200 hover:bg-surface/70 focus-visible:bg-surface/70 sm:p-6"
+              >
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 top-0 h-px origin-left scale-x-0 bg-fg transition-transform duration-300 ease-out group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none"
+                />
+                <span aria-hidden className="font-mono text-xs tracking-wider text-subtle tabular-nums">
+                  {String(index + 1).padStart(2, "0")}
                 </span>
-                <ArrowUpRight className="size-4 text-subtle transition-colors group-hover:text-fg" aria-hidden />
-              </span>
-              <span>
-                <span className="block font-display text-[15px] font-bold sm:text-base">{item.title}</span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted sm:text-sm">{item.text}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <span>
+                  <span className="flex items-center gap-1.5 font-display text-[15px] font-bold sm:text-lg">
+                    {item.title}
+                    <ArrowRight
+                      className="size-4 shrink-0 -translate-x-1 text-subtle opacity-0 transition-[transform,opacity] duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none max-sm:hidden"
+                      aria-hidden
+                    />
+                  </span>
+                  <span className="mt-1.5 block text-xs leading-relaxed text-muted sm:text-sm">{item.text}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </nav>
       <ul className="mt-8 flex flex-col gap-3 border-t border-line pt-6 text-sm text-muted sm:flex-row sm:flex-wrap sm:gap-x-8">
         {facts.map((fact) => (
           <li key={fact.label} className="flex items-center gap-2.5">
