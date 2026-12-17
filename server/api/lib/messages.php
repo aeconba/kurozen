@@ -431,6 +431,10 @@ function event_message(string $event, array $vars): array
             "Kurozen Gear: Blogda onay bekleyen yeni yorum var. $link", 'Blog: onay bekleyen yorum', 'Yönetim', 'Yeni blog yorumu',
             ["\"$title\" yazısına yeni bir yorum yazıldı. Onaylayınca sitede görünür."], [['Yazı', $title]], 'Panelde aç',
         ],
+        'admin-new-question' => [
+            "Kurozen Gear: \"$listing\" ilanına yeni soru var. $link", "İlana yeni soru: $listing", 'Yönetim', 'İlana yeni soru',
+            ["\"$listing\" ilanına bir üye soru sordu. Yanıtladığında ilan sayfasında görünür ve üyeye e-posta gider."], [], 'Panelde yanıtla',
+        ],
         'admin-new-request' => [
             "Kurozen Gear: Yeni parça talebi: $part. $link", "Parça talebi: $part", 'Yönetim', 'Yeni parça talebi',
             ['Yeni bir parça talebi geldi. Ayrıntılar panelde.'], [['Aranan parça', $part]], 'Panelde aç',

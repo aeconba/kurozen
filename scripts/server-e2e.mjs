@@ -669,6 +669,79 @@ await step("Sistem topla: yönetici öneri yazar, uyumsuzluğu görür; müşter
   if (removed !== 200) throw new Error(`uyum ilanları silinemedi: ${removed}`);
 });
 
+await step("Soru-Cevap: üye ilana soru sorar, panel yanıtlar ve sık soru ekler; ilanda adsız görünür, üyeye e-posta gider, Hesabım'da görünür", async () => {
+  const QUESTION = "Kartın faturası ve kutusu duruyor mu?";
+  const ANSWER = "Evet, faturası ve kutusu duruyor; teslimde birlikte veriyoruz.";
+  // A visitor without an account reads and is asked to sign in.
+  await visitor.go(`/ilan/?id=${listingId}`);
+  const visitorQa = visitor.page.locator("section[aria-labelledby='sorular']");
+  await visible(visitorQa.getByText("Bu ilana henüz soru sorulmadı."));
+  await visible(visitorQa.getByRole("link", { name: "Giriş Yap" }));
+  await visible(visitor.page.getByRole("navigation", { name: "İlan bölümleri" }).getByRole("link", { name: "Sorular" }));
+
+  // The member asks; a link is refused in the browser before it is sent.
+  await seller.go(`/ilan/?id=${listingId}`);
+  const qa = seller.page.locator("section[aria-labelledby='sorular']");
+  await qa.getByLabel("Bu ilan hakkında sor").fill("Şu ilana bakar mısın www.ornek.com/ilan");
+  await qa.getByRole("button", { name: "Soruyu Gönder" }).click();
+  await visible(qa.getByText("Soruya bağlantı ekleyemezsin."));
+  await qa.getByLabel("Bu ilan hakkında sor").fill(QUESTION);
+  await qa.getByRole("button", { name: "Soruyu Gönder" }).click();
+  await visible(qa.getByText("Sorun bize ulaştı."));
+  await visible(qa.getByText("Yanıt bekliyor"));
+  await shotBoth(seller.page, "soru-gonderildi", qa);
+  await visitor.go(`/ilan/?id=${listingId}`);
+  await visible(visitorQa.getByText("Bu ilana henüz soru sorulmadı."));
+  if (await visitor.page.getByText(QUESTION).count()) throw new Error("yanıtsız soru ziyaretçiye görünüyor");
+
+  // The panel: the menu counts it, the admin answers.
+  const { page, go } = admin;
+  await go("/yonetim/sorular/");
+  await visible(page.getByRole("heading", { name: "İlan Soruları", exact: true }));
+  const menuLink = page.getByRole("link", { name: /İlan Soruları/ }).first();
+  for (let i = 0; i < 40 && !/1/.test(await menuLink.innerText()); i++) await page.waitForTimeout(250);
+  if (!/1/.test(await menuLink.innerText())) throw new Error(`menüde yanıt bekleyen sayısı yok: ${await menuLink.innerText()}`);
+  const card = page.locator("article", { hasText: QUESTION });
+  await visible(card.getByText("Satıcı K."));
+  await card.getByLabel("Yanıtın").fill(ANSWER);
+  await shotBoth(page, "panel-sorular");
+  const before = smtp.messages.length;
+  await card.getByRole("button", { name: "Yanıtla ve Yayımla" }).click();
+  await visible(page.getByText("Yanıt yayımlandı, üyeye e-posta gidiyor"));
+  const answerMail = () => smtp.messages.slice(before).find((m) => m.to.includes(SELLER_EMAIL) && decodeSubject(m.data).startsWith("Sorun yanıtlandı"));
+  for (let i = 0; i < 40 && !answerMail(); i++) await page.waitForTimeout(250);
+  if (!answerMail()) throw new Error("soru yanıtlandı e-postası gitmedi");
+  if (answerMail().data.includes("Rule the dark")) throw new Error("soru e-postasında slogan var");
+  if (!decodeParts(answerMail().data).text.includes("teslimde birlikte")) throw new Error("e-postada yanıt yok");
+
+  // The panel's own common question.
+  await page.getByRole("button", { name: "Sık Soru Ekle" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sık Soru Ekle" });
+  await dialog.getByLabel("İlan").selectOption(listingId);
+  await dialog.getByLabel("Soru").fill("Kargo ile gönderiyor musunuz?");
+  await dialog.getByLabel("Yanıt").fill("Hayır, yalnızca Antalya içinde elden teslim ediyoruz.");
+  await dialog.getByRole("button", { name: "Soruyu Ekle" }).click();
+  await visible(page.getByText("Sık soru ilana eklendi"));
+
+  // Everyone sees both, without the asker's name; the common question first.
+  await visitor.go(`/ilan/?id=${listingId}`);
+  const list = visitorQa.getByTestId("soru-listesi");
+  await visible(list.getByText(ANSWER));
+  await visible(list.getByText("Sık sorulan"));
+  const order = await list.locator("li").allInnerTexts();
+  if (!order[0]?.includes("Kargo ile")) throw new Error(`sık soru üstte değil: ${order.join(" | ")}`);
+  if (await visitorQa.getByText("Satıcı K.").count()) throw new Error("soranın adı ilanda görünüyor");
+  await visitorQa.scrollIntoViewIfNeeded();
+  await shotBoth(visitor.page, "ilan-soru-cevap", visitorQa);
+
+  // Hesabım lists the question with the answer.
+  await seller.go("/hesabim/");
+  const mine = seller.page.locator("section#sorularim");
+  await visible(mine.getByText(QUESTION));
+  await visible(mine.getByText(ANSWER));
+  await shotBoth(seller.page, "hesabim-sorularim", mine);
+});
+
 await step("Satış: yönetici satışı kaydeder, teslim tutanağı yazdırılır, alıcı Satın aldıklarım'da onaylar", async () => {
   const { page, go } = admin;
   await go(`/yonetim/ilan/?id=${listingId}`);

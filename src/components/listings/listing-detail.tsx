@@ -47,6 +47,7 @@ import { ListingCard } from "./listing-card";
 import { ListingGallery } from "./listing-gallery";
 import { ShareDialog } from "./share-dialog";
 import { DevicePassport } from "./device-passport";
+import { ListingQuestions } from "./listing-questions";
 import { InspectionReport, ReportChip } from "./inspection-report";
 import { hasReport, warrantyLabel } from "@/lib/inspection";
 import { serverMode } from "@/lib/api";
@@ -415,6 +416,7 @@ export const ListingDetail = () => {
               { id: "ozellikler", label: "Özellikler" },
               { id: "aciklama", label: "Açıklama" },
               ...(hasReport(listing) ? [{ id: "kontrol-raporu", label: "Kontrol Raporu" }] : []),
+              ...(serverMode && isPublic(listing) ? [{ id: "sorular", label: "Sorular" }] : []),
               ...(sold ? [] : [{ id: "nasil-alinir", label: "Nasıl Alınır" }]),
             ]}
           />
@@ -447,6 +449,10 @@ export const ListingDetail = () => {
           <InspectionReport listing={listing} />
 
           {serverMode && isPublic(listing) && <DevicePassport listingId={listing.id} />}
+
+          {serverMode && isPublic(listing) && (
+            <ListingQuestions listingId={listing.id} title={listing.title} open={listing.status === "yayinda" || listing.status === "rezerve"} />
+          )}
 
           {!sold && (
             <section aria-labelledby="nasil-alinir">

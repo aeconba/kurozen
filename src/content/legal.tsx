@@ -103,6 +103,11 @@ const kvkk = (
       <li>Satışın ve teslimin kayıt altına alınması, teslim tutanağının hazırlanması, satın aldığın ürünün Hesabım sayfanda gösterilmesi, garanti taleplerinin değerlendirilip sonuçlandırılması ve teslimden yaklaşık bir hafta sonra ürünün nasıl gittiğini soran tek bir bilgilendirme e-postası gönderilmesi,</li>
       <li>Yorum yazarsan, onaylandıktan sonra yorumunun puanı, metni, adının kısaltılmış hâli ve aldığın ürünün adıyla sitede &ldquo;Doğrulanmış alım&rdquo; olarak yayımlanması (yorum yazmak isteğe bağlıdır; yayımlanmasını istemezsen bize yazman yeterli),</li>
       <li>Blogda yazdığın yorum onaylanıp yayımlandığında hesabındaki e-posta adresine tek bir bilgilendirme gönderilmesi,</li>
+      <li>
+        Bir ilana soru sorarsan sorunun ve yanıtımızın ilan sayfasında adın olmadan yayımlanması, sorunun yanıtlandığını
+        hesabındaki e-posta adresine bir kez bildirmemiz ve sorularının Hesabım sayfasında gösterilmesi (soruların bağlantı,
+        e-posta adresi ya da telefon numarası içeremez; sorunun yayından kaldırılmasını istersen bize yazman yeterli),
+      </li>
       <li>Hesabım sayfasında ya da blog yazılarının altında blog bültenini kendin açarsan, yeni bir yazı yayımlandığında hesabındaki e-posta adresine duyuru gönderilmesi (bülten isteğe bağlıdır, kutu işaretsiz gelir; her e-postadaki bağlantıyla ya da Hesabım&rsquo;dan istediğin an kapatabilirsin; izni verdiğin tarih kaydedilir, kapattığında silinir),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
@@ -149,7 +154,8 @@ const kvkk = (
     <p>
       <strong>Hesabını silme:</strong> hesabını istediğin zaman Hesabım sayfasındaki &ldquo;Hesabımı kalıcı olarak
       sil&rdquo; düğmesiyle, e-posta adresine gönderilen kodla silebilirsin. Silindiğinde adın, e-posta adresin, telefon
-      numaran, oturumların, fiyat alarmların ve yazdığın yorumlar silinir. Gönderdiğin teklifler, talepler, satış ve
+      numaran, oturumların, fiyat alarmların, yazdığın yorumlar ve yanıtlanmamış soruların silinir. Yanıtlanmış
+      soruların ilan sayfasında zaten adsız göründüğü için yanıtımızla birlikte adsız kalır. Gönderdiğin teklifler, talepler, satış ve
       garanti kayıtları alım satım sürecinin kaydı olarak adın, numaran ve e-posta adresin olmadan kalır. Hesabın yasaklanmışsa e-posta ve telefon özetleri yasak listesinde kalabilir.
     </p>
 

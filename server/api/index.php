@@ -31,6 +31,7 @@ require __DIR__ . '/lib/costs.php';
 require __DIR__ . '/lib/security.php';
 require __DIR__ . '/lib/blog.php';
 require __DIR__ . '/lib/wizard.php';
+require __DIR__ . '/lib/questions.php';
 
 $routes = [
     'GET' => [
@@ -49,6 +50,9 @@ $routes = [
         'wizard/catalog' => 'wizard_catalog',
         'wizard/builds' => 'wizard_builds',
         'blog/post' => 'blog_post',
+        'questions/list' => 'questions_list',
+        'questions/mine' => 'questions_mine',
+        'admin/questions' => 'admin_questions',
         'admin/posts' => 'admin_posts',
         'admin/blog-comments' => 'admin_blog_comments',
         'valuation' => 'valuation',
@@ -124,6 +128,10 @@ $routes = [
         'admin/game-image' => 'admin_game_image',
         'admin/game-requirements' => 'admin_game_requirements',
         'blog/comment' => 'blog_comment',
+        'questions/ask' => 'questions_ask',
+        'admin/question' => 'admin_question_save',
+        'admin/question-add' => 'admin_question_add',
+        'admin/question-delete' => 'admin_question_delete',
         'blog/unsubscribe' => 'blog_unsubscribe',
         'blog/unsubscribe-oneclick' => 'blog_unsubscribe_oneclick',
         'admin/post' => 'admin_post_save',
@@ -423,7 +431,7 @@ function messages_unread(): array
     $me = require_user();
     $stmt = db()->prepare('SELECT COUNT(*) FROM messages WHERE recipient_id = ? AND read_at IS NULL');
     $stmt->execute([$me['id']]);
-    return ['unread' => (int) $stmt->fetchColumn()];
+    return ['unread' => (int) $stmt->fetchColumn(), 'questions' => questions_open_count()];
 }
 
 function messages_send(): array

@@ -521,6 +521,16 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 - Her basamakta farkı yaratan **en zayıf** parça seçilir; birbirine çok yakınsa az güç çekeni. Sürücü desteği biten nesiller (GTX 9xx/10xx, RX 400/500, Vega) ve 8 GB altı kartlar önerilmez; işlemcinin frenleyeceği kart da önerilmez (sihirbazın denge kuralı). Güç kaynağı yetmiyorsa ve B450'de Ryzen 5000 gibi BIOS gerekiyorsa kartta uyarı çıkar. Hesap `src/lib/upgrade.ts`, testleri `upgrade.test.ts`.
 - Önerilen parça yayındaki bir **parça ilanında** (başlıkta ya da model alanında) geçiyorsa kartta "Stokta var" ile fiyatı görünür; hazır sistem ve dizüstü ilanları sayılmaz. Kartta **Bu Yükseltmeyi Talep Et** (Sistem Talebi formu, parçalar ve not dolu gelir), **Sihirbazda Aç** ve **Takasla Yükselt** (stok varsa o ilana takaslı teklif, yoksa takas sayfası) düğmeleri var. Bağlantı her seçimi taşır, paylaşılabilir.
 
+### İlan Soru-Cevap
+
+- İlan sayfasında **Sorular** bölümü var. Soru yalnızca hesabıyla giriş yapan üye sorabilir; giriş yapmamış ziyaretçi yanıtlanmış soruları okur, sormak için Giriş Yap / Hesap Oluştur bağlantısı görür. Soruda bağlantı, e-posta adresi ve telefon numarası kabul edilmez (10–500 karakter).
+- Sınırlar: bir hesap günde en fazla 10 soru sorar, bir ilanda yanıt bekleyen en fazla 3 sorusu olur; IP başına saatte 15 deneme. Yalnızca yayındaki ya da rezerve ilana soru sorulur.
+- Soru önce yalnızca soranın kendisine "Yanıt bekleyen soruların" olarak görünür. Panelde **İlan Soruları** sekmesinden (kısayol `G Q`, menüde yanıt bekleyen sayısı) yanıtlayınca soru ilanda **soranın adı olmadan** yayımlanır ve üyeye **bir kez** "Sorun yanıtlandı" e-postası gider (yanıtı güncellemek ikinci e-posta göndermez; müşteri e-postaları kapalıysa ya da kişi bildirimleri durdurduysa gitmez). Bildirim merkezinde "İlana yeni soru" açıksa yeni soruda sana e-posta gelir; e-postada sorunun metni ve soranın adı yazmaz.
+- Panelde soru **gizlenir** (ilandan kalkar, soran yine görür), **silinir** ya da **Sık Soru Ekle** ile senin yazdığın soru-yanıt ilana "Sık sorulan" etiketiyle en üste eklenir. Panel soranın adını gösterir, e-posta adresini göstermez. Yanıtlar herkese açıktır: fiyat pazarlığı ya da kişisel bilgi yazma.
+- Üye kendi sorularını **Hesabım → Sorularım**'da yanıtlarıyla görür.
+- Hesap silinince yanıtlanmamış soruları silinir; yanıtlanmış olanlar ilanda adsız kalır.
+- Soru-Cevap yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir. Veritabanı değişikliği gerektirmez (mevcut kayıt tablosunu kullanır).
+
 ### Bütçeye Göre, Görmeye Gel, Son Satılanlar
 
 - **Bütçeye Göre** (`/butceye-gore/`): ziyaretçi bütçesini ve türü (masaüstü / dizüstü) seçer; yayındaki hazır sistem ve dizüstü ilanlarından bütçeye uyanlar, en fazla %15 üstündekiler ayrıca listelenir. "Oyun için" seçilirse ilandaki ekran kartı alanı sihirbaz kataloğuyla eşleştirilip güçlü olan öne alınır; işlemci de eşleşirse "Tahmini FPS'i gör" bağlantısı çıkar. Uygun ilan yoksa "Bu Bütçeyle Sistem Toplayalım" bütçe dolu olarak Sistem Topla formunu açar.

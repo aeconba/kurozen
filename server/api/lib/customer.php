@@ -193,6 +193,8 @@ function delete_customer(array $customer): void
     try {
         // Reviews, blog comments and likes are the customer's own: they go with the account.
         $pdo->prepare("DELETE FROM records WHERE kind IN ('review', 'post-comment', 'post-like', 'pc-build') AND owner = ?")->execute([$owner]);
+        // Unanswered questions go too; answered ones stay on the listing (they never showed a name) as the shop's answers.
+        $pdo->prepare("DELETE FROM records WHERE kind = 'listing-question' AND owner = ? AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(data, '$.answer')), '') = ''")->execute([$owner]);
         $rows = $pdo->prepare('SELECT * FROM records WHERE owner = ? FOR UPDATE');
         $rows->execute([$owner]);
         foreach ($rows->fetchAll() as $row) {

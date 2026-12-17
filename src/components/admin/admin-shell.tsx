@@ -14,6 +14,7 @@ import {
   Cpu,
   Menu,
   MessageSquareHeart,
+  MessageCircleQuestion,
   MessageSquareQuote,
   ChartColumn,
   MessagesSquare,
@@ -38,7 +39,7 @@ import { enterAdminDemo, leaveAdminDemo, useAdminDemo, useDb, useHydrated } from
 import { withBase } from "@/lib/base-path";
 import { serverMode } from "@/lib/api";
 import { adminLogout, useAdminSession } from "@/lib/admin-session";
-import { useUnreadMessages } from "@/lib/admin-unread";
+import { useOpenQuestions, useUnreadMessages } from "@/lib/admin-unread";
 import { onSyncError, useSyncStatus } from "@/lib/server-db";
 import { useToast } from "../ui/toast";
 import { AdminFirstPassword, AdminLogin, ChangePasswordDialog } from "./admin-auth";
@@ -90,6 +91,7 @@ const useCounts = () => {
   const db = useDb();
   const session = useAdminSession();
   const messages = useUnreadMessages(session.status === "signed-in");
+  const questions = useOpenQuestions();
   if (!db) return null;
   return {
     offers: db.offers.filter((offer) => offer.status === "inceleniyor").length,
@@ -97,6 +99,7 @@ const useCounts = () => {
     requests: db.requests.filter((request) => !request.handled).length,
     builds: db.builds.filter((build) => !build.handled).length,
     messages,
+    questions,
   };
 };
 
@@ -107,7 +110,7 @@ type NavItem = {
   key: string;
   exact?: boolean;
   also?: string;
-  count?: "offers" | "interests" | "requests" | "builds" | "messages";
+  count?: "offers" | "interests" | "requests" | "builds" | "messages" | "questions";
   /** Needs the PHP server; the preview build leaves it out. */
   serverOnly?: boolean;
 };
@@ -194,6 +197,14 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         label: "Garanti Talepleri",
         icon: ShieldPlus,
         key: "w",
+        serverOnly: true,
+      },
+      {
+        href: "/yonetim/sorular/",
+        label: "İlan Soruları",
+        icon: MessageCircleQuestion,
+        key: "q",
+        count: "questions",
         serverOnly: true,
       },
       {
@@ -290,6 +301,7 @@ const shortcuts: Array<{ keys: string[]; label: string }> = [
         { keys: ["G", "F"], label: "Raporlar" },
         { keys: ["G", "C"], label: "Müşteriler" },
         { keys: ["G", "W"], label: "Garanti Talepleri" },
+        { keys: ["G", "Q"], label: "İlan Soruları" },
         { keys: ["G", "R"], label: "Alıcı Yorumları" },
         { keys: ["G", "L"], label: "Blog" },
         { keys: ["G", "Z"], label: "PC Sihirbazı" },

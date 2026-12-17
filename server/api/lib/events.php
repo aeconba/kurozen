@@ -31,6 +31,7 @@ const NOTIFY_EVENTS = [
     'admin-new-offer' => ['Yeni teklif', 'admin', false, true],
     'admin-new-issue' => ['Yeni garanti talebi', 'admin', false, true],
     'admin-blog-comment' => ['Blog: onay bekleyen yorum', 'admin', false, true],
+    'admin-new-question' => ['İlana yeni soru', 'admin', false, true],
     'admin-offer-reply' => ['Satıcı bilgi isteğini yanıtladı', 'admin', false, true],
     'admin-offer-decision' => ['Satıcı fiyat teklifine karar verdi', 'admin', false, true],
     'admin-new-interest' => ['Yeni ilgi bildirimi', 'admin', false, true],
