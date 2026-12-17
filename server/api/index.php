@@ -124,6 +124,8 @@ $routes = [
         'admin/game-image' => 'admin_game_image',
         'admin/game-requirements' => 'admin_game_requirements',
         'blog/comment' => 'blog_comment',
+        'blog/unsubscribe' => 'blog_unsubscribe',
+        'blog/unsubscribe-oneclick' => 'blog_unsubscribe_oneclick',
         'admin/post' => 'admin_post_save',
         'admin/post-delete' => 'admin_post_delete',
         'admin/blog-comment' => 'admin_blog_comment',
@@ -150,7 +152,7 @@ try {
         throw new HttpError(404, 'Bulunamadı.');
     }
     if ($method === 'POST') {
-        require_same_origin_post(allowImage: $route === 'photos/upload');
+        require_same_origin_post(allowImage: $route === 'photos/upload', oneClick: $route === 'blog/unsubscribe-oneclick');
     }
     try {
         migrate_if_needed(db());

@@ -307,6 +307,8 @@ function create_schema(PDO $pdo): void
     add_column_if_missing($pdo, 'customers', 'banned_at', 'DATETIME NULL');
     add_column_if_missing($pdo, 'customers', 'last_seen_at', 'DATETIME NULL');
     add_column_if_missing($pdo, 'customers', 'last_ip_hash', 'CHAR(64) NULL');
+    // When the member ticked the blog newsletter themselves (their consent); NULL when they are not subscribed.
+    add_column_if_missing($pdo, 'customers', 'newsletter_at', 'DATETIME NULL');
     use_customer_accounts($pdo);
     $pdo->prepare('UPDATE settings SET value = ? WHERE name = ?')->execute([(string) SCHEMA_VERSION, 'schema_version']);
 }
@@ -330,7 +332,7 @@ function use_customer_accounts(PDO $pdo): void
     $pdo->exec('DELETE FROM customer_sessions WHERE customer_id IS NULL');
 }
 
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 /** Brings an older install up to date. Every statement is idempotent, so running it twice is harmless. */
 function migrate_if_needed(PDO $pdo): void

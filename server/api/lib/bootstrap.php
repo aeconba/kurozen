@@ -192,10 +192,15 @@ function str_input(string $key, int $maxLength = 200): string
  * (which a cross-site form cannot send without a CORS preflight we never allow) and,
  * when the browser sends one, an Origin that matches this host.
  */
-function require_same_origin_post(bool $allowImage = false): void
+function require_same_origin_post(bool $allowImage = false, bool $oneClick = false): void
 {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         throw new HttpError(405, 'Yalnızca POST.');
+    }
+    // RFC 8058 one-click unsubscribe: the mail provider posts a form from its own servers. The link is signed and
+    // can only switch a newsletter off, so it needs neither the header nor JSON.
+    if ($oneClick) {
+        return;
     }
     if (($_SERVER['HTTP_X_KUROZEN'] ?? '') !== '1') {
         throw new HttpError(403, 'İstek reddedildi.');

@@ -485,7 +485,9 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 
 - Yayımlanan yazılar `kurozen.tr/blog/<adres>/` altında açılır, site haritasına girer ve Google için başlık, açıklama ve `BlogPosting` yapısal verisi taşır. Taslak ya da kaldırılan yazının adresi 404 verir.
 - Hesabıyla giriş yapan müşteri yazıyı beğenir ve yorum yazar. Yorumlar **onayından sonra** görünür (Blog → Yorumlar). Bildirim merkezinde "Blog: onay bekleyen yorum" açıksa yeni yorumda e-posta gelir.
-- Hesap silinince o müşterinin yorumları ve beğenileri de silinir.
+- Yorum ilk kez yayımlandığında yazan müşteriye **"Yorumun yayımlandı"** e-postası gider (bir kez; gizleyip yeniden yayımlamak ikinci e-posta göndermez). Müşteri e-postaları kapalıysa ya da kişi tüm bildirimleri durdurduysa gitmez.
+- **Blog bülteni (isteğe bağlı):** üye, Hesabım'da ya da yazıların altındaki kutuyu **kendisi işaretlerse** yeni yazı yayımlandığında e-posta alır. Kutu işaretsiz gelir, onay tarihi kaydedilir. Yazı yalnızca **ilk yayımlandığında** bir kez duyurulur; düzenlemek ya da taslağa alıp yeniden yayımlamak tekrar göndermez. Her e-postada `/bulten/` durdurma bağlantısı ve e-posta uygulamalarının "abonelikten çık" düğmesi için tek tıkla iptal başlığı (`List-Unsubscribe-Post`) var. E-postalar saatlik e-posta sınırına tabidir; abone sayısı sınırı aşarsa fazlası o saat gönderilmez (bildirim geçmişinde "atlandı" görünür). E-postalarda slogan kullanılmaz.
+- Hesap silinince o müşterinin yorumları, beğenileri ve bülten onayı da silinir.
 - Blog yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
 
 ### PC Toplama Sihirbazı
@@ -494,7 +496,8 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 
 - Hazır katalogda 400'ü aşkın gerçek model var (`src/lib/pc-catalog.ts`), **fiyatsız**. Panelde **PC Sihirbazı** sekmesinden kendi parçanı eklersin; işlemci ve ekran kartında "performansça benzer model" seçilir, skor ve FPS o modelden hesaplanır. Eklediğin parça sihirbazda "Mağazadan" etiketiyle görünür.
 - FPS değerleri performans endekslerinden hesaplanan **tahminlerdir**, ölçüm değildir; sayfada da öyle yazar.
-- Oyun kartlarında logo yok (markalar sahiplerinindir); oyun kısaltmasıyla sade bir kart çıkar. Panelden kullanma hakkın olan bir görsel (örneğin kendi ekran görüntün) yükleyebilirsin.
+- Oyun kartlarına site kendiliğinden görsel çekmez; görsel yoksa oyun kısaltmasıyla sade bir kart çıkar. Panelde **PC Sihirbazı → Oyunlar**'dan her oyuna yatay bir **kapak görseli** yüklersin (önerilen oran 460×215, Steam başlık görseli gibi). Görseli yayıncının resmi basın sayfasından alman ve kullanım koşullarına bakman önerilir.
+- **Sistem gereksinimleri:** oyun kartına tıklayınca en düşük ve önerilen gereksinimler (işletim sistemi, işlemci, ekran kartı, bellek, depolama), ziyaretçinin seçtiği parçaların yanında görünür; altında resmi kaynak bağlantısı ve "son kontrol" tarihi var. Hazır liste yayıncıların resmi sayfalarından alındı (`src/lib/game-requirements.ts`); doğrulanamayan alanlar uydurulmadı, "Resmi sayfada" yazar (LoL, Warzone, PUBG, Minecraft yalnızca bağlantıyla gelir). Yayıncı listeyi değiştirince panelde **Oyunlar → Gereksinimler** ile düzenlersin; kaydedince son kontrol tarihi o ay olur, "Hazır Listeye Dön" ile geri alınır.
 - Hesabıyla giren müşteri sistemi **Hesabım → Kayıtlı Sistemlerim**'e kaydeder (en fazla 20). "Bu Sistemi Talep Et" seçilen parçalarla birlikte **Sistem Talepleri**'ne düşer; panelde "Sihirbazda Seçilen Parçalar" ve "Sihirbazda aç" bağlantısı görünür.
 - Hesap silinince kayıtlı sistemler de silinir. Hesaba kaydetme ve panel kısmı yalnızca sunucu sürümünde çalışır; demoda sihirbazın kendisi açıktır.
 
@@ -603,6 +606,9 @@ Bu bölüm hukuki danışmanlık değildir; yalnızca kontrol listesi olarak haz
   kayıttan çıkarılır. Satış kayıtlarının (fatura ve vergi mevzuatı açısından) ne kadar süre ve hangi bilgilerle
   saklanması gerektiği; alıcı yorumlarının yayımlanması için aydınlatma metnindeki ifadenin yeterli olup olmadığı
   (yorum isteğe bağlıdır, ad kısaltılır) kontrol edilmeli.
+- **Blog bülteni ve ticari elektronik ileti.** Blog bülteni açık rızayla (işaretsiz kutu, onay tarihi kaydı,
+  her e-postada çıkış) gönderilir. Bültenin "ticari elektronik ileti" sayılıp sayılmadığı ve İleti Yönetim
+  Sistemi'ne (İYS) kayıt gerekip gerekmediği bir hukukçuya ya da mali müşavire sorulmalıdır.
 - **Bireylerden alım.** Kişilerden cihaz alırken mülkiyet / çalıntı kontrolü için hangi belgelerin isteneceği ve
   alım sözleşmesi.
 - **Sitedeki işletme ifadeleri.** Şu ifadelerin işletmenin gerçek uygulamasıyla uyumlu olduğunu onaylayın:

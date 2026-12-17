@@ -288,6 +288,13 @@ function admin_post_save(): array
             'publishedAt' => $status === 'yayinda' ? ($before['publishedAt'] ?? $now) : ($before['publishedAt'] ?? null),
             'author' => 'Kurozen Gear',
         ];
+        // Subscribers hear about a post once, the first time it goes up; later edits and re-publishing send nothing.
+        $announce = $status === 'yayinda' && !isset($before['newsletterAt']);
+        if ($announce) {
+            $post['newsletterAt'] = $now;
+        } elseif (isset($before['newsletterAt'])) {
+            $post['newsletterAt'] = $before['newsletterAt'];
+        }
         $version = write_record('post', $id, $post, $row);
         blog_sync_photos($id, $post);
         audit('post-save', 'post:' . $id, $title . ' · ' . $status, $user);
@@ -295,6 +302,10 @@ function admin_post_save(): array
     } catch (Throwable $error) {
         $pdo->rollBack();
         throw $error;
+    }
+    if ($announce) {
+        $announced = $post;
+        queue_notification(static fn () => blog_newsletter_send($announced));
     }
     return ['post' => $post + ['version' => $version]];
 }
@@ -354,12 +365,21 @@ function admin_blog_comment(): array
         $row = fetch_record('post-comment', $id, true) ?? throw new HttpError(404, 'Yorum bulunamadı.');
         $comment = decode_record($row);
         $comment['status'] = $status;
+        // The writer hears once, the first time the comment goes up; hiding and showing it again sends nothing.
+        $tell = $status === 'yayinda' && !isset($comment['notifiedAt']);
+        if ($tell) {
+            $comment['notifiedAt'] = iso_now();
+        }
         write_record('post-comment', $id, $comment, $row);
         audit('blog-comment', 'post-comment:' . $id, $status, $user);
         $pdo->commit();
     } catch (Throwable $error) {
         $pdo->rollBack();
         throw $error;
+    }
+    if ($tell) {
+        $saved = $comment;
+        queue_notification(static fn () => blog_comment_published_mail($saved));
     }
     unset($comment['customerId']);
     return ['comment' => $comment];
@@ -517,4 +537,108 @@ Mükemmel denge yoktur; amaç, kullanım şekline göre hiçbir parçanın ciddi
 MD,
         ],
     ];
+}
+
+/* ------------------------------- Newsletter ------------------------------- */
+
+const BLOG_NEWSLETTER_FOOTER = "Bu e-postayı Kurozen Gear hesabında blog bültenini açtığın için aldın.";
+const BLOG_COMMENT_FOOTER = "Bu e-postayı Kurozen Gear blogunda yazdığın yorum için aldın.";
+
+/** "<customer id>.<signature>": the newsletter's stop code, valid only for that member. */
+function blog_newsletter_code(int $customerId): string
+{
+    return $customerId . '.' . private_hash('newsletter', (string) $customerId);
+}
+
+function blog_newsletter_customer(mixed $code): int
+{
+    if (is_string($code) && preg_match('/^(\d{1,10})\.([a-f0-9]{64})$/', $code, $match) === 1
+        && hash_equals(private_hash('newsletter', $match[1]), $match[2])) {
+        return (int) $match[1];
+    }
+    throw new HttpError(403, 'Bu iptal bağlantısı geçersiz.');
+}
+
+function blog_newsletter_stop(int $customerId): array
+{
+    db()->prepare('UPDATE customers SET newsletter_at = NULL WHERE id = ?')->execute([$customerId]);
+    return ['ok' => true];
+}
+
+/** POST blog/unsubscribe {iptal}: the page the mail's link opens. */
+function blog_unsubscribe(): array
+{
+    return blog_newsletter_stop(blog_newsletter_customer(input()['iptal'] ?? null));
+}
+
+/** POST blog/unsubscribe-oneclick?iptal=…: the mail provider's one-click button (List-Unsubscribe-Post). */
+function blog_unsubscribe_oneclick(): array
+{
+    return blog_newsletter_stop(blog_newsletter_customer($_GET['iptal'] ?? null));
+}
+
+/** Members who ticked the newsletter, still have an account, and have not stopped all mail from the site. */
+function blog_newsletter_members(): array
+{
+    return db()->query('SELECT cu.id, cu.email FROM customers cu LEFT JOIN contacts co ON co.email = cu.email
+        WHERE cu.newsletter_at IS NOT NULL AND cu.deleted_at IS NULL AND cu.banned_at IS NULL AND cu.email IS NOT NULL
+          AND co.unsubscribed_at IS NULL ORDER BY cu.id')->fetchAll();
+}
+
+/** The announcement of a new post, one mail per subscriber, each with its own stop links. Never the slogan. */
+function blog_newsletter_send(array $post): void
+{
+    if (!customer_mail_enabled()) {
+        return;
+    }
+    $link = panel_url('/blog/' . $post['slug'] . '/');
+    $title = (string) $post['title'];
+    $excerpt = trim((string) ($post['excerpt'] ?? ''));
+    if ($excerpt === '') {
+        $excerpt = mb_substr(blog_plain((string) ($post['body'] ?? '')), 0, 220);
+    }
+    $subject = 'Yeni yazı: ' . $title;
+    foreach (blog_newsletter_members() as $member) {
+        $code = blog_newsletter_code((int) $member['id']);
+        $page = panel_url('/bulten/?iptal=' . $code);
+        $oneClick = panel_url('/api/?r=blog/unsubscribe-oneclick&iptal=' . $code);
+        $text = "$title\n\n$excerpt\n\nYazıyı oku: $link\n\n—\n" . BLOG_NEWSLETTER_FOOTER . "\nBülteni durdurmak için: $page\n";
+        $html = mail_html(['eyebrow' => 'Blog', 'title' => $title, 'paragraphs' => [$excerpt], 'button' => ['Yazıyı Oku', $link]], BLOG_NEWSLETTER_FOOTER, $page);
+        send_email('blog-newsletter', 'post:' . $post['id'], (string) $member['email'], $subject, $text, $html, [
+            'List-Unsubscribe' => "<$oneClick>",
+            'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+        ]);
+    }
+}
+
+/** Tells the writer their comment is up. Skipped if the account is gone or they stopped all mail from the site. */
+function blog_comment_published_mail(array $comment): void
+{
+    if (!customer_mail_enabled()) {
+        return;
+    }
+    $stmt = db()->prepare('SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL AND banned_at IS NULL AND email IS NOT NULL');
+    $stmt->execute([(int) ($comment['customerId'] ?? 0)]);
+    $customer = $stmt->fetch();
+    if (!$customer) {
+        return;
+    }
+    $contactId = account_contact($customer);
+    $stopped = db()->prepare('SELECT unsubscribed_at FROM contacts WHERE id = ?');
+    $stopped->execute([$contactId]);
+    if (is_string($stopped->fetchColumn())) {
+        return;
+    }
+    $post = blog_published_by_id($comment['postId'] ?? null);
+    $link = panel_url('/blog/' . $post['slug'] . '/#yorumlar');
+    $unsubscribe = unsubscribe_url($contactId);
+    $title = (string) $post['title'];
+    $text = "Yorumun yayımlandı.\n\n“{$title}” yazısına yazdığın yorum artık herkese görünüyor.\n\nYazıya git: $link\n\n—\n" . BLOG_COMMENT_FOOTER . "\nBu bildirimleri almak istemiyorsan: $unsubscribe\n";
+    $html = mail_html([
+        'eyebrow' => 'Blog',
+        'title' => 'Yorumun yayımlandı',
+        'paragraphs' => ["“{$title}” yazısına yazdığın yorum artık herkese görünüyor. İlgin için teşekkürler."],
+        'button' => ['Yazıya Git', $link],
+    ], BLOG_COMMENT_FOOTER, $unsubscribe);
+    send_email('blog-comment-published', 'post-comment:' . $comment['id'], (string) $customer['email'], 'Yorumun yayımlandı', $text, $html, ['List-Unsubscribe' => "<$unsubscribe>"]);
 }

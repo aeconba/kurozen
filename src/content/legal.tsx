@@ -102,6 +102,8 @@ const kvkk = (
       <li>Fiyat alarmı kurduğun ilanın fiyatı düştüğünde ya da ilan satıldığında hesabındaki e-posta adresine bilgilendirme gönderilmesi (alarmı kaldırdığında ya da ilan satılınca bu kayıt silinir),</li>
       <li>Satışın ve teslimin kayıt altına alınması, teslim tutanağının hazırlanması, satın aldığın ürünün Hesabım sayfanda gösterilmesi, garanti taleplerinin değerlendirilip sonuçlandırılması ve teslimden yaklaşık bir hafta sonra ürünün nasıl gittiğini soran tek bir bilgilendirme e-postası gönderilmesi,</li>
       <li>Yorum yazarsan, onaylandıktan sonra yorumunun puanı, metni, adının kısaltılmış hâli ve aldığın ürünün adıyla sitede &ldquo;Doğrulanmış alım&rdquo; olarak yayımlanması (yorum yazmak isteğe bağlıdır; yayımlanmasını istemezsen bize yazman yeterli),</li>
+      <li>Blogda yazdığın yorum onaylanıp yayımlandığında hesabındaki e-posta adresine tek bir bilgilendirme gönderilmesi,</li>
+      <li>Hesabım sayfasında ya da blog yazılarının altında blog bültenini kendin açarsan, yeni bir yazı yayımlandığında hesabındaki e-posta adresine duyuru gönderilmesi (bülten isteğe bağlıdır, kutu işaretsiz gelir; her e-postadaki bağlantıyla ya da Hesabım&rsquo;dan istediğin an kapatabilirsin; izni verdiğin tarih kaydedilir, kapattığında silinir),</li>
       <li>Bilgi güvenliğinin sağlanması ve kötüye kullanımın önlenmesi,</li>
       <li>Mevzuattan doğan yükümlülüklerin yerine getirilmesi,</li>
       <li>İzin vermen hâlinde kampanya ve duyuruların iletilmesi.</li>

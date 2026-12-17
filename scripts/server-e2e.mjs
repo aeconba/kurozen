@@ -938,6 +938,12 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   await seller.go("/blog/sunucu-testi-blog-yazisi/");
   await seller.page.getByRole("button", { name: /^Beğen/ }).click();
   await visible(seller.page.getByRole("button", { name: /Beğendin/ }));
+  // The newsletter box under the post starts unticked; the customer ticks it themselves.
+  const newsletter = seller.page.getByTestId("bulten").getByRole("checkbox", { name: /Yeni blog yazısı yayımlanınca/ });
+  await visible(newsletter);
+  if (await newsletter.isChecked()) throw new Error("bülten kutusu önceden işaretli geldi");
+  await newsletter.check();
+  await visible(seller.page.getByText("Blog bültenine katıldın"));
   await seller.page.getByLabel(/Yorumun/).fill("Çok faydalı bir yazı olmuş, teşekkürler.");
   await seller.page.getByRole("button", { name: /Yorumu gönder/i }).click();
   const comments = seller.page.locator("section[aria-labelledby='yorumlar']");
@@ -958,6 +964,31 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   await visitor.go("/blog/sunucu-testi-blog-yazisi/");
   await visible(visitor.page.getByText("Çok faydalı bir yazı olmuş"));
   await visible(visitor.page.getByText("Satıcı K."));
+  const commentMail = async () => smtp.messages.find((m) => m.to.includes(SELLER_EMAIL) && decodeSubject(m.data) === "Yorumun yayımlandı");
+  for (let i = 0; i < 40 && !(await commentMail()); i++) await page.waitForTimeout(250);
+  if (!(await commentMail())) throw new Error("yorum yayımlandı e-postası gitmedi");
+
+  // A second post goes out to the subscriber once, with a stop link that works from the page.
+  const before = smtp.messages.length;
+  await go("/yonetim/blog/yazi/");
+  await page.getByRole("textbox", { name: "Başlık", exact: true }).fill("Sunucu Testi Bülten Yazısı");
+  await page.getByLabel("Yazı", { exact: true }).fill("Bülten testi için kısa bir yazı.");
+  await page.getByRole("button", { name: "Yayımla" }).click();
+  await visible(page.getByText("Yazı yayımlandı"));
+  const newsMail = () => smtp.messages.slice(before).find((m) => m.to.includes(SELLER_EMAIL) && decodeSubject(m.data) === "Yeni yazı: Sunucu Testi Bülten Yazısı");
+  for (let i = 0; i < 40 && !newsMail(); i++) await page.waitForTimeout(250);
+  if (!newsMail()) throw new Error("bülten e-postası gitmedi");
+  if (newsMail().data.includes("Rule the dark")) throw new Error("bülten e-postasında slogan var");
+  const stopLink = decodeParts(newsMail().data).text.match(/https:\/\/\S+\/bulten\/\?iptal=\S+/)?.[0];
+  if (!stopLink) throw new Error("bültende durdurma bağlantısı yok");
+  await seller.go(stopLink.replace(/^https:\/\/[^/]+/, ""));
+  await seller.page.getByRole("button", { name: "Bültenden Çık" }).click();
+  await visible(seller.page.getByRole("heading", { name: "Bültenden Çıktın" }));
+  await shotBoth(seller.page, "bulten-iptal");
+  await seller.go("/hesabim/");
+  const accountBox = seller.page.getByTestId("bulten").getByRole("checkbox");
+  await visible(accountBox);
+  if (await accountBox.isChecked()) throw new Error("bültenden çıkınca Hesabım'da hâlâ açık");
 });
 
 await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oyun görseli ekler; müşteri sistemi hesabına kaydeder ve talep gönderir; yönetici parçaları görür", async () => {
@@ -1032,8 +1063,9 @@ await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oy
   await shotBoth(page, "sihirbaz-sunucu");
   await page.locator("[data-game=cs2]").getByRole("button", { name: /^Counter-Strike 2/ }).click();
   const reqs = page.getByRole("dialog", { name: "Counter-Strike 2" });
-  await visible(reqs.getByRole("table").getByText("Sunucu Testi Önerilen Kart"));
-  await visible(reqs.getByRole("cell", { name: CUSTOM_GPU }));
+  // Table on wide screens, stacked rows on phones: check whichever is on screen.
+  await visible(reqs.getByText("Sunucu Testi Önerilen Kart").filter({ visible: true }));
+  await visible(reqs.getByText(CUSTOM_GPU, { exact: true }).filter({ visible: true }));
   await visible(reqs.locator("img"));
   await shotBoth(page, "oyun-gereksinimleri");
   await page.keyboard.press("Escape");

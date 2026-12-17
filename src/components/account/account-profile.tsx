@@ -16,6 +16,7 @@ import { DeleteAccount } from "./delete-account";
 import { Notice } from "../ui/states";
 import { inputClass } from "../ui/styles";
 import { useToast } from "../ui/toast";
+import { NewsletterSwitch } from "../blog/newsletter-switch";
 
 type Profile = Account & { notify: boolean };
 
@@ -136,7 +137,7 @@ const NotifySwitch = ({ session }: { session: Session }) => {
           Tekliflerim, taleplerim ve ilgilendiğim ilanlarla ilgili gelişmeleri e-postayla bildir
         </Checkbox>
         <p className="mt-3 pl-8 text-xs leading-relaxed text-subtle">
-          Bildirimler {session.email} adresine gider. Reklam ya da kampanya e-postası göndermeyiz; giriş kodları her zaman gelir.
+          Bildirimler {session.email} adresine gider. Reklam ya da kampanya e-postası göndermeyiz; giriş kodları her zaman gelir. Blog bülteni ayrı bir izindir.
         </p>
       </div>
     </section>
@@ -197,6 +198,7 @@ export const AccountProfile = ({ session }: { session: Session }) => {
         {serverMode && <DeleteAccount email={session.email} />}
       </section>
       {serverMode && config?.mail === true && <NotifySwitch session={session} />}
+      {serverMode && config?.mail === true && <NewsletterSwitch session={session} />}
     </aside>
   );
 };

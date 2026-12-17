@@ -148,7 +148,45 @@ check("panelde yorum, yazı başlığıyla", moderation.length === 1 && moderati
 await ali.call("admin/blog-comment", { body: { id: moderation[0].id, status: "yayinda" } });
 const shown = (await anon.call("blog/post&slug=ekran-karti-rehberi")).data.comments;
 check("onaylanan yorum herkese görünür, kısa adla", shown.length === 1 && shown[0].name === "Ayşe Y." && shown[0].text.includes("faydalı") && shown[0].mine === undefined, JSON.stringify(shown));
+await wait(400);
+const published = lastTo("ayse@ornek.com");
+check("yorum yayımlanınca yazana e-posta", published && decodeSubject(published.data) === "Yorumun yayımlandı" && decodeParts(published.data).text.includes("/blog/ekran-karti-rehberi/"), published ? decodeSubject(published.data) : "yok");
+check("yorum e-postasında iptal bağlantısı, slogan yok", published && /List-Unsubscribe: <https:\/\/[^>]+\/e-posta\/\?iptal=/.test(published.data) && !published.data.includes("Rule the dark"));
+const ayseMails = smtp.messages.filter((m) => m.to.includes("ayse@ornek.com")).length;
+await ali.call("admin/blog-comment", { body: { id: moderation[0].id, status: "gizli" } });
+await ali.call("admin/blog-comment", { body: { id: moderation[0].id, status: "yayinda" } });
+await wait(400);
+check("yorum yeniden yayımlanınca ikinci e-posta gitmez", smtp.messages.filter((m) => m.to.includes("ayse@ornek.com")).length === ayseMails);
 check("listede sayılar", (await anon.call("blog/list")).data.posts[0].comments === 1 && (await anon.call("blog/list")).data.posts[0].likes === 1);
+
+
+/* ------------------------------ Newsletter ------------------------------ */
+
+const mehmet = await signUp("mehmet@ornek.com", "Mehmet Demir", "5321112255");
+const zeynep = await signUp("zeynep@ornek.com", "Zeynep Ak", "5321112266");
+check("bülten varsayılan olarak kapalı", (await mehmet.call("customer/me")).data.customer.newsletter === false);
+const joined = await mehmet.call("customer/profile", { body: { name: "Mehmet Demir", phone: "5321112255", newsletter: true } });
+check("üye bültene kendisi katılır", joined.status === 200 && joined.data.customer.newsletter === true, JSON.stringify(joined.data));
+const before = smtp.messages.length;
+const news = await ali.call("admin/post", { body: { post: { title: "Yeni Yazı Testi", slug: "yeni-yazi-testi", excerpt: "Bülten özeti.", category: "rehber", body: "Gövde metni.", status: "yayinda" } } });
+await wait(600);
+const newsMail = smtp.messages.slice(before).find((m) => m.to.includes("mehmet@ornek.com"));
+check("yeni yazı yayımlanınca abone üyeye e-posta", newsMail && decodeSubject(newsMail.data) === "Yeni yazı: Yeni Yazı Testi" && decodeParts(newsMail.data).text.includes("/blog/yeni-yazi-testi/"), newsMail ? decodeSubject(newsMail.data) : "yok");
+check("abone olmayana bülten gitmez", !smtp.messages.slice(before).some((m) => m.to.includes("zeynep@ornek.com")));
+check("bültende tek tıkla iptal başlığı, slogan yok", newsMail && /List-Unsubscribe-Post: List-Unsubscribe=One-Click/.test(newsMail.data) && !newsMail.data.includes("Rule the dark"));
+const sentOnce = smtp.messages.length;
+await ali.call("admin/post", { body: { post: { ...news.data.post, title: "Yeni Yazı Testi 2", base: news.data.post.version } } });
+await wait(400);
+check("yazı düzenlenince bülten yeniden gitmez", smtp.messages.length === sentOnce);
+const oneClick = newsMail ? newsMail.data.match(/List-Unsubscribe: <([^>]+)>/)?.[1] : undefined;
+check("geçersiz bülten iptali 403", (await anon.call("blog/unsubscribe", { body: { iptal: "1.abc" } })).status === 403);
+const left = oneClick ? await fetch(oneClick.replace(/^https:\/\/kurozen\.tr\/api/, BASE), { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "List-Unsubscribe=One-Click" }) : null;
+check("başlıktaki bağlantıyla tek tıkla bültenden çıkılır", left?.status === 200 && (await mehmet.call("customer/me")).data.customer.newsletter === false, oneClick);
+const afterLeave = smtp.messages.length;
+await ali.call("admin/post", { body: { post: { title: "Üçüncü Yazı", slug: "ucuncu-yazi", excerpt: "", category: "rehber", body: "x", status: "yayinda" } } });
+await wait(400);
+check("çıkan üyeye bülten gitmez", !smtp.messages.slice(afterLeave).some((m) => m.to.includes("mehmet@ornek.com")));
+void zeynep;
 
 /* ------------------------- Page head and sitemap ------------------------- */
 

@@ -13,6 +13,8 @@ import { PhotoView } from "../photo";
 import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmptyState, LoadingBlock, Notice } from "../ui/states";
+import { useServerConfig } from "@/lib/server-config";
+import { NewsletterSwitch } from "./newsletter-switch";
 import { PostBody } from "./post-body";
 import { PostCard, PostMeta } from "./post-card";
 
@@ -165,6 +167,8 @@ export const PostView = () => {
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [related, setRelated] = useState<PostSummary[]>([]);
+  const { session } = useSession();
+  const config = useServerConfig();
 
   useEffect(() => {
     if (!serverMode || !slug) return;
@@ -282,6 +286,11 @@ export const PostView = () => {
             />
           </div>
         </section>
+        {session && config?.mail === true && (
+          <div className="mt-12">
+            <NewsletterSwitch session={session} compact />
+          </div>
+        )}
       </div>
 
       {more.length > 0 && (

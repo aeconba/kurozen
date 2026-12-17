@@ -90,7 +90,9 @@ export const GameRequirementsDialog = ({
                         <span className="text-xs text-subtle">
                           {tier === "min" ? "En düşük" : "Önerilen"}
                         </span>
-                        {requirements?.[tier]?.[key] ?? (
+                        {requirements?.[tier]?.[key] ? (
+                          <span>{requirements[tier]?.[key]}</span>
+                        ) : (
                           <span className="text-subtle">Resmi sayfada</span>
                         )}
                       </dd>
@@ -100,7 +102,7 @@ export const GameRequirementsDialog = ({
                         <span className="text-xs font-normal text-subtle">
                           Senin seçimin
                         </span>
-                        {mine[key]}
+                        <span>{mine[key]}</span>
                       </dd>
                     )}
                   </div>

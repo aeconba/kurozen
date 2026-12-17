@@ -220,7 +220,7 @@ function delete_customer(array $customer): void
                 $pdo->prepare('DELETE FROM contacts WHERE id = ?')->execute([$contactId]);
             }
         }
-        $pdo->prepare("UPDATE customers SET email = NULL, name = '', phone = '', last_ip_hash = NULL, deleted_at = ? WHERE id = ?")
+        $pdo->prepare("UPDATE customers SET email = NULL, name = '', phone = '', last_ip_hash = NULL, newsletter_at = NULL, deleted_at = ? WHERE id = ?")
             ->execute([now_utc(), $id]);
         $pdo->commit();
     } catch (Throwable $error) {
@@ -331,7 +331,7 @@ function adopt_confirmed_records(array $customer): void
         ->execute([$customer['id'], $contactId]);
 }
 
-/** What the customer sees of their account. notify is false after they stopped e-mails. */
+/** What the customer sees of their account. notify is false after they stopped e-mails; newsletter is the blog opt-in. */
 function customer_out(array $customer): array
 {
     $stmt = db()->prepare('SELECT unsubscribed_at FROM contacts WHERE email = ?');
@@ -342,6 +342,7 @@ function customer_out(array $customer): array
         'name' => (string) $customer['name'],
         'phone' => (string) $customer['phone'],
         'notify' => !is_string($unsubscribed),
+        'newsletter' => is_string($customer['newsletter_at'] ?? null),
     ];
 }
 
@@ -433,7 +434,10 @@ function customer_me(): array
     return ['customer' => $customer === null ? null : customer_out($customer)];
 }
 
-/** POST customer/profile {name, phone, notify?}: the signed-in customer's name, contact number and (when sent) e-mail switch. */
+/**
+ * POST customer/profile {name, phone, notify?, newsletter?}: the signed-in customer's name, contact number and (when
+ * sent) the e-mail switch and the blog newsletter opt-in. The newsletter is only ever switched on by the member.
+ */
 function customer_profile(): array
 {
     $customer = current_customer() ?? throw new HttpError(401, 'Giriş yapmalısın.');
@@ -447,6 +451,10 @@ function customer_profile(): array
     if (is_bool($in['notify'] ?? null)) {
         db()->prepare('UPDATE contacts SET unsubscribed_at = ? WHERE id = ?')
             ->execute([$in['notify'] ? null : now_utc(), account_contact($customer)]);
+    }
+    if (is_bool($in['newsletter'] ?? null) && $in['newsletter'] !== is_string($customer['newsletter_at'] ?? null)) {
+        $customer['newsletter_at'] = $in['newsletter'] ? now_utc() : null;
+        db()->prepare('UPDATE customers SET newsletter_at = ? WHERE id = ?')->execute([$customer['newsletter_at'], $customer['id']]);
     }
     return ['customer' => customer_out(['name' => $name, 'phone' => $phone] + $customer)];
 }
