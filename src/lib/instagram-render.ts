@@ -554,7 +554,7 @@ const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
   const { listing } = input;
   badges(ctx, input, width);
   const markHeight = 120;
-  let y = (footerTop - 660) / 2 + safe(input.format).top / 2;
+  let y = (footerTop - 596) / 2 + safe(input.format).top / 2;
   try {
     const mark = await loadImage(withBase("/brand/mark-white.webp"));
     ctx.drawImage(mark, LEFT, y, (mark.naturalWidth / mark.naturalHeight) * markHeight, markHeight);
@@ -569,7 +569,7 @@ const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: n
   ctx.font = `400 36px ${TEXT}`;
   const lines = sold
     ? ["Aradığın ürünü DM ile yaz, bulunca haber verelim.", `İlanların hepsi ${site.domain} adresinde.`]
-    : ["Soruların için DM at.", `İlanın ayrıntıları ve görme randevusu: ${site.domain}`, `Yalnızca ${site.serviceArea} içi.`];
+    : ["Soruların için DM at.", `İlanın ayrıntıları ve görme randevusu: ${site.domain}`];
   for (const line of lines) {
     y += 64;
     ctx.fillStyle = SOFT;
