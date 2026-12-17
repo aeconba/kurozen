@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Plus, ScanSearch, Share2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, CheckCircle2, Circle, Eye, FileX, Heart, Images, Plus, ScanSearch, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
@@ -43,6 +43,7 @@ import { withBase } from "@/lib/base-path";
 import { Kbd, Panel } from "./admin-ui";
 import { AttributeFields } from "./attribute-fields";
 import { CatalogFillDialog, CatalogMatch, type FillStart } from "./catalog-fill";
+import { InstagramStudio } from "./instagram-studio";
 import { useServerMeta } from "@/lib/server-db";
 import { canNotifyRequest } from "@/lib/part-found";
 import { NotifyButton, usePartFoundSent } from "./admin-part-found";
@@ -195,6 +196,7 @@ const Editor = ({ listing }: { listing?: Listing }) => {
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => toDraft(listing));
   const [shareOpen, setShareOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
   // A new dialog per opening (session), so it starts from the chosen part or system each time.
   const [fill, setFill] = useState<{ session: number; start: FillStart; open: boolean }>({ session: 0, start: { kind: "choose", mode: "part" }, open: false });
   const [removed, setRemoved] = useState<Photo[]>([]);
@@ -405,11 +407,12 @@ const Editor = ({ listing }: { listing?: Listing }) => {
             </a>
           )}
           {listing && (
-            <IconButton
-              label="Paylaş ve Instagram görseli hazırla"
-              onClick={() => setShareOpen(true)}
-              className="size-11 border border-line-strong bg-canvas"
-            >
+            <IconButton label="Instagram Stüdyosu" onClick={() => setStudioOpen(true)} className="size-11 border border-line-strong bg-canvas">
+              <Images className="size-4" aria-hidden />
+            </IconButton>
+          )}
+          {listing && (
+            <IconButton label="Bağlantıyı paylaş" onClick={() => setShareOpen(true)} className="size-11 border border-line-strong bg-canvas">
               <Share2 className="size-4" aria-hidden />
             </IconButton>
           )}
@@ -417,7 +420,18 @@ const Editor = ({ listing }: { listing?: Listing }) => {
             Kaydet
           </Button>
         </div>
-        {listing && <ShareDialog listing={listing} open={shareOpen} onClose={() => setShareOpen(false)} />}
+        {listing && (
+          <ShareDialog
+            listing={listing}
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+            onStudio={() => {
+              setShareOpen(false);
+              setStudioOpen(true);
+            }}
+          />
+        )}
+        {listing && <InstagramStudio listing={listing} open={studioOpen} unsaved={dirty} onClose={() => setStudioOpen(false)} />}
         {fill.session > 0 && (
           <CatalogFillDialog
             key={fill.session}

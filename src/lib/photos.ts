@@ -97,6 +97,23 @@ export const usePhotoSrc = (photo: Photo | undefined): PhotoState => {
   return { src: null, status: "loading" };
 };
 
+/** Loadable addresses for several photos at once (drawing on a canvas), null where one is missing; call `release` when done. */
+export const photoUrls = async (photos: Photo[]): Promise<{ srcs: (string | null)[]; release: () => void }> => {
+  const made: string[] = [];
+  const srcs = await Promise.all(
+    photos.map(async (photo) => {
+      if (photo.kind === "url") return withBase(photo.src);
+      if (photo.kind === "server") return serverPhotoSrc(photo);
+      const blob = await get<Blob>(photo.id, photoStore()).catch(() => undefined);
+      if (!blob) return null;
+      const url = URL.createObjectURL(blob);
+      made.push(url);
+      return url;
+    }),
+  );
+  return { srcs, release: () => made.forEach((url) => URL.revokeObjectURL(url)) };
+};
+
 /* --------------------------------- Uploads -------------------------------- */
 
 type Upload = { id: string; claim: string };

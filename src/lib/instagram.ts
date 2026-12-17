@@ -1,0 +1,157 @@
+/**
+ * Instagram Stüdyosu: what goes on a listing's images and caption. The drawing is in instagram-render.ts;
+ * everything here is plain data, so it is tested without a canvas.
+ *
+ * Only the listing's own data is used: no slogan, no invented claims. The logo is drawn as the site shows it.
+ */
+import { formatAttribute, templates } from "./attributes";
+import { priceDrop } from "./domain";
+import { hasReport, warrantyLabel } from "./inspection";
+import { categoryLabel, conditionLabel, formatPrice } from "./labels";
+import { site } from "./site-config";
+import type { Inspection, Listing, ListingCategory } from "./types";
+
+export type StudioFormat = "hikaye" | "gonderi" | "kare";
+export const FORMATS: Record<StudioFormat, { label: string; ratio: string; width: number; height: number }> = {
+  hikaye: { label: "Hikâye", ratio: "9:16", width: 1080, height: 1920 },
+  gonderi: { label: "Gönderi", ratio: "4:5", width: 1080, height: 1350 },
+  kare: { label: "Kare", ratio: "1:1", width: 1080, height: 1080 },
+};
+
+export type StudioTemplate = "vitrin" | "teknik" | "kampanya";
+export const TEMPLATES: Record<StudioTemplate, { label: string; text: string }> = {
+  vitrin: { label: "Vitrin", text: "Büyük fotoğraf, fiyat ve üç ana bilgi." },
+  teknik: { label: "Teknik", text: "Özellik listesi, kondisyon, garanti ve kontrol raporu." },
+  kampanya: { label: "Kampanya", text: "Fiyat düşüşü: eski fiyat çizili, yeni fiyat büyük." },
+};
+
+/** Why a template cannot be used for this listing, or null when it can. */
+export const templateOff = (listing: Listing, template: StudioTemplate, now: Date): string | null => {
+  if (template === "kampanya" && !priceDrop(listing, now)) return "Son 14 günde fiyatı düşmeyen ilanda kapalı.";
+  return null;
+};
+
+export const statusBand = (listing: Listing): "SATILDI" | "REZERVE" | null =>
+  listing.status === "satildi" ? "SATILDI" : listing.status === "rezerve" ? "REZERVE" : null;
+
+export type Fact = { label: string; value: string };
+
+/** The chip maker repeats what the model already says. */
+const SKIPPED = new Set(["cpuBrand", "gpuBrand"]);
+
+/** The listing's details as its page lists them (template fields, then spec rows not already named), without "no" answers. */
+export const keyFacts = (listing: Listing, max: number): Fact[] => {
+  const details = (templates[listing.category] ?? []).flatMap((field) => {
+    const value = listing.attributes?.[field.key];
+    if (value === undefined || value === false || SKIPPED.has(field.key)) return [];
+    return [{ label: field.label, value: formatAttribute(field, value) }];
+  });
+  const named = new Set(details.map((row) => row.label.toLocaleLowerCase("tr")));
+  const rows = listing.specs.filter((spec) => spec.label.trim() && spec.value.trim() && !named.has(spec.label.toLocaleLowerCase("tr")));
+  return [...details, ...rows.map((spec) => ({ label: spec.label, value: spec.value }))].slice(0, max);
+};
+
+export const reportCounts = (inspection: Inspection) => ({
+  total: inspection.items.length,
+  ok: inspection.items.filter((item) => item.result === "ok").length,
+  note: inspection.items.filter((item) => item.result === "note").length,
+  fail: inspection.items.filter((item) => item.result === "fail").length,
+});
+
+export type SlideKind = "kapak" | "teknik" | "rapor" | "fotograflar" | "iletisim";
+export const SLIDE_LABELS: Record<SlideKind, string> = {
+  kapak: "Kapak",
+  teknik: "Teknik özellikler",
+  rapor: "Kontrol raporu",
+  fotograflar: "Fotoğraflar",
+  iletisim: "İletişim",
+};
+
+/** A carousel post: cover, specs, the report when there is one, more photos when there are, and where to write. */
+export const carouselSlides = (listing: Listing): SlideKind[] => [
+  "kapak",
+  "teknik",
+  ...(hasReport(listing) ? (["rapor"] as const) : []),
+  ...(listing.photos.length >= 2 ? (["fotograflar"] as const) : []),
+  "iletisim",
+];
+
+const categoryTags: Partial<Record<ListingCategory, string[]>> = {
+  "hazir-sistem": ["oyunbilgisayarı", "gamingpc", "pcbuild", "masaüstübilgisayar"],
+  dizustu: ["laptop", "dizüstübilgisayar", "oyunlaptopu"],
+  monitor: ["monitör", "gamingmonitor"],
+  "ekran-karti": ["ekrankartı", "gpu", "pcparça"],
+  islemci: ["işlemci", "cpu", "pcparça"],
+  anakart: ["anakart", "pcparça"],
+  ram: ["ram", "pcparça"],
+  depolama: ["ssd", "depolama", "pcparça"],
+  "guc-kaynagi": ["psu", "güçkaynağı", "pcparça"],
+  kasa: ["pckasa", "pcbuild"],
+  sogutma: ["sıvısoğutma", "pcbuild"],
+  klavye: ["mekanikklavye", "gamingklavye"],
+  mouse: ["gamingmouse", "oyuncumouse"],
+  kulaklik: ["kulaklık", "gamingheadset"],
+  mikrofon: ["mikrofon", "yayınekipmanı"],
+  hoparlor: ["hoparlör"],
+  "web-kamerasi": ["webkamerası", "yayınekipmanı"],
+  "ag-cihazi": ["modem", "router"],
+  telefon: ["ikincieltelefon", "telefon"],
+  tablet: ["tablet", "ikinciltablet"],
+  "akilli-saat": ["akıllısaat"],
+  konsol: ["oyunkonsolu", "konsol"],
+  "oyun-kolu": ["gamepad", "oyunkolu"],
+};
+
+/** Turkish words are written lower case already; brand and model names are Latin ("MSI" is #msi, not #msı). */
+const tag = (text: string) => `#${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "")}`;
+
+/** Model names Instagram users search: rtx3060ti, rx6600, ryzen5, i5. */
+const modelTags = (listing: Listing): string[] => {
+  const text = [listing.title, listing.attributes?.gpuModel, listing.attributes?.cpuModel].filter((value) => typeof value === "string").join(" ");
+  const found: string[] = [];
+  for (const match of text.matchAll(/\b(RTX|GTX|RX|Arc)\s?([A-Z]?\d{3,4})(\s?(?:Ti|XT|XTX|Super))?\b/gi)) found.push(`${match[1]}${match[2]}${match[3] ?? ""}`);
+  for (const match of text.matchAll(/\bRyzen\s?([3579])\b/gi)) found.push(`ryzen${match[1]}`);
+  for (const match of text.matchAll(/\b(i[3579])-\d{4,5}/gi)) found.push(match[1]!);
+  for (const match of text.matchAll(/\b(iPhone\s?\d{1,2}(?:\s?Pro(?:\s?Max)?)?|PS5|PS4|Xbox Series [XS])\b/gi)) found.push(match[1]!);
+  return found;
+};
+
+/** At most 15 tags: the shop and the area first, then the category, the brand and the model. */
+export const hashtags = (listing: Listing): string[] => {
+  const list = [
+    "kurozengear",
+    "antalya",
+    "ikinciel",
+    "antalyaikinciel",
+    ...(categoryTags[listing.category] ?? ["teknoloji"]),
+    ...(listing.brand ? [listing.brand] : []),
+    ...modelTags(listing),
+  ].map(tag);
+  return [...new Set(list)].filter((item) => item.length > 2).slice(0, 15);
+};
+
+/** The post text: what it is, the price, the key facts, the warranty and report, the area, the link, the tags. */
+export const caption = (listing: Listing, url: string, now: Date): string => {
+  const band = statusBand(listing);
+  const drop = priceDrop(listing, now);
+  const warranty = warrantyLabel(listing.kzWarrantyDays);
+  const facts = keyFacts(listing, 6);
+  const report = listing.inspection && hasReport(listing) ? reportCounts(listing.inspection) : null;
+  const lines = [
+    band ? `${band} · ${listing.title}` : listing.title,
+    `${formatPrice(listing.price)} · ${conditionLabel[listing.condition]} · ${categoryLabel[listing.category]}`,
+    ...(drop ? [`Fiyat düştü: ${formatPrice(drop.from)} → ${formatPrice(drop.to)}`] : []),
+    "",
+    ...facts.map((fact) => `• ${fact.label}: ${fact.value}`),
+    ...(facts.length ? [""] : []),
+    ...(warranty ? [`✓ ${warranty}`] : []),
+    ...(report ? [`✓ Kontrol raporu: ${report.total} kontrol, ${report.ok} sorunsuz`] : []),
+    `Yalnızca ${site.serviceArea} içi.`,
+    "",
+    band === "SATILDI" ? "Benzerleri için takipte kal; aradığın ürün için DM at." : "Bilgi ve görme randevusu için DM at ya da ilana göz at:",
+    url,
+    "",
+    hashtags(listing).join(" "),
+  ];
+  return lines.join("\n");
+};

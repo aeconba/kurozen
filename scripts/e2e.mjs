@@ -709,6 +709,30 @@ await step("Paylaş: WhatsApp bağlantısı ve Instagram görseli indirilir", as
   await page.keyboard.press("Escape");
 });
 
+await step("Instagram Stüdyosu: hikâye, gönderi, teknik şablon, kaydırmalı gönderi ve açıklama metni", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/yonetim/ilan/?id=ornek-rtx-3070");
+  await page.getByRole("button", { name: "Instagram Stüdyosu" }).click();
+  const studio = page.getByRole("dialog", { name: "Instagram Stüdyosu" });
+  const preview = studio.getByRole("region", { name: "Önizleme" }).locator("img");
+  await expectVisible(studio.getByRole("img", { name: /gönderi görseli$/ }), 15000);
+  if ((await preview.evaluate((img) => img.naturalHeight)) !== 1350) throw new Error("gönderi 1080×1350 değil");
+  await studio.getByRole("group", { name: "Boyut" }).getByRole("button", { name: /^Hikâye/ }).click();
+  await expectVisible(studio.getByRole("img", { name: /hikâye görseli$/ }), 15000);
+  if ((await preview.evaluate((img) => img.naturalHeight)) !== 1920) throw new Error("hikâye 1080×1920 değil");
+  await studio.getByRole("group", { name: "Şablon" }).getByRole("button", { name: "Teknik" }).click();
+  const text = await studio.getByLabel("Açıklama ve etiketler").inputValue();
+  if (!text.includes("#kurozengear") || !text.includes("Yalnızca Antalya içi") || /rule the dark/i.test(text)) throw new Error("açıklama metni hatalı");
+  const [download] = await Promise.all([page.waitForEvent("download"), studio.getByRole("link", { name: "Görseli İndir" }).click()]);
+  if (!download.suggestedFilename().endsWith("-hikaye-teknik.png")) throw new Error(`dosya adı: ${download.suggestedFilename()}`);
+  await studio.getByRole("button", { name: "Kaydırmalı Gönderi" }).click();
+  const slides = studio.getByRole("list", { name: "Slaytlar" }).getByRole("img");
+  await expectVisible(slides.nth(2), 15000);
+  if ((await slides.count()) < 3) throw new Error("kaydırmalı gönderide en az 3 slayt yok");
+  if ((await slides.first().getAttribute("alt")) !== "1. slayt: Kapak") throw new Error("ilk slayt kapak değil");
+  await page.keyboard.press("Escape");
+});
+
 await step("Parça talebi: boş aramadan forma, doğrulama, gönderim", async () => {
   await go("/ilanlar/?q=RX%207900");
   await page.getByRole("link", { name: "Bu parçayı arıyorum" }).first().click();

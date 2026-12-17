@@ -13,7 +13,7 @@ import { Notice } from "../ui/states";
 
 type ImageState = { status: "idle" } | { status: "working" } | { status: "ready"; blob: Blob; url: string } | { status: "error"; message: string };
 
-const listingUrl = (listing: Listing) => {
+export const listingUrl = (listing: Listing) => {
   const url = new URL(window.location.href);
   url.pathname = url.pathname.replace(/\/(yonetim\/)?ilan\/?$/, "/ilan/");
   url.search = `?id=${encodeURIComponent(listing.id)}`;
@@ -21,7 +21,8 @@ const listingUrl = (listing: Listing) => {
   return url.toString();
 };
 
-export const ShareDialog = ({ listing, open, onClose }: { listing: Listing; open: boolean; onClose: () => void }) => {
+/** `onStudio` (panel only) puts a link to the Instagram Stüdyosu in place of the simple image. */
+export const ShareDialog = ({ listing, open, onClose, onStudio }: { listing: Listing; open: boolean; onClose: () => void; onStudio?: () => void }) => {
   const cover = usePhotoSrc(listing.photos[0]);
   const [copied, setCopied] = useState(false);
   const [image, setImage] = useState<ImageState>({ status: "idle" });
@@ -109,10 +110,17 @@ export const ShareDialog = ({ listing, open, onClose }: { listing: Listing; open
             Instagram Görseli
           </h3>
           <p className="mt-1 text-sm text-muted">
-            Fotoğraf, fiyat ve öne çıkan özelliklerle 1080×1350 boyutunda bir gönderi görseli hazırlar.
+            {onStudio
+              ? "Hikâye, gönderi ve kare boyutlarında; vitrin, teknik ve kampanya şablonlarıyla, kaydırmalı gönderi ve hazır açıklama metniyle."
+              : "Fotoğraf, fiyat ve öne çıkan özelliklerle 1080×1350 boyutunda bir gönderi görseli hazırlar."}
           </p>
 
-          {image.status === "ready" ? (
+          {onStudio ? (
+            <Button variant="secondary" className="mt-4" onClick={onStudio}>
+              <ImageIcon className="size-4" aria-hidden />
+              Instagram Stüdyosu&rsquo;nu Aç
+            </Button>
+          ) : image.status === "ready" ? (
             <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end">
               {/* eslint-disable-next-line @next/next/no-img-element -- generated blob preview */}
               <img src={image.url} alt={`${listing.title} için hazırlanan paylaşım görseli`} width={1080} height={1350} className="w-40 rounded-lg border border-line" />

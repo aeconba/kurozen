@@ -398,6 +398,17 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   listelenir. Hesap gerekmez; yalnızca tarayıcıda tutulur.
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
   menüsü ve Instagram için 1080×1350 gönderi görseli (fotoğraf, fiyat, öne çıkan özellikler, logo) indirme.
+- **Instagram Stüdyosu (panel):** ilan düzenlerken üstteki görsel düğmesiyle açılır (kaydedilmiş ilan). **Tek görsel**:
+  Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, fiyat, üç ana bilgi),
+  **Teknik** (ayrıntı tablosu, kondisyon, Kurozen garantisi, kontrol raporu) ve **Kampanya** (son 14 günde fiyatı düşen
+  ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt
+  kenar Instagram'ın düğmeleri için boş bırakılır. **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa),
+  fotoğraflar (en az iki fotoğraf varsa) ve iletişim slaytı, "2/5" sayacıyla. REZERVE / SATILDI ve ÖRNEK İLAN rozetleri
+  kendiliğinden eklenir. Altta düzenlenebilir **açıklama metni** (başlık, fiyat, ana bilgiler, garanti, rapor, hizmet
+  bölgesi, ilan bağlantısı) ve kategoriye, markaya, modele göre en fazla 15 **etiket** hazırlanır; "Metni Kopyala" ile alınır
+  (Instagram paylaşırken metni almaz). Telefonda görseller doğrudan paylaşım menüsüyle gönderilir. Görsellerde yalnızca
+  ilanın kendi bilgileri, değiştirilmemiş logo ve site adresi bulunur; slogan kullanılmaz. Fotoğrafsız ilanda yazı ağırlıklı
+  düzen çıkar.
 - **Bu parçayı arıyorum:** `/parca-talebi/` formu; ilanlarda sonuç çıkmayınca arama metniyle açılır. Talepler
   Hesabım'da görünür ve geri çekilebilir; yönetimde "Parça talepleri" sayfasında eşleşen yayındaki ilanlarla listelenir.
 - **WhatsApp:** `site-config.ts` içindeki `whatsapp` alanına numara (`905xxxxxxxxx`) yazılınca ilan detayında ve iletişim
