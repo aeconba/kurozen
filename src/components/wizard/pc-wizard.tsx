@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowRight, CheckCircle2, Link2, RotateCcw, Save, Send, X, XCircle } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { apiPost, errorText, serverMode } from "@/lib/api";
@@ -302,6 +303,18 @@ export const PcWizard = () => {
         <p className="mt-3 px-1 text-xs leading-relaxed text-subtle">
           Katalogda fiyat yok; talep gönderirsen bu parçalarla ya da eldeki ikinci el dengi parçalarla teklif hazırlarız.
         </p>
+        {build.cpu && (
+          <Link
+            href={`/sistemini-yukselt/${query ? `?${query}` : ""}`}
+            className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 text-sm transition-colors hover:border-line-strong"
+          >
+            <span>
+              <span className="block font-semibold">Bu Sistemi Yükselt</span>
+              <span className="block text-xs text-muted">Hangi parça en çok FPS kazandırır, gör.</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+          </Link>
+        )}
       </aside>
 
       {chosen > 0 && (

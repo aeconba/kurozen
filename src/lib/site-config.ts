@@ -53,6 +53,7 @@ export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
   ],
   more: [
     { href: "/butceye-gore/", label: "Bütçeye Göre", description: "Bütçene uyan hazır sistemler" },
+    { href: "/sistemini-yukselt/", label: "Sistemini Yükselt", description: "Hangi parça en çok FPS kazandırır" },
     { href: "/son-satilanlar/", label: "Son Satılanlar", description: "Yeni sahiplerine ulaşanlar" },
     { href: "/parca-talebi/", label: "Parça Talebi", description: "Aradığın parçayı bulunca haber verelim" },
     { href: "/garanti/", label: "Garanti", description: "1 ay Kurozen garantisi ve başvuru" },

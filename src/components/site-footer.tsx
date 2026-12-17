@@ -35,6 +35,7 @@ const columns = [
       { href: "/takas/", label: "PC Takas" },
       { href: "/parca-talebi/", label: "Parça Talebi Bırak" },
       { href: "/pc-toplama/", label: "PC Toplama Sihirbazı" },
+      { href: "/sistemini-yukselt/", label: "Sistemini Yükselt" },
       { href: "/sistem-topla/", label: "Bana Sistem Topla" },
       { href: "/#nasil-isler", label: "Nasıl İşler?" },
       { href: "/#sss", label: "Sık Sorulan Sorular" },

@@ -48,7 +48,7 @@ const validate = (values: Values): Errors => {
   return errors;
 };
 
-const initialValues = (usage: BuildUsage | null): Values => {
+const initialValues = (usage: BuildUsage | null, note = ""): Values => {
   const session = typeof window === "undefined" ? null : getSession();
   // "Bütçeye Göre" sends the visitor here with the budget they typed (?butce=25000).
   const fromAddress = typeof window === "undefined" ? null : parsePrice(new URLSearchParams(window.location.search).get("butce") ?? "");
@@ -58,7 +58,7 @@ const initialValues = (usage: BuildUsage | null): Values => {
     apps: "",
     includeMonitor: false,
     includePeripherals: false,
-    note: "",
+    note,
     name: session?.name ?? "",
     phone: session ? formatTrPhone(session.phone) : "",
     consent: false,
@@ -70,11 +70,13 @@ type FormProps = {
   parts?: BuildPart[];
   /** The wizard address (query) that reopens those parts, for the panel. */
   wizard?: string;
+  /** A note to start from, such as the upgrade the visitor asks about on Sistemini Yükselt. */
+  note?: string;
 };
 
 /** "Bana sistem topla": budget, what it is for, the programs; the admin answers with a proposal. */
-export const BuildRequestForm = ({ parts, wizard }: FormProps = {}) => {
-  const [values, setValues] = useState<Values>(() => initialValues(parts ? "oyun" : null));
+export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
+  const [values, setValues] = useState<Values>(() => initialValues(parts ? "oyun" : null, note));
   const [errors, setErrors] = useState<Errors>({});
   const [attempted, setAttempted] = useState(false);
   const [email, setEmail] = useState(noEmail);

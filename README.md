@@ -515,6 +515,12 @@ Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yay�
 - Hesabıyla giren müşteri sistemi **Hesabım → Kayıtlı Sistemlerim**'e kaydeder (en fazla 20). "Bu Sistemi Talep Et" seçilen parçalarla birlikte **Sistem Talepleri**'ne düşer; panelde "Sihirbazda Seçilen Parçalar" ve "Sihirbazda aç" bağlantısı görünür.
 - Hesap silinince kayıtlı sistemler de silinir. Hesaba kaydetme ve panel kısmı yalnızca sunucu sürümünde çalışır; demoda sihirbazın kendisi açıktır.
 
+### Sistemini Yükselt
+
+- **`/sistemini-yukselt/`** (menüde Daha Fazla altında, sihirbazın yanında "Bu Sistemi Yükselt" bağlantısı): ziyaretçi elindeki parçaları, çözünürlüğü, grafik ayarını ve en fazla 6 oyunu seçer. Sayfa şu anki tahmini FPS'i, hangi parçanın sınırladığını ve **tek parça değişimlerini** kazanca göre sıralı gösterir: ekran kartı ve işlemcide üç basamak (Ekonomik, Dengeli, diğer parçanın sınırı), gerekirse **yeni platform** (AM5 işlemci + B650 anakart + DDR5), 16 GB altı bellekte bellek kiti, HDD'de NVMe SSD (FPS değil açılış hızı).
+- Her basamakta farkı yaratan **en zayıf** parça seçilir; birbirine çok yakınsa az güç çekeni. Sürücü desteği biten nesiller (GTX 9xx/10xx, RX 400/500, Vega) ve 8 GB altı kartlar önerilmez; işlemcinin frenleyeceği kart da önerilmez (sihirbazın denge kuralı). Güç kaynağı yetmiyorsa ve B450'de Ryzen 5000 gibi BIOS gerekiyorsa kartta uyarı çıkar. Hesap `src/lib/upgrade.ts`, testleri `upgrade.test.ts`.
+- Önerilen parça yayındaki bir **parça ilanında** (başlıkta ya da model alanında) geçiyorsa kartta "Stokta var" ile fiyatı görünür; hazır sistem ve dizüstü ilanları sayılmaz. Kartta **Bu Yükseltmeyi Talep Et** (Sistem Talebi formu, parçalar ve not dolu gelir), **Sihirbazda Aç** ve **Takasla Yükselt** (stok varsa o ilana takaslı teklif, yoksa takas sayfası) düğmeleri var. Bağlantı her seçimi taşır, paylaşılabilir.
+
 ### Bütçeye Göre, Görmeye Gel, Son Satılanlar
 
 - **Bütçeye Göre** (`/butceye-gore/`): ziyaretçi bütçesini ve türü (masaüstü / dizüstü) seçer; yayındaki hazır sistem ve dizüstü ilanlarından bütçeye uyanlar, en fazla %15 üstündekiler ayrıca listelenir. "Oyun için" seçilirse ilandaki ekran kartı alanı sihirbaz kataloğuyla eşleştirilip güçlü olan öne alınır; işlemci de eşleşirse "Tahmini FPS'i gör" bağlantısı çıkar. Uygun ilan yoksa "Bu Bütçeyle Sistem Toplayalım" bütçe dolu olarak Sistem Topla formunu açar.

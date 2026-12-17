@@ -1003,6 +1003,38 @@ await step("PC Sihirbazı: hazır sistem tek tıkla dolar, parçalar serilere ay
   await expectVisible(page.getByRole("button", { name: /^1080p Oyun/ }));
 });
 
+await step("Sistemini Yükselt: sihirbazdan açılır, darboğaz, sıralı öneriler, oyun ve çözünürlük değişir, talep notu dolu gelir", async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const old = "cpu=amd-ryzen-5-3600&board=msi-b450-tomahawk-max&ram=kingston-fury-beast-8gb-1x8gb-ddr4-3200&gpu=geforce-gtx-1060-6gb&storage=seagate-barracuda-hdd-1tb&psu=corsair-cx550";
+  await go(`/pc-toplama/?${old}`);
+  await page.getByRole("link", { name: /Bu Sistemi Yükselt/ }).click();
+  await page.waitForURL(/\/sistemini-yukselt\/\?/);
+  await expectVisible(page.locator("[data-slot=gpu]").getByText("GeForce GTX 1060 6GB"));
+  await expectVisible(page.getByTestId("darbogaz").getByText(/ekran kartı sınırlıyor/));
+  const rows = page.locator("tr[data-game]");
+  if ((await rows.count()) !== 4) throw new Error(`varsayılan 4 oyun bekleniyordu, ${await rows.count()} var`);
+  await page.getByRole("group", { name: "Oyunlar" }).getByRole("button", { name: "Elden Ring" }).click();
+  await expectVisible(page.locator("tr[data-game=eldenring]"));
+  await page.getByRole("radiogroup", { name: "Çözünürlük" }).getByRole("radio", { name: "1440p" }).click();
+  await page.waitForURL(/cozunurluk=1440p/);
+  const cards = page.locator("li[data-upgrade]");
+  await expectVisible(cards.first());
+  if ((await cards.first().getAttribute("data-upgrade")) !== "gpu") throw new Error("ilk öneri ekran kartı olmalı");
+  const gains = await cards.getByTestId("kazanc").allTextContents();
+  const numbers = gains.map((text) => Number(text.replace(/\D/g, "")));
+  if (numbers.some((value, index) => index > 0 && value > numbers[index - 1])) throw new Error(`öneriler sıralı değil: ${gains}`);
+  await expectVisible(page.locator("li[data-upgrade=storage]"));
+  const wizard = await cards.first().getByRole("link", { name: "Sihirbazda Aç" }).getAttribute("href");
+  if (!wizard?.includes("gpu=") || wizard.includes("geforce-gtx-1060-6gb")) throw new Error(`sihirbaz bağlantısı yeni kartı taşımıyor: ${wizard}`);
+  await cards.first().getByRole("button", { name: "Bu Yükseltmeyi Talep Et" }).click();
+  const dialog = page.getByRole("dialog", { name: "Bu Yükseltmeyi Talep Et" });
+  await expectVisible(dialog);
+  const note = await dialog.locator("textarea").inputValue();
+  if (!note.startsWith("Sistemini Yükselt: Ekran kartı →")) throw new Error(`talep notu: ${note}`);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+});
+
 await step("Yönetim: katalogdan hızlı ilan; başlıktan öneri, tek parça, sihirbaz bağlantısıyla hazır sistem", async () => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await go("/yonetim/ilan/");
