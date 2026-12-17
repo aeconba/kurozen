@@ -1007,8 +1007,11 @@ await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oy
   await visible(admin.page.getByText("Parça eklendi"));
   await visible(admin.page.getByText(CUSTOM_GPU));
   await admin.page.getByRole("button", { name: /^Oyunlar/ }).click();
+  // A Steam game starts on its built-in cover; an upload replaces it.
+  await visible(admin.page.locator("[data-game=cs2]").getByText("Hazır kapak"));
   await admin.page.getByLabel("Counter-Strike 2 kapak görseli seç").setInputFiles(photo);
   await visible(admin.page.getByText("Görsel kaydedildi"));
+  if (await admin.page.locator("[data-game=cs2]").getByText("Hazır kapak").count()) throw new Error("yüklenen kapak hazır kapağın yerine geçmedi");
   // The panel replaces a game's requirements when the publisher changes them.
   await admin.page.getByRole("button", { name: "Counter-Strike 2 gereksinimlerini düzenle" }).click();
   const reqForm = admin.page.getByRole("dialog", { name: /Counter-Strike 2/ });

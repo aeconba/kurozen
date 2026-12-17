@@ -3,10 +3,11 @@
 import { ExternalLink, ImagePlus, ListChecks, RotateCcw, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { apiPost, errorText } from "@/lib/api";
+import { builtInCover } from "@/lib/game-covers";
 import { checkedText, cleanRequirements, defaultRequirements, requirementsFor, SPEC_FIELDS, type GameRequirements, type SpecKey } from "@/lib/game-requirements";
 import { games, type Game } from "@/lib/pc-wizard";
 import { uploadPublicPhoto } from "@/lib/photos";
-import { PhotoView } from "../photo";
+import { GameCoverImage } from "../wizard/game-cover";
 import { Badge } from "../ui/badge";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -179,8 +180,9 @@ export const AdminGames = ({
   return (
     <>
       <Notice tone="info">
-        Kapak için yatay bir görsel yükle (önerilen oran 460×215, Steam başlık görseli gibi). Görseli yayıncının resmi basın sayfasından almanı ve
-        kullanım koşullarına bakmanı öneririz. Görsel yoksa oyun, adının kısaltmasıyla sade bir kartta görünür.
+        Steam&apos;de satılan oyunlar, yayıncının mağaza kapağıyla hazır gelir. Başka bir kapak istersen yatay bir görsel yükle (önerilen oran 616×353);
+        yüklediğin görsel hazır kapağın yerine geçer, kaldırınca hazır kapak geri gelir. Valorant, League of Legends, Fortnite ve Minecraft&apos;ın hazır
+        kapağı yok; görsel yüklemezsen adının kısaltmasıyla sade bir kartta görünürler. Görseli yayıncının resmi basın sayfasından almanı öneririz.
       </Notice>
       <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {games.map((game) => {
@@ -189,17 +191,14 @@ export const AdminGames = ({
           const overridden = Boolean(requirements[game.key]);
           return (
             <li key={game.key} className="flex flex-col overflow-hidden rounded-xl border border-line" data-game={game.key}>
-              <div className="aspect-[460/215] bg-inverse">
-                {image ? (
-                  <PhotoView photo={{ kind: "server", id: image, alt: game.name }} alt={game.name} sizes="(min-width: 1024px) 33vw, 100vw" className="h-full" imgClassName="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center px-4 font-display text-3xl font-black text-inverse-fg">{game.mark}</div>
-                )}
+              <div className="aspect-[616/353] overflow-hidden bg-inverse">
+                <GameCoverImage game={game} uploads={images} alt={game.name} />
               </div>
               <div className="flex flex-1 flex-col gap-3 p-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     {game.name}
+                    {!image && builtInCover(game.key) && <Badge tone="outline">Hazır kapak</Badge>}
                     {overridden && <Badge tone="outline">Panelden düzenlendi</Badge>}
                   </p>
                   {entry && (

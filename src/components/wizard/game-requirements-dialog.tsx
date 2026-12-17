@@ -7,10 +7,11 @@ import {
   type GameRequirements,
   type SpecKey,
 } from "@/lib/game-requirements";
+import { coverFor } from "@/lib/game-covers";
 import type { Game, Resolved } from "@/lib/pc-wizard";
-import { PhotoView } from "../photo";
 import { Dialog } from "../ui/dialog";
 import { Notice } from "../ui/states";
+import { GameCoverImage } from "./game-cover";
 
 const sizeText = (gb: number) =>
   gb >= 1000 ? `${Number((gb / 1000).toFixed(1))} TB` : `${gb} GB`;
@@ -30,7 +31,8 @@ const chosen = (build: Resolved): Partial<Record<SpecKey, string>> => ({
 type Props = {
   game: Game | null;
   requirements: GameRequirements | null;
-  image?: string;
+  /** The panel's uploaded covers, by game key. */
+  uploads: Record<string, string>;
   build: Resolved;
   onClose: () => void;
 };
@@ -39,7 +41,7 @@ type Props = {
 export const GameRequirementsDialog = ({
   game,
   requirements,
-  image,
+  uploads,
   build,
   onClose,
 }: Props) => {
@@ -57,15 +59,9 @@ export const GameRequirementsDialog = ({
     >
       {game && (
         <div className="flex flex-col gap-5">
-          {image && (
-            <div className="aspect-[460/215] overflow-hidden rounded-lg bg-inverse">
-              <PhotoView
-                photo={{ kind: "server", id: image, alt: game.name }}
-                alt={game.name}
-                sizes="(min-width: 768px) 720px, 100vw"
-                className="h-full"
-                imgClassName="h-full w-full object-cover"
-              />
+          {coverFor(game.key, uploads) && (
+            <div className="aspect-[616/353] overflow-hidden rounded-lg bg-inverse">
+              <GameCoverImage game={game} uploads={uploads} alt={game.name} />
             </div>
           )}
 

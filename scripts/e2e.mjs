@@ -868,11 +868,18 @@ await step("PC Sihirbazı: menüden açılır, parça seçilir, uyumsuzluk, skor
   await pick("Ekran Kartı", "3060 12", "GeForce RTX 3060 12GB");
   const cs2 = page.locator("[data-game=cs2]");
   await expectVisible(cs2.getByText("~220"));
+  // Steam games ship their store cover (loaded from our own files); a game without one keeps the plain name card.
+  const cover = cs2.locator("img");
+  await cover.scrollIntoViewIfNeeded();
+  await page.waitForFunction((el) => el.complete && el.naturalWidth === 616, await cover.elementHandle(), { timeout: 10000 });
+  if (!(await cover.getAttribute("src"))?.endsWith("/games/cs2.webp")) throw new Error("CS2 kapağı yanlış dosyadan geldi");
+  if (await page.locator("[data-game=valorant] img").count()) throw new Error("Valorant'a hazır kapak çıkmamalı");
   await page.getByRole("radio", { name: "4K" }).click();
   if (await cs2.getByText("~220").count()) throw new Error("4K seçilince FPS değişmedi");
   // A game card opens its official requirements beside the chosen parts.
   await cs2.getByRole("button", { name: /^Counter-Strike 2/ }).click();
   const reqs = page.getByRole("dialog", { name: "Counter-Strike 2" });
+  await expectVisible(reqs.getByRole("img", { name: "Counter-Strike 2" }));
   await expectVisible(reqs.getByRole("columnheader", { name: "En Düşük" }));
   await expectVisible(reqs.getByRole("table").getByText(/Intel Core i5 750/));
   await expectVisible(reqs.getByRole("cell", { name: "GeForce RTX 3060 12GB" }));

@@ -4,8 +4,8 @@ import { Gamepad2, ListChecks } from "lucide-react";
 import { useState } from "react";
 import { requirementsFor, type GameRequirements } from "@/lib/game-requirements";
 import { estimateFps, games, presetLabels, resolutions, type Game, type Preset, type Resolution, type Resolved } from "@/lib/pc-wizard";
-import { PhotoView } from "../photo";
 import { Segmented } from "../ui/segmented";
+import { GameCoverImage } from "./game-cover";
 import { GameRequirementsDialog } from "./game-requirements-dialog";
 
 const verdict = (fps: number) => (fps >= 100 ? "Çok akıcı" : fps >= 60 ? "Akıcı" : fps >= 30 ? "Oynanabilir" : "Zorlanır");
@@ -14,8 +14,8 @@ const PRESETS: Preset[] = ["orta", "yuksek", "ultra"];
 type Props = { build: Resolved; gameImages: Record<string, string>; requirements: Record<string, GameRequirements> };
 
 /**
- * Estimated FPS per popular game. Each card shows the panel's uploaded cover, or a plain name card; never a picture
- * we fetched ourselves. A card opens the game's official minimum and recommended requirements.
+ * Estimated FPS per popular game. Each card shows the panel's uploaded cover, else the built-in store art, else a plain
+ * name card. A card opens the game's official minimum and recommended requirements.
  */
 export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
   const [resolution, setResolution] = useState<Resolution>("1080p");
@@ -46,7 +46,6 @@ export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
       )}
       <ul className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {ready.map(({ game, estimate }) => {
-          const image = gameImages[game.key];
           return (
             <li key={game.key} data-game={game.key}>
               <button
@@ -54,21 +53,13 @@ export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
                 onClick={() => setOpen(game)}
                 className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-line text-left transition-colors hover:border-line-strong focus-visible:border-fg"
               >
-                <span className="relative block aspect-[460/215] w-full overflow-hidden bg-inverse">
-                  {image ? (
-                    <PhotoView
-                      photo={{ kind: "server", id: image, alt: "" }}
-                      alt=""
-                      sizes="(min-width: 1024px) 25vw, 50vw"
-                      className="h-full"
-                      imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
-                    />
-                  ) : (
-                    <span aria-hidden className="flex h-full items-center justify-between gap-2 px-3 text-inverse-fg sm:px-4">
-                      <span className="font-display text-2xl font-black tracking-tight opacity-90 sm:text-3xl">{game.mark}</span>
-                      <span className="hidden text-right text-[11px] font-medium tracking-wide uppercase opacity-60 sm:block">{game.genre}</span>
-                    </span>
-                  )}
+                <span className="relative block aspect-[616/353] w-full overflow-hidden bg-inverse">
+                  <GameCoverImage
+                    game={game}
+                    uploads={gameImages}
+                    showGenre
+                    imgClassName="transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+                  />
                 </span>
                 <span className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
                   <span className="truncate text-sm font-semibold">{game.name}</span>
@@ -107,7 +98,7 @@ export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
       <GameRequirementsDialog
         game={open}
         requirements={open ? requirementsFor(open.key, requirements) : null}
-        image={open ? gameImages[open.key] : undefined}
+        uploads={gameImages}
         build={build}
         onClose={() => setOpen(null)}
       />
@@ -119,7 +110,7 @@ export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
           hesaba katıyoruz. Gerçek sonuç oyun güncellemesine, sürücüye, DLSS / FSR gibi teknolojilere, sıcaklığa ve arka planda çalışan programlara göre
           belirgin şekilde değişebilir. Bu sayılar alışveriş kararı için kabaca bir fikir verir; garanti değildir.
         </p>
-        <p className="mt-2 leading-relaxed">Oyun adları sahiplerinin ticari markalarıdır; burada yalnızca performans tahmini için anılır.</p>
+        <p className="mt-2 leading-relaxed">Oyun adları ve kapak görselleri sahiplerinin ticari markalarıdır; burada yalnızca oyunu tanıtmak ve performans tahmini için kullanılır.</p>
       </details>
     </section>
   );
