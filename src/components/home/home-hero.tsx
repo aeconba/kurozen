@@ -7,13 +7,6 @@ import { site } from "@/lib/site-config";
 import { Mark } from "../brand";
 import { ButtonLink } from "../ui/button";
 
-const popular = [
-  { label: "RTX 3060", q: "RTX 3060" },
-  { label: "Ryzen 5", q: "Ryzen 5" },
-  { label: "Oyun sistemi", q: "oyun" },
-  { label: "iPhone", q: "iPhone" },
-];
-
 const shortcuts = [
   { href: "/pc-toplama/", title: "PC Sihirbazı", text: "Parça seç, uyumu ve tahmini FPS'i gör" },
   { href: "/butceye-gore/", title: "Bütçeye Göre", text: "Bütçene uyan hazır sistemler" },
@@ -63,14 +56,6 @@ export const HomeHero = () => (
               Ara
             </button>
           </div>
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-subtle">
-            <span>Popüler:</span>
-            {popular.map((item) => (
-              <Link key={item.q} href={`/ilanlar/?q=${encodeURIComponent(item.q)}`} className="text-muted underline-offset-4 hover:text-fg hover:underline">
-                {item.label}
-              </Link>
-            ))}
-          </p>
         </Form>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">

@@ -369,3 +369,10 @@
     margin: 14mm;
   }
 }
+
+/* A fixed bar at the bottom on phones (listing "İlgileniyorum", wizard score): keep the footer's last line clear of it. */
+@media (max-width: 1023.98px) {
+  body:has([data-bottom-bar]) {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}

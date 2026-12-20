@@ -1,4 +1,5 @@
 import {
+  ChevronRight,
   Armchair,
   AudioLines,
   BatteryCharging,
@@ -134,43 +135,61 @@ export const CategoryChip = ({ category, className }: { category: ListingCategor
   </span>
 );
 
-/** Home page: one card per group; the title opens the whole group, the chips one category. */
+/** The categories most people look for, as one-tap shortcuts under the group buttons. */
+const popularCategories: ListingCategory[] = [
+  "hazir-sistem",
+  "dizustu",
+  "ekran-karti",
+  "islemci",
+  "anakart",
+  "ram",
+  "monitor",
+  "telefon",
+  "konsol",
+  "klavye",
+];
+
+/** Home page: compact group buttons (icon, name, count), then a row of popular categories. */
 export const CategoryLinks = () => (
-  <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-    {categoryGroups
-      .filter((group) => group.id !== "diger")
-      .map((group) => (
-        <li
-          key={group.id}
-          className="relative flex flex-col rounded-2xl border border-line bg-canvas p-4 transition-colors hover:border-line-strong last:odd:col-span-2 lg:last:odd:col-span-1"
-        >
-          <Link
-            href={`/ilanlar/?grup=${group.id}`}
-            className="group flex flex-col gap-3 rounded-lg after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-offset-4 sm:flex-row sm:items-center sm:after:hidden"
-          >
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-inverse text-inverse-fg">
-              <GroupIcon group={group.id} className="size-5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-display text-sm font-bold leading-tight underline-offset-4 group-hover:underline">
-                {group.label}
+  <div>
+    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {categoryGroups
+        .filter((group) => group.id !== "diger")
+        .map((group) => (
+          <li key={group.id} className="last:odd:col-span-2 sm:last:odd:col-span-1">
+            <Link
+              href={`/ilanlar/?grup=${group.id}`}
+              className="group flex h-full items-center gap-3 rounded-xl border border-line bg-surface p-2.5 transition-colors sm:pr-3 duration-150 hover:border-fg"
+            >
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-inverse text-inverse-fg">
+                <GroupIcon group={group.id} className="size-5" />
               </span>
-              <span className="mt-1 block text-xs text-subtle sm:hidden">{group.categories.length} kategori</span>
-            </span>
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 block font-display text-sm font-bold leading-tight">
+                  {group.label.length > 18 ? group.short : group.label}
+                </span>
+                <span className="mt-0.5 block text-xs text-subtle">{group.categories.length} kategori</span>
+              </span>
+              <ChevronRight className="hidden size-4 shrink-0 text-subtle transition-transform sm:block duration-150 group-hover:translate-x-0.5 group-hover:text-fg" aria-hidden />
+            </Link>
+          </li>
+        ))}
+    </ul>
+    <ul
+      aria-label="Popüler kategoriler"
+      className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+    >
+      {popularCategories.map((category) => (
+        <li key={category} className="shrink-0">
+          <Link
+            href={`/ilanlar/?kategori=${category}`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-sm text-muted transition-colors duration-150 hover:border-fg hover:text-fg"
+          >
+            <CategoryIcon category={category} className="size-4" />
+            {categoryLabel[category]}
           </Link>
-          <ul className="mt-3 hidden flex-wrap gap-1.5 sm:flex">
-            {group.categories.map((category) => (
-              <li key={category}>
-                <Link
-                  href={`/ilanlar/?kategori=${category}`}
-                  className="inline-flex min-h-8 items-center rounded-full border border-line px-2.5 text-xs text-muted transition-colors hover:border-fg hover:text-fg"
-                >
-                  {categoryLabel[category]}
-                </Link>
-              </li>
-            ))}
-          </ul>
         </li>
       ))}
-  </ul>
+    </ul>
+  </div>
 );

@@ -175,7 +175,7 @@ export const ListingDetail = () => {
   );
 
   return (
-    <div className={cn(!sold && "pb-24 lg:pb-0")}>
+    <div>
       <nav aria-label="Konum" className="pt-8">
         <ol className="flex min-w-0 items-center gap-1.5 text-sm text-subtle">
           <li className="shrink-0">
@@ -489,7 +489,10 @@ export const ListingDetail = () => {
       <RecentlyViewed excludeId={listing.id} className="mt-16" />
 
       {!sold && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+        <div
+          data-bottom-bar
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-canvas/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+        >
           <div className="mx-auto flex max-w-xl items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-muted">{listing.title}</p>

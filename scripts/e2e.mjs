@@ -1149,6 +1149,13 @@ await step("İlanlar: yeni kategoriler bağlantıyla süzülür; ana sayfada hı
   await expectVisible(page.getByRole("heading", { level: 1 }));
   await go("/");
   if (await page.getByRole("navigation", { name: "Hızlı filtreler" }).count()) throw new Error("ana sayfada hızlı filtreler duruyor");
+  if (await page.locator("section[aria-labelledby=hero-baslik]").getByText("Popüler:").count()) throw new Error("arama altındaki örnekler duruyor");
+  const cats = page.getByRole("navigation", { name: "Kategoriler" });
+  await cats.getByRole("link", { name: /^Parçalar/ }).click();
+  await page.waitForURL(/\/ilanlar\/\?grup=parca/);
+  await go("/");
+  await cats.getByRole("list", { name: "Popüler kategoriler" }).getByRole("link", { name: "Ekran kartı" }).click();
+  await page.waitForURL(/\/ilanlar\/\?kategori=ekran-karti/);
 });
 
 await step("Mobil menü açılır, Escape ile kapanır", async () => {

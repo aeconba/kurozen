@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Mark } from "./brand";
 import { cn } from "./ui/cn";
 import { titleCase } from "@/lib/title-case";
 
@@ -41,11 +40,7 @@ export const PageHeader = ({
   children?: ReactNode;
   className?: string;
 }) => (
-  <div className={cn("relative isolate overflow-hidden border-b border-line pb-6 pt-8 sm:pb-8 sm:pt-16", className)}>
-    {/* The eagle, faded far back: a quiet brand mark behind every page title. Decorative only. */}
-    <span aria-hidden className="pointer-events-none absolute -bottom-6 -right-4 -z-10 select-none opacity-[0.045] sm:-bottom-10 dark:opacity-[0.055]">
-      <Mark className="h-32 sm:h-56" />
-    </span>
+  <div className={cn("border-b border-line pb-6 pt-8 sm:pb-8 sm:pt-16", className)}>
     <h1 className="font-display text-[1.75rem] font-bold leading-tight tracking-tight text-balance sm:text-5xl">{titleCase(title)}</h1>
     {children && <div className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted text-pretty sm:mt-4 sm:text-lg">{children}</div>}
   </div>

@@ -306,7 +306,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   düzenlenebilir), e-posta bildirimleri anahtarı (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
 - **Sürüm:** footer'da "Sürüm v0.13.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
-- **Ana sayfa:** hero (üstte küçük bölge yazısı ve altta bilgi satırı yok), öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
+- **Ana sayfa:** hero (bölge yazısı, arama altında örnek aramalar ve bilgi satırı yok), öne çıkan ilanlar (altında beş grup düğmesi: ikon, ad, kategori sayısı; onların altında popüler kategori kısayolları, telefonda yana kaydırılır), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 46 kategori (`src/lib/labels.ts` → `categoryGroups`):
   - Bilgisayarlar: hazır sistem, dizüstü, mini PC, All-in-One, iş istasyonu ve sunucu, monitör
   - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma, kasa fanı, ses kartı,
@@ -373,6 +373,9 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - Telefonda yazı alanları 16 px, böylece iOS odaklanınca sayfayı büyütmez.
   - Filtreler ve diyaloglar alttan açılan panel olarak gelir; ilanlar telefonda iki sütun.
   - Galeride kaydırarak geçiş yapılır.
+  - İlan sayfasındaki "İlgileniyorum" ve sihirbazdaki skor çubuğu altta sabit; sayfanın sonuna boşluk eklenir, footer'ın
+    son satırı çubuğun altında kalmaz (`data-bottom-bar`, `src/app/globals.css`).
+  - Sayfa başlıklarının arkasında kartal logosu yok.
   - Menü düğmesi logonun solunda; menü soldan kayarak açılır ve sayfanın tamamını kaplar (tablette 24 rem genişlik).
     En üstte belirgin "Giriş yap" / "Kayıt ol" kutusu (girişliyken "Hesabım"), altında yalnızca ana sayfalar; "Daha
     Fazla" bölümü yok, o sayfalar footer'da. Escape ya da arka plana dokunmak kapatır, açıkken sayfa kaymaz, odak menüde
