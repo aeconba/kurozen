@@ -9,6 +9,9 @@ export type ListingCategory =
   | "hazir-sistem"
   | "dizustu"
   | "monitor"
+  | "mini-pc"
+  | "all-in-one"
+  | "is-istasyonu"
   // Bilgisayar parçaları
   | "ekran-karti"
   | "islemci"
@@ -18,6 +21,12 @@ export type ListingCategory =
   | "guc-kaynagi"
   | "kasa"
   | "sogutma"
+  | "fan"
+  | "ses-karti"
+  | "ag-karti"
+  | "yakalama-karti"
+  | "kablo"
+  | "termal"
   // Aksesuar ve çevre birimleri
   | "klavye"
   | "mouse"
@@ -26,6 +35,16 @@ export type ListingCategory =
   | "hoparlor"
   | "web-kamerasi"
   | "ag-cihazi"
+  | "mousepad"
+  | "oyuncu-koltugu"
+  | "oyuncu-masasi"
+  | "monitor-kolu"
+  | "harici-depolama"
+  | "usb-hub"
+  | "yayin-ekipmani"
+  | "ups"
+  | "yazici"
+  | "grafik-tablet"
   | "aksesuar"
   // Telefon ve tablet
   | "telefon"
@@ -34,6 +53,8 @@ export type ListingCategory =
   // Konsol ve oyun
   | "konsol"
   | "oyun-kolu"
+  | "vr-gozluk"
+  | "direksiyon"
   | "diger";
 
 export type CategoryGroup = "bilgisayar" | "parca" | "aksesuar" | "mobil" | "oyun" | "diger";

@@ -16,10 +16,7 @@ export const metadata: Metadata = pageMeta({
 export default function ListingsPage() {
   return (
     <Container>
-      <PageHeader title="İkinci el bilgisayar, telefon ve aksesuar">
-        Kurozen Gear&rsquo;ın yayınladığı ilanlar. Satışlar şimdilik yalnızca {site.serviceArea} içinde; sitede ödeme
-        alınmaz, ilgini bildirdiğinde seninle iletişime geçilir.
-      </PageHeader>
+      <PageHeader title="İkinci el bilgisayar, telefon ve aksesuar" />
       <div className="pt-4 pb-10 sm:py-10">
         <Suspense fallback={<LoadingBlock label="İlanlar yükleniyor" />}>
           <ListingsExplorer />

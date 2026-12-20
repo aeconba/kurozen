@@ -306,14 +306,20 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   düzenlenebilir), e-posta bildirimleri anahtarı (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
 - **Sürüm:** footer'da "Sürüm v0.13.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
-- **Ana sayfa:** hero, öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
-- **Kategoriler:** altı grup altında 25 kategori (`src/lib/labels.ts` → `categoryGroups`):
-  - Bilgisayarlar: hazır sistem, dizüstü, monitör
-  - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma
-  - Aksesuar ve çevre birimleri: klavye, mouse, kulaklık, mikrofon, hoparlör, web kamerası, modem ve ağ, diğer aksesuar
+- **Ana sayfa:** hero (üstte küçük bölge yazısı ve altta bilgi satırı yok), öne çıkan ilanlar (altında kategoriler), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
+- **Kategoriler:** altı grup altında 46 kategori (`src/lib/labels.ts` → `categoryGroups`):
+  - Bilgisayarlar: hazır sistem, dizüstü, mini PC, All-in-One, iş istasyonu ve sunucu, monitör
+  - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma, kasa fanı, ses kartı,
+    ağ ve Wi-Fi kartı, yayın (capture) kartı, kablo ve adaptör, termal macun ve ped
+  - Aksesuar ve çevre birimleri: klavye, mouse, kulaklık, mikrofon, hoparlör, web kamerası, mousepad, oyuncu koltuğu,
+    oyuncu masası, monitör kolu ve stand, harici disk ve USB bellek, USB hub ve dock, yayın ekipmanı, UPS, yazıcı ve
+    tarayıcı, grafik tablet, modem ve ağ, diğer aksesuar
   - Telefon ve tablet: telefon, tablet, akıllı saat
-  - Konsol ve oyun: oyun konsolu, oyun kolu
+  - Konsol ve oyun: oyun konsolu, oyun kolu, VR gözlük, direksiyon seti
   - Diğer
+
+  Her kategorinin özellik alanları `server/api/lib/attributes.json`, kontrol listesi `src/lib/inspection.ts`, ikonu
+  `src/components/listings/category-tiles.tsx`, Instagram etiketleri `src/lib/instagram.ts` içinde.
 
   Sunucudaki karşılığı `server/api/lib/data.php` → `LISTING_CATEGORIES` (parça talebi bu listeye göre kabul edilir).
   Kategori kartlarında artık 3B çizim yok; fotoğrafı olmayan ilanda kategori ikonu görünür.
@@ -367,6 +373,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   - Telefonda yazı alanları 16 px, böylece iOS odaklanınca sayfayı büyütmez.
   - Filtreler ve diyaloglar alttan açılan panel olarak gelir; ilanlar telefonda iki sütun.
   - Galeride kaydırarak geçiş yapılır.
+  - Menü düğmesi logonun solunda; menü soldan kayarak açılır ve sayfanın tamamını kaplar (tablette 24 rem genişlik).
+    En üstte belirgin "Giriş yap" / "Kayıt ol" kutusu (girişliyken "Hesabım"), altında yalnızca ana sayfalar; "Daha
+    Fazla" bölümü yok, o sayfalar footer'da. Escape ya da arka plana dokunmak kapatır, açıkken sayfa kaymaz, odak menüde
+    kalır. Telefonda üst çubukta ayrıca küçük bir "Giriş" düğmesi var.
   - Yönetim panelinde altta sekme çubuğu var: Genel bakış, Teklifler, İlanlar, Yeni ilan, Menü.
 - **Sistemini sat:** e-postayla giriş (hesap yoksa kayıt) → teklif formu (tüm bileşen alanları, kullanım/arıza, kutu-fatura, beklenen fiyat,
   1-10 fotoğraf, JPG/PNG/WebP, dosya başına 10 MB) → özet → onay. Form taslağı otomatik kaydedilir.

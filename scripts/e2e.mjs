@@ -912,9 +912,13 @@ await step("Menü: Daha Fazla açılır, Escape ile kapanır; mobil menüde her 
   await go("/");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
   const mobile = page.getByRole("navigation", { name: "Mobil menü" });
-  for (const name of ["Ana Sayfa", "İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas", "Bütçeye Göre", "Son Satılanlar", "Parça Talebi", "Garanti", "Hakkımızda", "İletişim"]) {
+  for (const name of ["Ana Sayfa", "İlanlar", "PC Sihirbazı", "Sistem Topla", "PC Takas"]) {
     await expectVisible(mobile.getByRole("link", { name, exact: true }));
   }
+  // The secondary pages live in the footer on phones; the drawer keeps only the main ones.
+  if (await mobile.getByRole("link", { name: "Garanti", exact: true }).count()) throw new Error("mobil menüde ikincil sayfa var");
+  const drawer = page.locator("#mobil-menu");
+  await expectVisible(drawer.getByRole("link", { name: "Giriş yap", exact: true }).or(drawer.getByRole("link", { name: /^Hesabım/ })));
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/menu-mobile.png` });
   await page.setViewportSize({ width: 1280, height: 900 });
 });
@@ -1018,11 +1022,12 @@ await step("Bütçeye Göre: Daha Fazla menüsünden açılır, bütçeye uyanla
   if (budget !== "30.000") throw new Error(`sistem topla bütçesi: ${budget}`);
 });
 
-await step("Son Satılanlar: mobil menüden açılır; demoda örnek satış gösterilmez", async () => {
+await step("Son Satılanlar: alt menüden açılır; demoda örnek satış gösterilmez", async () => {
   await page.setViewportSize({ width: 390, height: 844 });
   await go("/");
-  await page.getByRole("button", { name: "Menüyü aç" }).click();
-  await page.getByRole("navigation", { name: "Mobil menü" }).getByRole("link", { name: "Son Satılanlar", exact: true }).click();
+  const shop = page.locator("footer").getByRole("navigation", { name: "Alışveriş" });
+  await shop.getByRole("button", { name: "Alışveriş" }).click();
+  await shop.getByRole("link", { name: "Son Satılanlar", exact: true }).click();
   await page.waitForURL(/\/son-satilanlar\/$/);
   await expectVisible(page.getByRole("heading", { level: 1, name: "Yeni Sahiplerine Ulaşanlar" }));
   await expectVisible(page.getByText("Henüz Satış Kaydı Yok").or(page.getByText(/tarihinde satıldı/)));
@@ -1139,11 +1144,11 @@ await step("Ana sayfa: arama kutusu ilanlarda arar, kısayol kartları açılır
   await page.waitForURL(/\/butceye-gore\/$/);
 });
 
-await step("Ana sayfa hızlı filtreleri ilanları süzer", async () => {
+await step("İlanlar: yeni kategoriler bağlantıyla süzülür; ana sayfada hızlı filtre yok", async () => {
+  await go("/ilanlar/?kategori=mini-pc");
+  await expectVisible(page.getByRole("heading", { level: 1 }));
   await go("/");
-  const chips = page.getByRole("navigation", { name: "Hızlı filtreler" });
-  await chips.getByRole("link", { name: "Ekran Kartları" }).click();
-  await page.waitForURL(/\/ilanlar\/\?kategori=ekran-karti/);
+  if (await page.getByRole("navigation", { name: "Hızlı filtreler" }).count()) throw new Error("ana sayfada hızlı filtreler duruyor");
 });
 
 await step("Mobil menü açılır, Escape ile kapanır", async () => {

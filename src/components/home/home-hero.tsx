@@ -1,17 +1,11 @@
 "use client";
 
-import { ArrowRight, ClipboardList, MapPin, Search, Wallet } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { site } from "@/lib/site-config";
 import { Mark } from "../brand";
 import { ButtonLink } from "../ui/button";
-
-const facts = [
-  { icon: MapPin, label: `${site.serviceArea} içi alım ve satış` },
-  { icon: Wallet, label: "Sitede ödeme alınmaz" },
-  { icon: ClipboardList, label: "Teklifin hesabında takip edilir" },
-];
 
 const popular = [
   { label: "RTX 3060", q: "RTX 3060" },
@@ -39,10 +33,9 @@ export const HomeHero = () => (
 
     <div className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pb-10 pt-12 sm:px-6 sm:pt-16 lg:grid-cols-[1.35fr_1fr] lg:gap-16 lg:px-8 lg:pb-14 lg:pt-20">
       <div className="animate-[rise-in_500ms_var(--ease-out-soft)_both]">
-        <p className="eyebrow">{site.serviceArea} · İkinci el PC ve parça</p>
         <h1
           id="hero-baslik"
-          className="mt-6 font-display text-[2.75rem] font-extrabold uppercase leading-[0.98] tracking-tight sm:text-6xl lg:text-[3.5rem] xl:text-[4.25rem]"
+          className="font-display text-[2.75rem] font-extrabold uppercase leading-[0.98] tracking-tight sm:text-6xl lg:text-[3.5rem] xl:text-[4.25rem]"
         >
           Sistemini Sat.
           <br />
@@ -125,14 +118,6 @@ export const HomeHero = () => (
           ))}
         </ol>
       </nav>
-      <ul className="mt-8 flex flex-col gap-3 border-t border-line pt-6 text-sm text-muted sm:flex-row sm:flex-wrap sm:gap-x-8">
-        {facts.map((fact) => (
-          <li key={fact.label} className="flex items-center gap-2.5">
-            <fact.icon className="size-4 shrink-0 text-fg" aria-hidden />
-            {fact.label}
-          </li>
-        ))}
-      </ul>
     </div>
   </section>
 );

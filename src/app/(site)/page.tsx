@@ -94,43 +94,11 @@ const principles = [
   },
 ];
 
-/** One-tap shortcuts into the listings, each a ready-made filter of /ilanlar/. */
-const quickFilters = [
-  { label: "Hazır Sistemler", href: "/ilanlar/?kategori=hazir-sistem" },
-  { label: "Ekran Kartları", href: "/ilanlar/?kategori=ekran-karti" },
-  { label: "İşlemciler", href: "/ilanlar/?kategori=islemci" },
-  { label: "Dizüstü", href: "/ilanlar/?kategori=dizustu" },
-  { label: "Telefonlar", href: "/ilanlar/?kategori=telefon" },
-  { label: "Raporlu İlanlar", href: "/ilanlar/?ozellik=raporlu" },
-  { label: "Hemen Teslim", href: "/ilanlar/?stok=hemen" },
-  { label: "15.000 TL Altı", href: "/ilanlar/?max=15000" },
-];
-
-const QuickFilters = () => (
-  <nav aria-label="Hızlı filtreler" className="border-b border-line">
-    <Container>
-      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
-        {quickFilters.map((chip) => (
-          <li key={chip.href} className="shrink-0">
-            <Link
-              href={chip.href}
-              className="inline-flex h-9 items-center rounded-full border border-line px-4 text-sm font-medium text-muted transition-colors duration-150 hover:border-line-strong hover:text-fg"
-            >
-              {chip.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Container>
-  </nav>
-);
-
 export default function HomePage() {
   return (
     <>
       <JsonLd data={organizationLd()} />
       <HomeHero />
-      <QuickFilters />
 
       <section aria-labelledby="one-cikanlar" className="py-12 sm:py-16">
         <Container>

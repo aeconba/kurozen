@@ -830,6 +830,32 @@
    "curved",
    "deadPixel"
   ],
+  "mini-pc": [
+   "cpuBrand",
+   "cpuModel",
+   "ramGb",
+   "storageGb",
+   "os"
+  ],
+  "all-in-one": [
+   "cpuBrand",
+   "cpuModel",
+   "ramGb",
+   "storageGb",
+   "screenInch",
+   "resolution",
+   "touchscreen",
+   "os"
+  ],
+  "is-istasyonu": [
+   "cpuBrand",
+   "cpuModel",
+   "gpuModel",
+   "ramGb",
+   "storageGb",
+   "psuWatt",
+   "os"
+  ],
   "ekran-karti": [
    "gpuBrand",
    "gpuModel",
@@ -887,6 +913,30 @@
    "intelSupport",
    "rgb"
   ],
+  "fan": [
+   "fanCount",
+   "rgb",
+   "color"
+  ],
+  "ses-karti": [
+   "connection",
+   "model"
+  ],
+  "ag-karti": [
+   "wireless",
+   "model"
+  ],
+  "yakalama-karti": [
+   "camResolution",
+   "fps",
+   "model"
+  ],
+  "kablo": [
+   "model"
+  ],
+  "termal": [
+   "model"
+  ],
   "klavye": [
    "keyboardType",
    "switchName",
@@ -927,6 +977,47 @@
    "wifiStandard",
    "ethernetPorts"
   ],
+  "mousepad": [
+   "rgb",
+   "model"
+  ],
+  "oyuncu-koltugu": [
+   "color",
+   "model"
+  ],
+  "oyuncu-masasi": [
+   "color",
+   "rgb",
+   "model"
+  ],
+  "monitor-kolu": [
+   "model"
+  ],
+  "harici-depolama": [
+   "driveType",
+   "storageGb",
+   "model"
+  ],
+  "usb-hub": [
+   "model"
+  ],
+  "yayin-ekipmani": [
+   "connection",
+   "rgb",
+   "model"
+  ],
+  "ups": [
+   "powerW",
+   "model"
+  ],
+  "yazici": [
+   "wireless",
+   "model"
+  ],
+  "grafik-tablet": [
+   "wireless",
+   "model"
+  ],
   "konsol": [
    "consoleFamily",
    "model",
@@ -938,6 +1029,13 @@
    "padPlatform",
    "wireless",
    "stickDrift"
+  ],
+  "vr-gozluk": [
+   "storageGb",
+   "model"
+  ],
+  "direksiyon": [
+   "model"
   ],
   "aksesuar": [
    "model"

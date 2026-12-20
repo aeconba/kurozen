@@ -11,11 +11,11 @@ declare(strict_types=1);
 
 const RECORD_KINDS = ['listing', 'offer', 'interest', 'request', 'build-request'];
 const LISTING_CATEGORIES = [
-    'hazir-sistem', 'dizustu', 'monitor',
-    'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'sogutma',
-    'klavye', 'mouse', 'kulaklik', 'mikrofon', 'hoparlor', 'web-kamerasi', 'ag-cihazi', 'aksesuar',
+    'hazir-sistem', 'dizustu', 'monitor', 'mini-pc', 'all-in-one', 'is-istasyonu',
+    'ekran-karti', 'islemci', 'anakart', 'ram', 'depolama', 'guc-kaynagi', 'kasa', 'sogutma', 'fan', 'ses-karti', 'ag-karti', 'yakalama-karti', 'kablo', 'termal',
+    'klavye', 'mouse', 'kulaklik', 'mikrofon', 'hoparlor', 'web-kamerasi', 'ag-cihazi', 'mousepad', 'oyuncu-koltugu', 'oyuncu-masasi', 'monitor-kolu', 'harici-depolama', 'usb-hub', 'yayin-ekipmani', 'ups', 'yazici', 'grafik-tablet', 'aksesuar',
     'telefon', 'tablet', 'akilli-saat',
-    'konsol', 'oyun-kolu',
+    'konsol', 'oyun-kolu', 'vr-gozluk', 'direksiyon',
     'diger',
 ];
 const MAX_RECORD_BYTES = 512 * 1024;
