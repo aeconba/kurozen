@@ -2,9 +2,10 @@
 
 import { withBase } from "./base-path";
 import { priceDrop } from "./domain";
-import { hasReport, resultLabel, warrantyLabel } from "./inspection";
+import { resultLabel } from "./inspection";
 import { FORMATS, keyFacts, reportCounts, type Fact, type StudioFormat } from "./instagram";
-import { conditionLabel, formatDate, formatPrice } from "./labels";
+import { formatDate, formatPrice } from "./labels";
+import { ditherToBytes } from "./dither";
 import { imageHasTransparency } from "./photo-alpha";
 import { site } from "./site-config";
 import type { Listing } from "./types";
@@ -177,21 +178,66 @@ const grain = () => {
   return tile;
 };
 
-/** The ground: near-black with a soft light from the top and a vignette. Nothing else behind the content. */
+/** Gray level of the ground (#0a0a0a). */
+const BG_LEVEL = 10;
+
+/**
+ * The ground: near-black with a soft light from the top and a vignette. Nothing else behind the content.
+ * Worked out per pixel and dithered: a canvas gradient this dark rounds to a handful of gray steps,
+ * which show as rings (more so after Instagram compresses the image).
+ */
 const backdrop = (ctx: Ctx, width: number, height: number) => {
-  ctx.fillStyle = BG;
-  ctx.fillRect(0, 0, width, height);
-  const light = ctx.createRadialGradient(width * 0.5, -height * 0.1, 0, width * 0.5, -height * 0.1, height * 0.9);
-  light.addColorStop(0, "rgba(255,255,255,0.07)");
-  light.addColorStop(0.5, "rgba(255,255,255,0.018)");
-  light.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, width, height);
-  const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.38, width / 2, height / 2, Math.max(width, height) * 0.8);
-  vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,0.5)");
-  ctx.fillStyle = vignette;
-  ctx.fillRect(0, 0, width, height);
+  const levels = new Float32Array(width * height);
+  const lightX = width * 0.5;
+  const lightY = -height * 0.1;
+  const lightRadius = height * 0.9;
+  const inner = Math.min(width, height) * 0.38;
+  const outer = Math.max(width, height) * 0.8;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const d = Math.hypot(x - lightX, y - lightY) / lightRadius;
+      const light = d < 0.5 ? 0.07 - (0.07 - 0.018) * (d / 0.5) : d < 1 ? 0.018 * (1 - (d - 0.5) / 0.5) : 0;
+      const v = Math.min(1, Math.max(0, (Math.hypot(x - width / 2, y - height / 2) - inner) / (outer - inner)));
+      levels[y * width + x] = (BG_LEVEL + (255 - BG_LEVEL) * light) * (1 - 0.5 * v);
+    }
+  }
+  const gray = ditherToBytes(levels, 7);
+  const image = ctx.createImageData(width, height);
+  for (const [i, level] of gray.entries()) {
+    image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = level;
+    image.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+};
+
+/**
+ * The soft light behind a cut-out product, as a w×h layer of white with a dithered alpha, so its
+ * spread stays smooth instead of stepping into rings. It fades to nothing inside the box.
+ */
+const spotlight = (w: number, h: number) => {
+  const width = Math.max(1, Math.round(w));
+  const height = Math.max(1, Math.round(h));
+  const layer = document.createElement("canvas");
+  layer.width = width;
+  layer.height = height;
+  const lc = layer.getContext("2d");
+  if (!lc) return layer;
+  const radius = Math.min(width, height) / 2;
+  const alpha = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const t = Math.hypot(x + 0.5 - width / 2, y + 0.5 - height / 2) / radius;
+      alpha[y * width + x] = t < 1 ? 255 * 0.12 * Math.pow(1 - t, 1.4) : 0;
+    }
+  }
+  const bytes = ditherToBytes(alpha, 11);
+  const image = lc.createImageData(width, height);
+  for (const [i, value] of bytes.entries()) {
+    image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255;
+    image.data[i * 4 + 3] = value;
+  }
+  lc.putImageData(image, 0, 0);
+  return layer;
 };
 
 /** Fine grain over the whole card, so the dark gradients do not band. */
@@ -208,11 +254,33 @@ const finish = (ctx: Ctx, width: number, height: number) => {
 
 /** Text with a faint white glow behind it (the price). */
 const glowText = (ctx: Ctx, text: string, x: number, y: number, strength = 0.16) => {
-  ctx.save();
-  ctx.shadowColor = `rgba(255,255,255,${strength})`;
-  ctx.shadowBlur = 40;
-  ctx.fillText(text, x, y);
-  ctx.restore();
+  const blur = 40;
+  const margin = blur * 2;
+  const metrics = ctx.measureText(text);
+  const left = Math.ceil(metrics.actualBoundingBoxLeft) + margin;
+  const ascent = Math.ceil(metrics.actualBoundingBoxAscent) + margin;
+  const layer = document.createElement("canvas");
+  layer.width = Math.ceil(metrics.actualBoundingBoxRight) + left + margin;
+  layer.height = ascent + Math.ceil(metrics.actualBoundingBoxDescent) + margin;
+  const lc = layer.getContext("2d");
+  if (lc && layer.width > 0 && layer.height > 0) {
+    // The glow is drawn at full strength, then faded with a dithered alpha: a faint shadow drawn
+    // directly rounds to a few gray steps and shows as rings around the price.
+    lc.font = ctx.font;
+    lc.fillStyle = "#fff";
+    lc.shadowColor = "#fff";
+    lc.shadowBlur = blur;
+    lc.fillText(text, left, ascent);
+    const image = lc.getImageData(0, 0, layer.width, layer.height);
+    const alpha = new Float32Array(layer.width * layer.height);
+    for (let i = 0; i < alpha.length; i++) alpha[i] = (image.data[i * 4 + 3] ?? 0) * strength;
+    for (const [i, value] of ditherToBytes(alpha, 5).entries()) {
+      image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255;
+      image.data[i * 4 + 3] = value;
+    }
+    lc.putImageData(image, 0, 0);
+    ctx.drawImage(layer, x - left, y - ascent);
+  }
   ctx.fillText(text, x, y);
 };
 
@@ -275,28 +343,10 @@ const tryImage = async (src: string | undefined) => {
   }
 };
 
-/** Draws the whole image inside the box, centred; returns where it landed. */
-const drawContain = (ctx: Ctx, image: HTMLImageElement, x: number, y: number, w: number, h: number) => {
-  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight);
-  const dw = image.naturalWidth * scale;
-  const dh = image.naturalHeight * scale;
-  const left = x + (w - dw) / 2;
-  const top = y + (h - dh) / 2;
-  ctx.drawImage(image, left, top, dw, dh);
-  return { left, top, dw, dh };
-};
-
 /** A cut-out product on a stage: a soft light behind it, the product whole, a contact shadow under it. */
 const drawCutout = (ctx: Ctx, image: HTMLImageElement, x: number, y: number, w: number, h: number) => {
   const cx = x + w / 2;
-  // The light fades out inside the box, so no edge of it shows.
-  const radius = Math.min(w, h) / 2;
-  const spot = ctx.createRadialGradient(cx, y + h / 2, 0, cx, y + h / 2, radius);
-  spot.addColorStop(0, "rgba(255,255,255,0.12)");
-  spot.addColorStop(0.6, "rgba(255,255,255,0.035)");
-  spot.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = spot;
-  ctx.fillRect(x, y, w, h);
+  ctx.drawImage(spotlight(w, h), x, y, w, h);
   const pad = Math.min(w, h) * 0.06;
   const scale = Math.min((w - pad * 2) / image.naturalWidth, (h - pad * 2.6) / image.naturalHeight);
   const dw = image.naturalWidth * scale;
@@ -394,14 +444,6 @@ const badges = (ctx: Ctx, input: RenderInput, extra?: string) => {
 };
 const badgeRoom = (input: RenderInput, extra = false) => (input.listing.isSample || extra ? 96 : 0);
 
-/** Condition, warranty and report in one quiet line: the trust facts, said once. */
-const trustLine = (listing: Listing) =>
-  [
-    `${conditionLabel[listing.condition]} kondisyon`,
-    ...(warrantyLabel(listing.kzWarrantyDays) ? [warrantyLabel(listing.kzWarrantyDays)!] : []),
-    ...(listing.inspection && hasReport(listing) ? ["Kontrol raporlu"] : []),
-  ].join("  ·  ");
-
 /** Up to three key facts side by side, split by hairlines: label over value, no boxes. */
 const factStrip = (ctx: Ctx, facts: Fact[], top: number, width: number) => {
   const shown = facts.slice(0, 3);
@@ -460,17 +502,6 @@ const specTable = (ctx: Ctx, facts: Fact[], top: number, bottom: number, width: 
   return y;
 };
 
-/** Outline chips in one row, as many as fit. */
-const chipRow = (ctx: Ctx, chips: string[], top: number, width: number) => {
-  let x = LEFT;
-  for (const chip of chips) {
-    ctx.font = `700 22px ${DISPLAY}`;
-    const w = ctx.measureText(chip).width + 22 * 1.7;
-    if (x + w > width - LEFT) break;
-    x += pill(ctx, chip, x, top, "outline", 22) + 12;
-  }
-};
-
 /** Title lines from `y` (first baseline); returns the last baseline. */
 const titleBlock = (ctx: Ctx, title: string, y: number, width: number, size: number, maxLines: number) => {
   ctx.fillStyle = FG;
@@ -480,7 +511,7 @@ const titleBlock = (ctx: Ctx, title: string, y: number, width: number, size: num
   return y + (lines.length - 1) * Math.round(size * 1.18);
 };
 
-/** Vitrin and Kampanya (the cover): the product, what it is, the price, one trust line and three key facts. */
+/** Vitrin and Kampanya (the cover): the product, what it is, the price and three key facts. */
 const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
   const { listing, format } = input;
   const campaign = input.slide === "kampanya" ? priceDrop(listing, input.now) : null;
@@ -488,15 +519,12 @@ const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: 
   const textWidth = width - LEFT * 2;
 
   if (input.photos.length === 0) {
-    // Text first: what it is, the price and the trust line up top, then the details filling the card.
+    // Text first: what it is and the price up top, then the details filling the card.
     let y = safe(format).top + badgeRoom(input, Boolean(campaign)) + 130;
     badges(ctx, input, campaign ? "FİYAT DÜŞTÜ" : undefined);
     y = titleBlock(ctx, listing.title, y, textWidth, 64, 3);
     y = priceBlock(ctx, listing, campaign, y);
-    ctx.font = `500 28px ${TEXT}`;
-    ctx.fillStyle = MUTED;
-    ctx.fillText(fit(ctx, trustLine(listing), textWidth), LEFT, y + 60);
-    specTable(ctx, facts, y + 110, footerTop - 40, width);
+    specTable(ctx, facts, y + 64, footerTop - 40, width);
     return;
   }
 
@@ -504,17 +532,13 @@ const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: 
   ctx.font = `700 54px ${DISPLAY}`;
   const titleLines = wrap(ctx, listing.title, textWidth, 2).length;
   const stripHeight = facts.length > 0 ? 88 + 48 : 0;
-  const textHeight = 64 + (titleLines - 1) * 64 + (campaign ? 62 : 0) + 108 + 56 + stripHeight + 44;
+  const textHeight = 64 + (titleLines - 1) * 64 + (campaign ? 62 : 0) + 108 + stripHeight + 44;
   const photoHeight = Math.max(380, footerTop - textHeight);
   await heroPhoto(ctx, input, width, photoHeight);
   badges(ctx, input, campaign ? "FİYAT DÜŞTÜ" : undefined);
 
   let y = titleBlock(ctx, listing.title, photoHeight + 64 - 40, textWidth, 54, 2);
   y = priceBlock(ctx, listing, campaign, y);
-  ctx.font = `500 27px ${TEXT}`;
-  ctx.fillStyle = MUTED;
-  y += 56;
-  ctx.fillText(fit(ctx, trustLine(listing), textWidth), LEFT, y);
   if (facts.length > 0) factStrip(ctx, facts, y + 48, width);
 };
 
@@ -542,15 +566,12 @@ const priceBlock = (ctx: Ctx, listing: Listing, campaign: { from: number; to: nu
 const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
   const { listing, format } = input;
   const facts = keyFacts(listing, 20);
-  const extras = [...(listing.hasBox ? ["Kutulu"] : []), ...(listing.hasInvoice ? ["Faturalı"] : [])];
   let top: number;
-  let chips: string[];
   if (input.series) {
     top = safe(format).top + badgeRoom(input) + 120;
     badges(ctx, input);
     slideTitle(ctx, "Teknik Özellikler", top);
     top += 52;
-    chips = extras;
   } else {
     const start = safe(format).top + badgeRoom(input) + 72;
     badges(ctx, input);
@@ -564,17 +585,9 @@ const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop:
     ctx.font = `800 76px ${DISPLAY}`;
     glowText(ctx, formatPrice(listing.price), LEFT, y);
     top = Math.max(y + 52, hasPhoto ? start + thumb + 48 : 0);
-    chips = [
-      `${conditionLabel[listing.condition]} kondisyon`,
-      ...(warrantyLabel(listing.kzWarrantyDays) ? [warrantyLabel(listing.kzWarrantyDays)!] : []),
-      ...(listing.inspection && hasReport(listing) ? [`Kontrol raporu: ${reportCounts(listing.inspection).total} kontrol`] : []),
-      ...extras,
-    ];
   }
-  const chipsRoom = chips.length > 0 ? 92 : 0;
   rule(ctx, LEFT, top, width - LEFT * 2);
-  const end = specTable(ctx, facts, top + 2, footerTop - 40 - chipsRoom, width);
-  if (chips.length > 0) chipRow(ctx, chips, end + 32, width);
+  specTable(ctx, facts, top + 2, footerTop - 40, width);
 };
 
 /** Kontrol raporu: how many checks passed, who checked and when, then each check with its result. */

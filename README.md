@@ -428,9 +428,8 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
   menüsü ve Instagram için 1080×1350 gönderi görseli (fotoğraf, fiyat, öne çıkan özellikler, logo) indirme.
 - **Instagram Stüdyosu (panel):** ilan düzenlerken üstteki görsel düğmesiyle açılır (kaydedilmiş ilan). **Tek görsel**:
-  Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, başlık, fiyat, tek satır güven
-  bilgisi, yan yana üç ana bilgi), **Teknik** (başlık, fiyat, küçük fotoğraf, ayrıntı tablosu, kondisyon / garanti / rapor
-  etiketleri) ve **Kampanya** (son 14 günde fiyatı düşen ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı
+  Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, başlık, fiyat, yan yana üç ana
+  bilgi), **Teknik** (başlık, fiyat, küçük fotoğraf, ayrıntı tablosu) ve **Kampanya** (son 14 günde fiyatı düşen ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı
   seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt kenar Instagram'ın düğmeleri için boş bırakılır.
   **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa), fotoğraflar (kapak dışında fotoğraf varsa) ve
   iletişim slaytı.
@@ -444,6 +443,12 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
     gösterilmez; şablon alanının değerini birebir tekrar eden elle eklenmiş satır düşer.
   - **Fotoğraflar:** şeffaf (dekupe) ürün fotoğrafı kırpılmadan, arkasında yumuşak ışık ve altında gölgeyle sahnede durur;
     normal fotoğraf çerçeveyi doldurur. Kapak fotoğrafı zemine yumuşakça erir.
+  - **Görselde yalnızca ürün (v0.32.1):** kondisyon, garanti, kontrol raporu, kutulu / faturalı satırı ve etiketleri
+    görsellerde yok; bunlar açıklama metninde ve ilan sayfasında kalır. Kontrol raporu slaytı kaydırmalı gönderide
+    istenirse listeden çıkarılabilir.
+  - **Pürüzsüz ışık:** zemin ışığı, dekupe fotoğrafın arkasındaki ışık ve fiyatın parıltısı piksel piksel hesaplanıp
+    hafifçe titreştirilir (`src/lib/dither.ts`). Koyu, yavaş geçişler 8 bitte halka halka görünmez; Instagram
+    sıkıştırmasından sonra da yumuşak kalır.
   - Zemin üstten hafif ışıklı siyah, kenarlarda karartma; arkada filigran yok. Görsellerde durum rozeti ve sayfa sayacı
     yok. Yalnızca demodaki örnek ilanlarda ÖRNEK İLAN, kampanya görselinde FİYAT DÜŞTÜ etiketi çıkar. Fotoğrafsız ilanda
     yazı ağırlıklı düzen çıkar; tablo satırları boş alanı dolduracak kadar büyür.
