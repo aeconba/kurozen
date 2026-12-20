@@ -289,7 +289,7 @@ export const ListingGallery = ({
   return (
     <div>
       <div
-        className="group/stage relative overflow-hidden rounded-2xl border border-line bg-[#0d0d0e]"
+        className="photo-stage group/stage relative overflow-hidden rounded-2xl border border-line"
         onKeyDown={(event) => {
           if (count < 2) return;
           if (event.key === "ArrowRight") step(1);

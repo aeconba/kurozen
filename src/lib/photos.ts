@@ -3,6 +3,7 @@
 import { clear, createStore, del, get, set } from "idb-keyval";
 import { useEffect, useState } from "react";
 import { newId } from "./domain";
+import { fallbackPhotoType } from "./photo-alpha";
 import type { Photo } from "./types";
 import { withBase } from "@/lib/base-path";
 import { apiPost, apiUrl, ApiError } from "./api";
@@ -31,11 +32,16 @@ const downscale = async (file: File): Promise<Blob> => {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const context = canvas.getContext("2d");
+  context?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  // Browsers that cannot encode WebP (older Safari) silently return a large PNG instead: use JPEG there.
+  // Browsers that cannot encode WebP (Safari) silently return a large PNG instead: use JPEG there, PNG for cut-outs.
   const webp = await canvasToBlob(canvas, "image/webp", 0.85);
-  const blob = webp?.type === "image/webp" ? webp : await canvasToBlob(canvas, "image/jpeg", 0.85);
+  const fallback = () => {
+    const rgba = context?.getImageData(0, 0, canvas.width, canvas.height).data;
+    return rgba ? fallbackPhotoType(rgba) : "image/jpeg";
+  };
+  const blob = webp?.type === "image/webp" ? webp : await canvasToBlob(canvas, fallback(), 0.85);
   if (!blob) throw new Error(`${file.name} işlenemedi.`);
   return blob;
 };

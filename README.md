@@ -310,6 +310,13 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   demo ve kategori tanıtım sayfaları açıklamalı); bölüm başlıklarının üstünde küçük etiket yok; form yardım yazıları
   kısa örnekler ("Örn. RTX 3060 12 GB"). KVKK onayları, aydınlatma bağlantıları ve kayıt sayfasındaki veri açıklaması
   olduğu gibi duruyor.
+- **Şeffaf ilan fotoğrafları (v0.31):** arka planı şeffaf (dekupe) bir fotoğraf yüklendiğinde ilan kartında, ilan
+  sayfasının galerisinde ve karşılaştırma / birlikte al ekranlarında koyu fotoğraf zemini kalkar; ürünün arkasında o
+  an hangi tema açıksa sayfanın kendi rengi görünür. Fotoğraf yüklenince tarayıcıda küçük bir örnekle kontrol edilir
+  (`src/lib/photo-alpha.ts`), şeffaf görsel kırpılmadan bütün gösterilir ve kenarlardan biraz boşluk bırakılır. Normal
+  fotoğraflar eskisi gibi. Şeffaflık yüklemede korunur: WebP yazamayan tarayıcılarda (Safari) şeffaf görsel JPEG yerine
+  PNG'ye çevrilir; sunucu 8 bit (paletli) PNG'leri de şeffaflığı koruyarak WebP'ye çevirir (önceden bu dosyalar boş
+  kaydediliyordu).
 - **Ana sayfa:** hero (bölge yazısı, arama altında örnek aramalar ve bilgi satırı yok), öne çıkan ilanlar (altında beş grup düğmesi: ikon, ad, kategori sayısı; onların altında popüler kategori kısayolları, telefonda yana kaydırılır), "Ne alacağını bilmiyor musun?" kutusu, tek satırlık 3 adımlı süreç, alıcı yorumları (varsa), SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 46 kategori (`src/lib/labels.ts` → `categoryGroups`):
   - Bilgisayarlar: hazır sistem, dizüstü, mini PC, All-in-One, iş istasyonu ve sunucu, monitör

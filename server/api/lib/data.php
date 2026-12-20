@@ -199,7 +199,13 @@ function normalize_image(string $bytes, array $info): array
     if ($image === false) {
         throw new HttpError(422, 'Fotoğraf açılamadı.');
     }
-    $scale = min(1, PHOTO_MAX_EDGE / max($width, $height));
+    // WebP cannot encode palette images (8-bit PNGs, typical for compressed cut-outs); keep their transparency.
+    if (!imageistruecolor($image)) {
+        imagepalettetotruecolor($image);
+    }
+    imagealphablending($image, false);
+    imagesavealpha($image, true);
+    $scale =min(1, PHOTO_MAX_EDGE / max($width, $height));
     if ($scale < 1) {
         $w = max(1, (int) round($width * $scale));
         $h = max(1, (int) round($height * $scale));
@@ -215,6 +221,9 @@ function normalize_image(string $bytes, array $info): array
     if (function_exists('imagewebp')) {
         imagewebp($image, null, 82);
         $mime = 'image/webp';
+    } elseif ($mime === 'image/png') {
+        imagepng($image, null, 6);
+        $mime = 'image/png';
     } else {
         imagejpeg($image, null, 85);
         $mime = 'image/jpeg';

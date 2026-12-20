@@ -1,7 +1,8 @@
 "use client";
 
 import { ImageOff } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { imageHasTransparency } from "@/lib/photo-alpha";
 import { usePhotoSrc } from "@/lib/photos";
 import type { Photo } from "@/lib/types";
 import { cn } from "./ui/cn";
@@ -26,8 +27,14 @@ export const PhotoView = ({
   fallback?: ReactNode;
 }) => {
   const { src, status } = usePhotoSrc(photo);
+  // A cut-out (transparent) photo drops the stage behind it and is shown whole, on whatever is behind the photo.
+  const [clear, setClear] = useState<{ src: string; transparent: boolean } | null>(null);
+  const transparent = clear?.src === src && clear.transparent;
   return (
-    <div className={cn("relative overflow-hidden bg-raised", sizes, className)}>
+    <div
+      data-photo-transparent={transparent || undefined}
+      className={cn("relative overflow-hidden bg-raised", sizes, className, transparent && "bg-transparent!")}
+    >
       {status === "loading" && <div aria-hidden className="absolute inset-0 animate-pulse bg-raised" />}
       {status === "missing" && fallback}
       {status === "missing" && !fallback && (
@@ -43,7 +50,8 @@ export const PhotoView = ({
           alt={alt ?? photo?.alt ?? ""}
           loading="lazy"
           decoding="async"
-          className={cn("absolute inset-0 size-full object-cover", imgClassName)}
+          onLoad={(event) => setClear({ src, transparent: imageHasTransparency(event.currentTarget) })}
+          className={cn("absolute inset-0 size-full object-cover", imgClassName, transparent && "object-contain p-[6%]")}
         />
       )}
     </div>

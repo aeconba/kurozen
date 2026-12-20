@@ -35,7 +35,7 @@ export const ListingCard = ({
   const photoCount = listing.photos.length;
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-canvas transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_12px_32px_-16px_rgb(0_0_0/0.35)] motion-reduce:hover:translate-y-0">
-      <div className="relative bg-[#0d0d0e]">
+      <div className="photo-stage relative">
         <PhotoView
           photo={listing.photos[0]}
           className="bg-[#0d0d0e]"

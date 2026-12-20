@@ -376,3 +376,11 @@
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* The dark photo stage behind listing photos; it steps aside for a transparent (cut-out) photo. */
+.photo-stage {
+  background-color: #0d0d0e;
+}
+.photo-stage:has([data-photo-transparent]) {
+  background-color: transparent;
+}
