@@ -7,13 +7,11 @@ export const Container = ({ className, children }: { className?: string; childre
 );
 
 export const SectionHeader = ({
-  eyebrow,
   title,
   children,
   action,
   id,
 }: {
-  eyebrow?: string;
   title: string;
   children?: ReactNode;
   action?: ReactNode;
@@ -21,7 +19,6 @@ export const SectionHeader = ({
 }) => (
   <div className="flex flex-col gap-6 border-t border-line pt-6 md:flex-row md:items-end md:justify-between">
     <div className="max-w-2xl">
-      {eyebrow && <p className="eyebrow mb-4">{eyebrow}</p>}
       <h2 id={id} className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
         {titleCase(title)}
       </h2>

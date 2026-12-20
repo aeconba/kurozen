@@ -31,7 +31,7 @@ export const FpsGrid = ({ build, gameImages, requirements }: Props) => {
           <h2 id="fps-baslik" className="font-display text-2xl font-bold tracking-tight">
             Tahmini Oyun Performansı
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted">Ortalama FPS tahminidir, garanti değildir. Nasıl hesaplandığı aşağıda yazıyor.</p>
+          <p className="mt-1 max-w-2xl text-sm text-muted">Tahmini ortalama FPS, garanti değildir.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Segmented label="Çözünürlük" options={resolutions} value={resolution} onChange={setResolution} text={(item) => item} />

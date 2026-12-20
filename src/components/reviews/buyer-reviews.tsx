@@ -50,7 +50,7 @@ export const BuyerReviews = ({ className, listingId, limit = SHOWN }: { classNam
 
   return (
     <section aria-labelledby="alici-yorumlari" className={className}>
-      <SectionHeader eyebrow="Doğrulanmış alımlar" title="Alıcı Yorumları" id="alici-yorumlari">
+      <SectionHeader title="Alıcı Yorumları" id="alici-yorumlari">
         Yalnızca Kurozen&apos;den ürün alan ve satışı kayıtlı müşteriler yorum yazabilir. Yorumlar değiştirilmeden
         yayımlanır.
       </SectionHeader>

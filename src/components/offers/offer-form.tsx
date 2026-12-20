@@ -381,11 +381,11 @@ export const OfferForm = ({ session }: { session: Session }) => {
         </div>
       )}
 
-      <Group id="sistem" title="Sistem" text="Teklifini listede tanıyabileceğin kısa bir ad.">
+      <Group id="sistem" title="Sistem">
         {text("title", "Sistem adı veya kısa başlık", { placeholder: "Örn. Ryzen 5 + RTX 3060 oyun sistemi" })}
       </Group>
 
-      <Group id="bilesenler" title="Bileşenler" text="Modelleri bildiğin kadar ayrıntılı yaz.">
+      <Group id="bilesenler" title="Bileşenler">
         <div className="grid gap-5 sm:grid-cols-2">
           {text("cpu", "İşlemci", { placeholder: "Örn. AMD Ryzen 5 5600" })}
           {text("gpu", "Ekran kartı", { placeholder: "Örn. RTX 3060 12 GB" })}
@@ -397,7 +397,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {area("caseAndOther", "Kasa ve diğer bileşenler", { optional: true, rows: 2, hint: "Kasa modeli, fanlar, soğutucu, Wi-Fi kartı gibi." })}
       </Group>
 
-      <Group id="durum" title="Durum" text="Açık ve dürüst bilgi, incelemeyi hızlandırır.">
+      <Group id="durum" title="Durum">
         {area("usage", "Kullanım Durumu", { hint: "Ne kadar süre, nasıl kullanıldı? Örn. iki yıl, ağırlıklı oyun." })}
         {area("knownIssues", "Bilinen arızalar", { optional: true, hint: "Yoksa boş bırakabilirsin." })}
         <div className="flex flex-col gap-3 rounded-xl border border-line p-4">
@@ -443,7 +443,7 @@ export const OfferForm = ({ session }: { session: Session }) => {
         {area("description", "Açıklama", { optional: true, rows: 4, hint: "Eklemek istediğin başka bir şey varsa." })}
       </Group>
 
-      <Group id="takas" title="Takas" text="Sistemini bir ilanımızla değiştirmek istersen seç; farkı fiyat teklifimizden sonra görürsün.">
+      <Group id="takas" title="Takas" text="İstersen sistemini bir ilanımızla değiştir.">
         <Checkbox checked={tradeChoice.wanted} onChange={(checked) => setTradeChoice((current) => ({ ...current, wanted: checked }))}>
           Bir ilanla takas etmek istiyorum
         </Checkbox>

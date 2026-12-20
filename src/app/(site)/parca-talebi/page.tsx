@@ -22,10 +22,7 @@ const steps = [
 export default function PartRequestPage() {
   return (
     <Container>
-      <PageHeader title="Bu parçayı arıyorum">
-        Aradığın parça ilanlarda yoksa talep bırak. Elimize geçtiğinde sana haber verelim. Şimdilik yalnızca{" "}
-        {site.serviceArea} içi.
-      </PageHeader>
+      <PageHeader title="Bu parçayı arıyorum" />
       <div className="grid gap-12 py-10 lg:grid-cols-[1fr_320px] lg:gap-16">
         <Suspense fallback={<LoadingBlock rows={4} />}>
           <PartRequestForm />

@@ -13,9 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function BundlePage() {
   return (
     <Container>
-      <PageHeader title="Birlikte Al">
-        Birden fazla ilanla ilgileniyorsan hepsini tek istekte gönder; paket fiyatını hazırlayıp sana dönelim.
-      </PageHeader>
+      <PageHeader title="Birlikte Al" />
       <div className="py-10">
         <BundleView />
       </div>

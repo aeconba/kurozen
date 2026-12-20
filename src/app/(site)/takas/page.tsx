@@ -1,6 +1,5 @@
 import { ArrowLeftRight, Camera, MessageSquareText, Search } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Container, PageHeader } from "@/components/section";
 import { JsonLd, breadcrumbLd } from "@/components/seo/json-ld";
 import { ButtonLink } from "@/components/ui/button";
@@ -14,36 +13,17 @@ export const metadata: Metadata = pageMeta({
 });
 
 const steps = [
-  {
-    icon: Search,
-    title: "İstediğin İlanı Seç",
-    text: "İlanlara göz at. Yayındaki bir ilanın sayfasındaki “Takasla yükselt” bağlantısı, teklif formunu o ilanla takas için açar.",
-  },
-  {
-    icon: Camera,
-    title: "Verdiğin Sistemi Anlat",
-    text: "Sistemini ya da parçanı, kullanım durumunu ve fotoğraflarını gönder. Formun en altındaki “Takas” bölümünden takas istediğin ilanı değiştirebilirsin.",
-  },
-  {
-    icon: MessageSquareText,
-    title: "Teklifi ve Farkı Gör",
-    text: "Gönderdiğini inceleyip fiyat teklifimizi yazarız; aradaki farkı teklifinde görürsün. Teklifinin durumunu Hesabım'dan takip edersin.",
-  },
-  {
-    icon: ArrowLeftRight,
-    title: "Elden Takas",
-    text: `Anlaşırsak takas ${site.serviceArea} içinde elden yapılır. Teklifi kabul etmek zorunda değilsin.`,
-  },
+  { icon: Search, title: "İlanı Seç", text: "İlandaki “Takasla yükselt” bağlantısına dokun." },
+  { icon: Camera, title: "Sistemini Anlat", text: "Parçaları ve fotoğrafları gönder." },
+  { icon: MessageSquareText, title: "Farkı Gör", text: "Teklifimizde aradaki farkı yazarız." },
+  { icon: ArrowLeftRight, title: "Elden Takas", text: "Anlaşırsak elden takas ederiz." },
 ];
 
 export default function TradePage() {
   return (
     <Container>
       <JsonLd data={breadcrumbLd([{ name: "Takas", path: "/takas/" }])} />
-      <PageHeader title="Bilgisayar ve parça takası">
-        Eski sistemini, ekran kartını ya da başka bir parçanı ver, yayındaki ilanlarımızdan biriyle değiştir. Takas{" "}
-        {site.serviceArea} içinde, elden yapılır.
-      </PageHeader>
+      <PageHeader title="Bilgisayar ve parça takası" />
       <div className="py-10">
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((step, index) => (
@@ -63,17 +43,6 @@ export default function TradePage() {
             Takassız sat
           </ButtonLink>
         </div>
-        <p className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
-          Sadece satmak istiyorsan{" "}
-          <Link href="/sistemini-sat/" className="font-semibold text-fg underline underline-offset-2">
-            sistemini sat
-          </Link>
-          ; hangi parçaları alacağını bilmiyorsan{" "}
-          <Link href="/sistem-topla/" className="font-semibold text-fg underline underline-offset-2">
-            bana sistem topla
-          </Link>{" "}
-          formunu doldur.
-        </p>
       </div>
     </Container>
   );

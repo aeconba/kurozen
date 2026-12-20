@@ -856,18 +856,21 @@ await step("Sistem topla: form, Hesabım, yönetici önerisi, müşteri öneriyi
   if (!/\/teklif-olustur\/$/.test((await page.getByRole("link", { name: "Eski sistemini teklif et" }).getAttribute("href")) ?? "")) throw new Error("eski sistem bağlantısı yanlış");
 });
 
-await step("Ana sayfa: öne çıkan ilanlar hizmetlerden önce, SSS güncel", async () => {
+await step("Ana sayfa: öne çıkan ilanlar önce, sade bölümler, SSS güncel", async () => {
   await go("/");
   const order = await page.locator("main h2").evaluateAll((items) => items.map((item) => item.textContent?.trim()));
   const at = (title) => order.indexOf(title);
-  if (at("Öne Çıkan İlanlar") < 0 || at("Öne Çıkan İlanlar") > at("İkinci El Donanım için İki Yol") || at("İkinci El Donanım için İki Yol") > at("Üç Adımda Teklif")) {
+  if (at("Öne Çıkan İlanlar") < 0 || at("Öne Çıkan İlanlar") > at("Üç Adımda Teklif") || at("Üç Adımda Teklif") > at("Merak Edilenler")) {
     throw new Error(`ana sayfa sırası beklenmedik: ${order.join(" | ")}`);
+  }
+  for (const gone of ["İkinci El Donanım için İki Yol", "Nasıl Çalıştığımızı Açıkça Yazıyoruz"]) {
+    if (at(gone) >= 0) throw new Error(`ana sayfada kaldırılan bölüm duruyor: ${gone}`);
   }
   const faq = page.locator("#sss");
   for (const q of ["Ne alacağımı bilmiyorum, yardım eder misiniz?", "Bir ilanı görmeye gelebilir miyim?", "Rezerve ne demek?", "Teklifimin durumunu nereden takip ederim?"]) {
     await expectVisible(faq.getByText(q, { exact: true }));
   }
-  await expectVisible(page.locator("#nasil-isler").getByText("Fiyat teklifi verildi"));
+  await expectVisible(page.locator("#nasil-isler").getByRole("heading", { name: "Teklifimizi Al" }));
 });
 
 await step("Sistem topla bağlantısı: ana sayfa, ilanlar, mobil menü", async () => {

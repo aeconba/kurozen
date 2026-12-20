@@ -185,7 +185,7 @@ export const PartRequestForm = () => {
           {errors.form}
         </Notice>
       )}
-      <Field label="Ne arıyorsun?" hint="Model ve önemli ayrıntılar, örneğin RTX 3060 12 GB ya da AM4 B550 anakart." error={shown("part")}>
+      <Field label="Ne arıyorsun?" hint="Örn. RTX 3060 12 GB" error={shown("part")}>
         {(props) => (
           <input
             {...props}
@@ -231,7 +231,7 @@ export const PartRequestForm = () => {
           )}
         </Field>
       </div>
-      <Field label="Not" optional hint="Kondisyon beklentin, kutu/fatura isteği ya da uygun olduğun saatler.">
+      <Field label="Not" optional hint="Örn. kutulu olsun, akşam uygunum">
         {(props) => (
           <textarea
             {...props}

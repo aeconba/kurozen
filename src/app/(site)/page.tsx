@@ -1,15 +1,4 @@
-import {
-  ArrowRight,
-  BadgeCheck,
-  Camera,
-  ClipboardList,
-  FileSearch,
-  MapPin,
-  MessageSquareText,
-  Send,
-  Store,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, Camera, ClipboardList, FileSearch } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeHero } from "@/components/home/home-hero";
@@ -19,7 +8,6 @@ import { FeaturedListings } from "@/components/listings/featured-listings";
 import { RecentlyViewed } from "@/components/listings/recently-viewed";
 import { BuyerReviews } from "@/components/reviews/buyer-reviews";
 import { Container, SectionHeader } from "@/components/section";
-import { OfferStatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { JsonLd, organizationLd } from "@/components/seo/json-ld";
 import { pageMeta } from "@/lib/seo";
@@ -35,63 +23,10 @@ export const metadata: Metadata = {
   title: { absolute: "Kurozen Gear · İkinci El PC Sistemleri ve Parçaları, Antalya" },
 };
 
-const services = [
-  {
-    icon: Send,
-    title: "Sistemini Bize Sun",
-    text: "Bilgisayarının parçalarını, kullanım durumunu ve beklediğin fiyatı fotoğraflarıyla birlikte gönder.",
-  },
-  {
-    icon: FileSearch,
-    title: "Bilgilerini İnceleyelim",
-    text: "Gönderdiğin bilgileri ve fotoğrafları inceleriz. Eksik bir şey olursa ek bilgiyi hesabın üzerinden isteriz.",
-  },
-  {
-    icon: Store,
-    title: "Kurozen İlanları",
-    text: "Kurozen Gear'ın sattığı sistem ve parçalar İlanlar sayfasında. Beğendiğin ilan için ilgini bildir ya da Instagram'dan yaz.",
-  },
-];
-
 const steps = [
-  {
-    icon: Camera,
-    title: "Sistemini Anlat, Fotoğrafları Ekle",
-    text: "Parçaları, kullanım durumunu, varsa arızaları ve beklediğin fiyatı yaz. Fotoğraf rehberi neyi çekeceğini gösterir; göndermeden önce özetini görürsün.",
-  },
-  {
-    icon: FileSearch,
-    title: "İnceleyip Fiyat Teklifi Verelim",
-    text: "Bilgileri ve fotoğrafları inceleriz. Eksik bir şey olursa ek bilgi isteriz, sonra fiyat teklifimizi iletiriz.",
-  },
-  {
-    icon: ClipboardList,
-    title: "Teklifini Takip Et, Karar Ver",
-    text: "Durumu Hesabım'da ya da takip bağlantında görürsün. Fiyat teklifimizi kabul edip etmemek senin kararın.",
-  },
-];
-
-const principles = [
-  {
-    icon: Wallet,
-    title: "Site Üzerinden Ödeme Alınmaz",
-    text: "Sitede sepet ya da kartla ödeme yok. Ödeme ve teslim ayrıntıları satıştan önce seninle birlikte belirlenir.",
-  },
-  {
-    icon: MapPin,
-    title: "Şimdilik Yalnızca Antalya",
-    text: "Alım ve satışlar Antalya içinde yapılır. Fiziksel mağazamız henüz yok; site ve Instagram üzerinden ilerliyoruz.",
-  },
-  {
-    icon: BadgeCheck,
-    title: "Her Adım Hesabında Görünür",
-    text: "Teklifinin hangi aşamada olduğunu ve sana yazılan notları hesabından görürsün.",
-  },
-  {
-    icon: MessageSquareText,
-    title: "Verilerin için Açık Metin",
-    text: "Hangi bilgileri neden istediğimizi KVKK aydınlatma metninde yazıyoruz.",
-  },
+  { icon: Camera, title: "Sistemini Anlat", text: "Parçaları yaz, fotoğrafları ekle." },
+  { icon: FileSearch, title: "Teklifimizi Al", text: "İnceleyip fiyat teklifimizi iletiriz." },
+  { icon: ClipboardList, title: "Karar Ver", text: "Durumu Hesabım'dan takip et." },
 ];
 
 export default function HomePage() {
@@ -125,32 +60,13 @@ export default function HomePage() {
         </Container>
       </section>
 
-      <section aria-labelledby="hizmetler" className="py-12 sm:py-16">
-        <Container>
-          <SectionHeader eyebrow="Ne yapıyoruz" title="İkinci el donanım için iki yol" id="hizmetler">
-            Elindeki sistemi bize sunabilir ya da Kurozen Gear&rsquo;ın yayınladığı ilanlardan alışveriş yapabilirsin.
-          </SectionHeader>
-          <ul className="mt-12 grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
-            {services.map((service) => (
-              <li key={service.title} className="flex flex-col bg-canvas p-7 sm:p-8">
-                <service.icon className="size-6" strokeWidth={1.75} aria-hidden />
-                <h3 className="mt-6 font-display text-lg font-bold">{service.title}</h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">{service.text}</p>
-              </li>
-            ))}
-          </ul>
-          <BuildPromo
-            className="mt-4"
-            title="Ne alacağını bilmiyor musun?"
-            text="Bütçeni ve ne için kullanacağını söyle, eldeki ilanlardan sana uygun bir sistem önerelim. Almak zorunda değilsin."
-          />
-        </Container>
-      </section>
+      <Container>
+        <BuildPromo title="Ne alacağını bilmiyor musun?" text="Bütçeni yaz, sana uygun sistemi önerelim." />
+      </Container>
 
       <section id="nasil-isler" aria-labelledby="surec" className="py-12 sm:py-16">
         <Container>
           <SectionHeader
-            eyebrow="Nasıl işler"
             title="Üç adımda teklif"
             id="surec"
             action={
@@ -159,60 +75,22 @@ export default function HomePage() {
               </ButtonLink>
             }
           />
-          <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+          <ol className="mt-8 grid gap-3 md:grid-cols-3">
             {steps.map((step, index) => (
-              <li key={step.title} className="relative">
-                <div className="flex items-center gap-4">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-inverse font-display text-sm font-bold text-inverse-fg tabular-nums">
-                    {index + 1}
-                  </span>
-                  <span aria-hidden className="hidden h-px flex-1 bg-line-strong md:block" />
+              <li key={step.title} className="flex items-center gap-4 rounded-xl border border-line p-4">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-inverse font-display text-sm font-bold text-inverse-fg tabular-nums">
+                  {index + 1}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="flex items-center gap-2 font-display text-base font-bold">
+                    <step.icon className="size-4 text-subtle" aria-hidden />
+                    {step.title}
+                  </h3>
+                  <p className="mt-0.5 text-sm text-muted">{step.text}</p>
                 </div>
-                <h3 className="mt-5 flex items-center gap-2 font-display text-lg font-bold">
-                  <step.icon className="size-5 text-subtle" aria-hidden />
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-[15px] leading-relaxed text-muted">{step.text}</p>
               </li>
             ))}
           </ol>
-          <div className="mt-12 flex flex-col gap-4 rounded-xl border border-line bg-surface p-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-medium">Teklifin şu durumlardan birinde görünür:</p>
-            <ul className="flex flex-wrap gap-2">
-              <li>
-                <OfferStatusBadge status="inceleniyor" />
-              </li>
-              <li>
-                <OfferStatusBadge status="bilgi-bekleniyor" />
-              </li>
-              <li>
-                <OfferStatusBadge status="teklif-verildi" />
-              </li>
-              <li>
-                <OfferStatusBadge status="kabul-edildi" />
-              </li>
-              <li>
-                <OfferStatusBadge status="reddedildi" />
-              </li>
-            </ul>
-          </div>
-        </Container>
-      </section>
-
-      <section aria-labelledby="acik-kurallar" className="py-12 sm:py-16">
-        <Container>
-          <SectionHeader eyebrow="Güven ve açıklık" title="Nasıl çalıştığımızı açıkça yazıyoruz" id="acik-kurallar" />
-          <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2">
-            {principles.map((item) => (
-              <li key={item.title} className="flex gap-5">
-                <item.icon className="mt-1 size-5 shrink-0" strokeWidth={1.75} aria-hidden />
-                <div>
-                  <h3 className="font-display text-base font-bold">{item.title}</h3>
-                  <p className="mt-1.5 text-[15px] leading-relaxed text-muted">{item.text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </Container>
       </section>
 
@@ -223,14 +101,7 @@ export default function HomePage() {
       <section id="sss" aria-labelledby="sss-baslik" className="py-12 sm:py-16">
         <Container className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
           <div>
-            <SectionHeader eyebrow="Sık sorulan sorular" title="Merak edilenler" id="sss-baslik" />
-            <p className="mt-6 text-[15px] leading-relaxed text-muted">
-              Cevabını bulamadığın bir soru için{" "}
-              <Link href="/iletisim/" className="font-medium text-fg underline underline-offset-4">
-                iletişim sayfasına
-              </Link>{" "}
-              göz at.
-            </p>
+            <SectionHeader title="Merak edilenler" id="sss-baslik" />
           </div>
           <div className="divide-y divide-line border-y border-line">
             {faqs.map((faq) => (
@@ -248,7 +119,6 @@ export default function HomePage() {
           </div>
         </Container>
       </section>
-
     </>
   );
 }

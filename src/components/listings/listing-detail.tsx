@@ -92,11 +92,7 @@ const SectionNav = ({ items }: { items: { id: string; label: string }[] }) => (
 );
 
 /** What happens after "İlgileniyorum", as the site already describes it. No promises beyond that. */
-const steps = [
-  { title: "İlgini bildir", text: "Adını ve telefonunu bırak; kayıt veya ödeme gerekmez." },
-  { title: "Seninle iletişime geçelim", text: "Ürünün durumu ve sorularını konuşuruz." },
-  { title: `${site.serviceArea} içinde teslim`, text: "Ödeme ve teslim ayrıntılarını birlikte belirleriz; sitede ödeme alınmaz." },
-];
+const steps = ["İlgini bildir", "Seninle iletişime geçelim", "Elden teslim"];
 
 export const ListingDetail = () => {
   const db = useDb();
@@ -307,12 +303,9 @@ export const ListingDetail = () => {
               {listing.status === "yayinda" && (
                 <p className="mt-4 flex items-start gap-2 text-sm text-muted">
                   <ArrowLeftRight className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
-                  <span>
-                    Elindeki sistemi ya da parçayı ver, farkı öde:{" "}
-                    <Link href={`/teklif-olustur/?takas=${encodeURIComponent(listing.id)}`} className="font-semibold text-fg underline underline-offset-4">
-                      Takasla yükselt
-                    </Link>
-                  </span>
+                  <Link href={`/teklif-olustur/?takas=${encodeURIComponent(listing.id)}`} className="font-semibold text-fg underline underline-offset-4">
+                    Takasla yükselt
+                  </Link>
                 </p>
               )}
 
@@ -449,12 +442,9 @@ export const ListingDetail = () => {
               <SectionTitle id="nasil-alinir">Nasıl satın alınır?</SectionTitle>
               <ol className="mt-4 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
                 {steps.map((step, index) => (
-                  <li key={step.title} className="bg-canvas p-4">
-                    <p className="flex items-center gap-2 font-semibold">
-                      <span className="font-display text-sm tabular-nums text-subtle">{index + 1}.</span>
-                      {step.title}
-                    </p>
-                    <p className="mt-1 text-sm text-muted">{step.text}</p>
+                  <li key={step} className="flex items-center gap-2 bg-canvas p-4 font-semibold">
+                    <span className="font-display text-sm tabular-nums text-subtle">{index + 1}.</span>
+                    {step}
                   </li>
                 ))}
               </ol>

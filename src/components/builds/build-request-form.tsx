@@ -194,7 +194,7 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
           <p className="mt-3 text-xs text-subtle">Bu listeyle birlikte gönderilir; eldeki ilanlara ve bütçene göre önerimizi hazırlarız.</p>
         </div>
       )}
-      <Field label="Bütçen (₺)" hint="Kasa ve bileşenler için ayırdığın toplam tutar." error={shown("budget")}>
+      <Field label="Bütçen (₺)" error={shown("budget")}>
         {(props) => (
           <input
             {...props}
@@ -235,7 +235,7 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
           </p>
         )}
       </fieldset>
-      <Field label="Oynadığın oyunlar ya da kullandığın programlar" optional hint="Örneğin Valorant, CS2 ya da Premiere, Blender.">
+      <Field label="Oynadığın oyunlar ya da kullandığın programlar" optional hint="Örn. Valorant, CS2, Blender">
         {(props) => (
           <input {...props} maxLength={300} value={values.apps} onChange={(event) => set("apps", event.target.value)} className={inputClass(false)} />
         )}
@@ -248,7 +248,7 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
           Klavye, mouse gibi çevre birimleri de dahil olsun
         </Checkbox>
       </div>
-      <Field label="Not" optional hint="Kasa boyutu, renk, sessizlik gibi istekler.">
+      <Field label="Not" optional hint="Örn. sessiz, beyaz kasa">
         {(props) => (
           <textarea
             {...props}

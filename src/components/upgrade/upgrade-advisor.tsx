@@ -257,8 +257,7 @@ export const UpgradeAdvisor = () => {
             </ol>
           )}
           <p className="mt-4 text-xs leading-relaxed text-subtle">
-            FPS değerleri PC Sihirbazı&apos;nın tahminidir, garanti değildir; sürücü, oyun güncellemesi, DLSS / FSR ve sıcaklık sonucu değiştirir. Parçaları
-            takmadan önce anakartının ve kasanın uyumunu birlikte kontrol edelim.
+            FPS değerleri tahmindir, garanti değildir.
           </p>
         </section>
       )}

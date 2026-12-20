@@ -145,7 +145,6 @@ export const PcWizard = () => {
           {chosen === 0 && (
             <div className="mt-5">
               <p className="text-sm font-semibold">Hazır bir sistemle başla</p>
-              <p className="mt-0.5 text-xs text-muted">Uyumlu parçalarla dolu gelir; sonra istediğin parçayı değiştirirsin.</p>
               <ul className="mt-3 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
                 {presets.map((preset) => (
                   <li key={preset.key} className="bg-canvas">
@@ -207,7 +206,7 @@ export const PcWizard = () => {
             Uyumluluk Kontrolü
           </h2>
           {chosen === 0 ? (
-            <p className="mt-3 text-sm text-muted">Parça seçtikçe soket, bellek, kasa, soğutucu ve güç uyumunu burada görürsün.</p>
+            <p className="mt-3 text-sm text-muted">Parça seçtikçe uyum burada görünür.</p>
           ) : (
             <ul className="mt-4 flex flex-col gap-2">
               {checks.map((check) => {
@@ -224,10 +223,13 @@ export const PcWizard = () => {
               })}
             </ul>
           )}
-          <p className="mt-3 text-xs text-subtle">
-            Kontroller üreticilerin yayımladığı soket, bellek, boyut ve güç bilgilerine dayanır. Kart uzunluğu, soğutucu yüksekliği gibi ölçüleri ayrıca
-            kasanın sayfasından kontrol et; istersen talep gönder, biz bakalım.
-          </p>
+          <details className="mt-3 text-xs text-subtle">
+            <summary className="cursor-pointer select-none font-medium hover:text-fg">Kontroller neye dayanır?</summary>
+            <p className="mt-2 leading-relaxed">
+              Üreticilerin yayımladığı soket, bellek, boyut ve güç bilgilerine. Kart uzunluğu, soğutucu yüksekliği gibi ölçüleri kasanın sayfasından
+              ayrıca kontrol et; istersen talep gönder, biz bakalım.
+            </p>
+          </details>
         </section>
 
         <FpsGrid build={build} gameImages={catalog.gameImages} requirements={catalog.requirements} />
@@ -301,7 +303,7 @@ export const PcWizard = () => {
           </div>
         </div>
         <p className="mt-3 px-1 text-xs leading-relaxed text-subtle">
-          Katalogda fiyat yok; talep gönderirsen bu parçalarla ya da eldeki ikinci el dengi parçalarla teklif hazırlarız.
+          Katalogda fiyat yok; talep gönderirsen teklif hazırlarız.
         </p>
         {build.cpu && (
           <Link

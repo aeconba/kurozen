@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Container, PageHeader } from "@/components/section";
 import { RecentlySold } from "@/components/listings/recently-sold";
 import { pageMeta } from "@/lib/seo";
@@ -13,13 +12,7 @@ export const metadata: Metadata = pageMeta({
 export default function RecentlySoldPage() {
   return (
     <Container>
-      <PageHeader title="Yeni sahiplerine ulaşanlar">
-        Son satılan ürünler, satış günü ve ilandaki fiyatıyla. Benzerini arıyorsan{" "}
-        <Link href="/parca-talebi/" className="font-semibold text-fg underline underline-offset-4">
-          parça talebi bırak
-        </Link>
-        , eline geçince haber verelim.
-      </PageHeader>
+      <PageHeader title="Yeni sahiplerine ulaşanlar" />
       <div className="py-8 sm:py-10">
         <RecentlySold />
       </div>

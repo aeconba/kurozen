@@ -1,8 +1,7 @@
 import { Camera, Check, Cpu, FileText, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import { SellCta } from "@/components/offers/sell-cta";
-import { Container, PageHeader, SectionHeader } from "@/components/section";
-import { OfferStatusBadge } from "@/components/ui/badge";
+import { Container, PageHeader } from "@/components/section";
 import { pageMeta } from "@/lib/seo";
 import { site } from "@/lib/site-config";
 
@@ -13,39 +12,28 @@ export const metadata: Metadata = pageMeta({
 });
 
 const checklist = [
-  { icon: Cpu, title: "Bileşen Bilgileri", text: "İşlemci, ekran kartı, RAM ve depolama zorunlu; anakart, güç kaynağı ve kasa bilgisi varsa eklenir." },
-  { icon: FileText, title: "Kullanım Durumu", text: "Ne kadar ve nasıl kullanıldığı, varsa bilinen arızalar, kutu ve fatura bilgisi." },
-  { icon: Tag, title: "Beklediğin Fiyat", text: "Sistemin için beklediğin tutar, Türk lirası olarak." },
-  { icon: Camera, title: "Fotoğraflar", text: "En az bir, en fazla on fotoğraf. Önden, yandan, içeriden ve parça etiketlerinden net çekimler." },
-];
-
-const statuses = [
-  { status: "inceleniyor" as const, text: "Teklifin bize ulaştı, bilgilerin inceleniyor." },
-  { status: "bilgi-bekleniyor" as const, text: "Senden ek bilgi ya da fotoğraf istedik; teklif sayfandan yanıt verebilirsin." },
-  { status: "teklif-verildi" as const, text: "Sistemin için fiyat teklifimizi gönderdik; teklif sayfandan kabul edebilir ya da reddedebilirsin." },
-  { status: "kabul-edildi" as const, text: "Fiyatta anlaştık; cihazı görmek ve teslim için seninle iletişime geçeriz." },
-  { status: "reddedildi" as const, text: "Bu teklifle şu an ilerleyemiyoruz; varsa nedeni teklif sayfanda yazar." },
+  { icon: Cpu, title: "Bileşenler", text: "İşlemci, ekran kartı, RAM, depolama" },
+  { icon: FileText, title: "Kullanım Durumu", text: "Arızalar, kutu ve fatura" },
+  { icon: Tag, title: "Beklediğin Fiyat", text: "Türk lirası olarak" },
+  { icon: Camera, title: "Fotoğraflar", text: "1-10 net fotoğraf" },
 ];
 
 export default function SellPage() {
   return (
     <Container>
-      <PageHeader title="Bilgisayarını Kurozen Gear'a sun">
-        Sistemin hakkındaki bilgileri ve fotoğrafları gönder, inceleyelim. Teklifinin durumunu hesabından takip edersin.
-        Şimdilik yalnızca {site.serviceArea} içindeki sistemlerle ilgileniyoruz.
-      </PageHeader>
+      <PageHeader title="Bilgisayarını Kurozen Gear'a sun" />
 
       <div className="grid gap-12 py-12 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
         <section aria-labelledby="hazirla">
           <h2 id="hazirla" className="font-display text-2xl font-bold">
             Göndermeden Önce Hazırla
           </h2>
-          <ul className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+          <ul className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
             {checklist.map((item) => (
-              <li key={item.title} className="bg-canvas p-6">
+              <li key={item.title} className="bg-canvas p-4 sm:p-5">
                 <item.icon className="size-5" strokeWidth={1.75} aria-hidden />
-                <h3 className="mt-4 font-display text-base font-bold">{item.title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{item.text}</p>
+                <h3 className="mt-3 font-display text-sm font-bold sm:text-base">{item.title}</h3>
+                <p className="mt-1 text-xs text-muted sm:text-sm">{item.text}</p>
               </li>
             ))}
           </ul>
@@ -57,11 +45,7 @@ export default function SellPage() {
               Başlamaya Hazır Mısın?
             </h2>
             <ul className="mt-5 flex flex-col gap-3 text-sm text-muted">
-              {[
-                "Teklif göndermek bir satış sözleşmesi değildir.",
-                "Göndermeden önce tüm bilgilerinin özetini görürsün.",
-                "Yarım kalan formun bu tarayıcıda taslak olarak saklanır.",
-              ].map((line) => (
+              {["Teklif göndermek bir satış sözleşmesi değildir.", "Göndermeden önce özetini görürsün."].map((line) => (
                 <li key={line} className="flex gap-2.5">
                   <Check className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
                   {line}
@@ -75,19 +59,6 @@ export default function SellPage() {
         </aside>
       </div>
 
-      <section aria-labelledby="durumlar" className="py-8">
-        <SectionHeader eyebrow="Teklif durumları" title="Teklifin hangi aşamada?" id="durumlar" />
-        <dl className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {statuses.map((item) => (
-            <div key={item.status} className="rounded-xl border border-line p-5">
-              <dt>
-                <OfferStatusBadge status={item.status} />
-              </dt>
-              <dd className="mt-3 text-sm leading-relaxed text-muted">{item.text}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
     </Container>
   );
 }

@@ -306,7 +306,11 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   düzenlenebilir), e-posta bildirimleri anahtarı (sunucu sürümünde, açıksa) ve çıkış. Teklif detayında bileşenler ve büyütülebilir fotoğraflar.
 - **Sürüm:** footer'da "Sürüm v0.13.0". Tek kaynak `package.json` içindeki `version` alanıdır
   (`src/lib/version.ts`). Yalnızca hangi demo derlemesinin yayında olduğunu gösterir.
-- **Ana sayfa:** hero (bölge yazısı, arama altında örnek aramalar ve bilgi satırı yok), öne çıkan ilanlar (altında beş grup düğmesi: ikon, ad, kategori sayısı; onların altında popüler kategori kısayolları, telefonda yana kaydırılır), hizmetler ve "Bana sistem topla" kutusu, 3 adımlı süreç, ilkeler, SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
+- **Yazı az, düzen sade (v0.30):** sayfa başlıklarının altında açıklama paragrafı yok (yalnızca yasal metinler, garanti,
+  demo ve kategori tanıtım sayfaları açıklamalı); bölüm başlıklarının üstünde küçük etiket yok; form yardım yazıları
+  kısa örnekler ("Örn. RTX 3060 12 GB"). KVKK onayları, aydınlatma bağlantıları ve kayıt sayfasındaki veri açıklaması
+  olduğu gibi duruyor.
+- **Ana sayfa:** hero (bölge yazısı, arama altında örnek aramalar ve bilgi satırı yok), öne çıkan ilanlar (altında beş grup düğmesi: ikon, ad, kategori sayısı; onların altında popüler kategori kısayolları, telefonda yana kaydırılır), "Ne alacağını bilmiyor musun?" kutusu, tek satırlık 3 adımlı süreç, alıcı yorumları (varsa), SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 46 kategori (`src/lib/labels.ts` → `categoryGroups`):
   - Bilgisayarlar: hazır sistem, dizüstü, mini PC, All-in-One, iş istasyonu ve sunucu, monitör
   - Bilgisayar parçaları: ekran kartı, işlemci, anakart, RAM, depolama, güç kaynağı, kasa, soğutma, kasa fanı, ses kartı,

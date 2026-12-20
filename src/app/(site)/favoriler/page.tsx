@@ -13,9 +13,7 @@ export const metadata: Metadata = pageMeta({
 export default function FavoritesPage() {
   return (
     <Container>
-      <PageHeader title="Favorilerim">
-        Beğendiğin ilanları kaydet, sonra karşılaştır. Hesap gerekmez; favoriler bu tarayıcıda saklanır.
-      </PageHeader>
+      <PageHeader title="Favorilerim" />
       <div className="py-10">
         <FavoritesView />
       </div>

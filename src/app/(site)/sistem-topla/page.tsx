@@ -22,10 +22,7 @@ const steps = [
 export default function BuildRequestPage() {
   return (
     <Container>
-      <PageHeader title="Bana sistem topla">
-        Hangi parçaları seçeceğini bilmiyorsan bütçeni ve ihtiyacını yaz, sana uygun bir sistem önerelim. Şimdilik yalnızca{" "}
-        {site.serviceArea} içi.
-      </PageHeader>
+      <PageHeader title="Bana sistem topla" />
       <div className="grid gap-12 py-10 lg:grid-cols-[1fr_320px] lg:gap-16">
         <Suspense fallback={<LoadingBlock rows={4} />}>
           <BuildRequestForm />
