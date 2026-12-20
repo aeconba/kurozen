@@ -271,11 +271,13 @@ await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görü
   await page.waitForLoadState("networkidle");
   if (!(await imagesLoaded(page, "main"))) throw new Error("ilan fotoğrafı yüklenmedi");
   await visible(page.getByRole("link", { name: /1 ay Kurozen garantisi/ }));
-  const report = page.locator("section[aria-labelledby='kontrol-raporu']");
+  const report = page.locator("details[data-fold='kontrol-raporu']");
+  await report.locator("summary").click();
   await visible(report.locator("li", { hasText: "Ekran kartı stres testi" }).getByText("En yüksek 71 °C"));
   await visible(report.locator("li", { hasText: "4K video oynatma" }).getByText("Hafif fan sesi var"));
-  if (!(await imagesLoaded(page, "section[aria-labelledby='kontrol-raporu']"))) throw new Error("test ekranı yüklenmedi");
-  const passport = page.locator("section[aria-labelledby='cihaz-gecmisi']");
+  if (!(await imagesLoaded(page, "details[data-fold='kontrol-raporu']"))) throw new Error("test ekranı yüklenmedi");
+  const passport = page.locator("details[data-fold='cihaz-gecmisi']");
+  await passport.locator("summary").click();
   await visible(passport.getByText("8765"));
   await visible(passport.getByText("Kurozen kontrolünden geçti"));
   await visible(passport.getByText("İlana çıktı"));
@@ -744,14 +746,15 @@ await step("Soru-Cevap: üye ilana soru sorar, panel yanıtlar ve sık soru ekle
   const ANSWER = "Evet, faturası ve kutusu duruyor; teslimde birlikte veriyoruz.";
   // A visitor without an account reads and is asked to sign in.
   await visitor.go(`/ilan/?id=${listingId}`);
-  const visitorQa = visitor.page.locator("section[aria-labelledby='sorular']");
+  const visitorQa = visitor.page.locator("details[data-fold='sorular']");
+  await visitorQa.locator("summary").click();
   await visible(visitorQa.getByText("Bu ilana henüz soru sorulmadı."));
   await visible(visitorQa.getByRole("link", { name: "Giriş Yap" }));
-  await visible(visitor.page.getByRole("navigation", { name: "İlan bölümleri" }).getByRole("link", { name: "Sorular" }));
 
   // The member asks; a link is refused in the browser before it is sent.
   await seller.go(`/ilan/?id=${listingId}`);
-  const qa = seller.page.locator("section[aria-labelledby='sorular']");
+  const qa = seller.page.locator("details[data-fold='sorular']");
+  await qa.locator("summary").click();
   await qa.getByLabel("Bu ilan hakkında sor").fill("Şu ilana bakar mısın www.ornek.com/ilan");
   await qa.getByRole("button", { name: "Soruyu Gönder" }).click();
   await visible(qa.getByText("Soruya bağlantı ekleyemezsin."));
@@ -761,6 +764,7 @@ await step("Soru-Cevap: üye ilana soru sorar, panel yanıtlar ve sık soru ekle
   await visible(qa.getByText("Yanıt bekliyor"));
   await shotBoth(seller.page, "soru-gonderildi", qa);
   await visitor.go(`/ilan/?id=${listingId}`);
+  await visitorQa.locator("summary").click();
   await visible(visitorQa.getByText("Bu ilana henüz soru sorulmadı."));
   if (await visitor.page.getByText(QUESTION).count()) throw new Error("yanıtsız soru ziyaretçiye görünüyor");
 
@@ -795,6 +799,7 @@ await step("Soru-Cevap: üye ilana soru sorar, panel yanıtlar ve sık soru ekle
 
   // Everyone sees both, without the asker's name; the common question first.
   await visitor.go(`/ilan/?id=${listingId}`);
+  await visitorQa.locator("summary").click();
   const list = visitorQa.getByTestId("soru-listesi");
   await visible(list.getByText(ANSWER));
   await visible(list.getByText("Sık sorulan"));

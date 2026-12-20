@@ -10,6 +10,7 @@ import { QUESTION_MAX, questionError, sortQuestions, type MyQuestion, type Publi
 import { useAccountsEnabled } from "@/lib/server-config";
 import { Button, ButtonLink } from "../ui/button";
 import { LoadingBlock, Notice } from "../ui/states";
+import { DetailFold } from "./detail-fold";
 
 type Props = { listingId: string; title: string; open: boolean };
 
@@ -36,11 +37,15 @@ export const ListingQuestions = ({ listingId, title, open }: Props) => {
   const waiting = data?.mine.filter((question) => question.answer === "" && !question.hidden) ?? [];
 
   return (
-    <section aria-labelledby="sorular">
-      <h2 id="sorular" className="scroll-mt-32 font-display text-xl font-bold tracking-tight">
-        Soru-Cevap {answered.length > 0 && <span className="text-muted tabular-nums">({answered.length})</span>}
-      </h2>
-      <p className="mt-1 text-sm text-muted">Yanıtladığımız sorular burada adsız görünür. Soruyu soran yanıtı e-postayla da alır.</p>
+    <DetailFold
+      id="sorular"
+      title={
+        <>
+          Soru-Cevap {answered.length > 0 && <span className="text-muted tabular-nums">({answered.length})</span>}
+        </>
+      }
+    >
+      <p className="text-sm text-muted">Yanıtladığımız sorular burada adsız görünür. Soruyu soran yanıtı e-postayla da alır.</p>
       {!data ? (
         <div className="mt-4">
           <LoadingBlock label="Sorular yükleniyor" rows={2} />
@@ -110,7 +115,7 @@ export const ListingQuestions = ({ listingId, title, open }: Props) => {
           )}
         </>
       )}
-    </section>
+    </DetailFold>
   );
 };
 

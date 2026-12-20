@@ -132,7 +132,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
           }));
     Promise.all(
       jobs.map(async (job) => {
-        const blob = await renderStudio({ listing, format: job.format, slide: job.slide, photos: ordered, collage: canCollage && collage, now });
+        const blob = await renderStudio({ listing, format: job.format, slide: job.slide, photos: ordered, collage: canCollage && collage, series: mode === "seri", now });
         return { key: job.key, label: job.label, format: job.format, blob, url: URL.createObjectURL(blob), name: studioFileName(listing, job.suffix) };
       }),
     )

@@ -4,7 +4,7 @@
  *
  * Only the listing's own data is used: no slogan, no invented claims. The logo is drawn as the site shows it.
  */
-import { formatAttribute, templates } from "./attributes";
+import { displaySpecs } from "./listing-specs";
 import { priceDrop } from "./domain";
 import { hasReport, warrantyLabel } from "./inspection";
 import { categoryLabel, conditionLabel, formatPrice } from "./labels";
@@ -36,20 +36,8 @@ export const statusBand = (listing: Listing): "SATILDI" | "REZERVE" | null =>
 
 export type Fact = { label: string; value: string };
 
-/** The chip maker repeats what the model already says. */
-const SKIPPED = new Set(["cpuBrand", "gpuBrand"]);
-
-/** The listing's details as its page lists them (template fields, then spec rows not already named), without "no" answers. */
-export const keyFacts = (listing: Listing, max: number): Fact[] => {
-  const details = (templates[listing.category] ?? []).flatMap((field) => {
-    const value = listing.attributes?.[field.key];
-    if (value === undefined || value === false || SKIPPED.has(field.key)) return [];
-    return [{ label: field.label, value: formatAttribute(field, value) }];
-  });
-  const named = new Set(details.map((row) => row.label.toLocaleLowerCase("tr")));
-  const rows = listing.specs.filter((spec) => spec.label.trim() && spec.value.trim() && !named.has(spec.label.toLocaleLowerCase("tr")));
-  return [...details, ...rows.map((spec) => ({ label: spec.label, value: spec.value }))].slice(0, max);
-};
+/** The listing's details as its page lists them (each once, see listing-specs), without "no" answers. */
+export const keyFacts = (listing: Listing, max: number): Fact[] => displaySpecs(listing, { skipNo: true }).slice(0, max);
 
 export const reportCounts = (inspection: Inspection) => ({
   total: inspection.items.length,
@@ -167,7 +155,7 @@ export const caption = (listing: Listing, url: string, now: Date): string => {
     ...(facts.length ? [""] : []),
     ...(warranty ? [`✓ ${warranty}`] : []),
     ...(report ? [`✓ Kontrol raporu: ${report.total} kontrol, ${report.ok} sorunsuz`] : []),
-    `Yalnızca ${site.serviceArea} içi.`,
+    `${site.serviceArea} · elden teslim`,
     "",
     band === "SATILDI" ? "Benzerleri için takipte kal; aradığın ürün için DM at." : "Bilgi ve görme randevusu için DM at ya da ilana göz at:",
     url,

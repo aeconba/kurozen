@@ -1,10 +1,11 @@
-import { AlertTriangle, Check, ClipboardCheck, Info, Printer } from "lucide-react";
+import { AlertTriangle, Check, Info, Printer } from "lucide-react";
 import Link from "next/link";
 import { hasReport, resultLabel } from "@/lib/inspection";
 import { formatDate } from "@/lib/labels";
 import type { InspectionItem, Listing } from "@/lib/types";
 import { PhotoView } from "../photo";
 import { cn } from "../ui/cn";
+import { DetailFold } from "./detail-fold";
 
 const resultStyle: Record<InspectionItem["result"], { icon: typeof Check; className: string }> = {
   ok: { icon: Check, className: "border-line text-fg" },
@@ -49,17 +50,11 @@ export const InspectionReport = ({ listing }: { listing: Listing }) => {
   if (!report || !hasReport(listing)) return null;
   const { total, ok } = inspectionCounts(report.items);
   return (
-    <section aria-labelledby="kontrol-raporu">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="kontrol-raporu" className="flex scroll-mt-32 items-center gap-2 font-display text-xl font-bold tracking-tight">
-            <ClipboardCheck className="size-5" aria-hidden />
-            Kurozen Kontrol Raporu
-          </h2>
-          <p className="mt-1 text-sm text-muted">
-            Kontrol tarihi: {formatDate(report.checkedAt)} · Kontrol eden: {report.checkedBy}
-          </p>
-        </div>
+    <DetailFold id="kontrol-raporu" title="Kurozen Kontrol Raporu">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          Kontrol tarihi: {formatDate(report.checkedAt)} · Kontrol eden: {report.checkedBy}
+        </p>
         <Link
           href={`/ilan/rapor/?id=${listing.id}`}
           className="inline-flex items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
@@ -90,6 +85,6 @@ export const InspectionReport = ({ listing }: { listing: Listing }) => {
         Rapor, kontrol tarihindeki durumu ve yalnızca listelenen testleri gösterir. Teslimde ürünü birlikte tekrar kontrol
         edebiliriz.
       </p>
-    </section>
+    </DetailFold>
   );
 };

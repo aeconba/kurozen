@@ -3,14 +3,19 @@
 import { withBase } from "./base-path";
 import { priceDrop } from "./domain";
 import { hasReport, resultLabel, warrantyLabel } from "./inspection";
-import { FORMATS, keyFacts, reportCounts, type StudioFormat } from "./instagram";
+import { FORMATS, keyFacts, reportCounts, type Fact, type StudioFormat } from "./instagram";
 import { conditionLabel, formatDate, formatPrice } from "./labels";
+import { imageHasTransparency } from "./photo-alpha";
 import { site } from "./site-config";
 import type { Listing } from "./types";
 
 /**
  * Draws the Instagram Stüdyosu images on a canvas. Same look as the site: near-black ground, white type,
  * Montserrat headings, Inter text, the eagle mark and the KUROZEN GEAR lockup unchanged. No slogan.
+ *
+ * One rule throughout: say each thing once. The title and price are on the cover (and on a single Teknik image); the
+ * other carousel slides carry only a small label. Cut-out (transparent) product photos stand whole on a lit stage;
+ * ordinary photos fill their frame.
  */
 
 export type StudioSlide = "vitrin" | "teknik" | "kampanya" | "rapor" | "fotograflar" | "iletisim";
@@ -23,6 +28,8 @@ export type RenderInput = {
   photos: string[];
   /** Story only: the cover with two more photos under it. */
   collage?: boolean;
+  /** Part of a carousel: slides after the cover leave out what the cover already says. */
+  series?: boolean;
   now: Date;
 };
 
@@ -134,6 +141,7 @@ const pill = (ctx: Ctx, text: string, x: number, y: number, style: PillStyle, si
   return w;
 };
 
+
 /** Where Instagram's own buttons cover a story: keep text out of the top and bottom bands. */
 const safe = (format: StudioFormat) => (format === "hikaye" ? { top: 230, bottom: 230 } : { top: 0, bottom: 0 });
 
@@ -141,8 +149,8 @@ const safe = (format: StudioFormat) => (format === "hikaye" ? { top: 230, bottom
 const rule = (ctx: Ctx, x: number, y: number, w: number) => {
   const gradient = ctx.createLinearGradient(x, 0, x + w, 0);
   gradient.addColorStop(0, "rgba(255,255,255,0)");
-  gradient.addColorStop(0.15, "rgba(255,255,255,0.16)");
-  gradient.addColorStop(0.85, "rgba(255,255,255,0.16)");
+  gradient.addColorStop(0.12, "rgba(255,255,255,0.14)");
+  gradient.addColorStop(0.88, "rgba(255,255,255,0.14)");
   gradient.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = gradient;
   ctx.fillRect(x, y, w, 2);
@@ -169,30 +177,19 @@ const grain = () => {
   return tile;
 };
 
-/** The ground: near-black with a soft light from the top, the eagle mark large and faded, and a vignette. */
-const backdrop = async (ctx: Ctx, width: number, height: number) => {
+/** The ground: near-black with a soft light from the top and a vignette. Nothing else behind the content. */
+const backdrop = (ctx: Ctx, width: number, height: number) => {
   ctx.fillStyle = BG;
   ctx.fillRect(0, 0, width, height);
-  const light = ctx.createRadialGradient(width * 0.5, -height * 0.08, 0, width * 0.5, -height * 0.08, height * 0.95);
-  light.addColorStop(0, "rgba(255,255,255,0.075)");
-  light.addColorStop(0.5, "rgba(255,255,255,0.02)");
+  const light = ctx.createRadialGradient(width * 0.5, -height * 0.1, 0, width * 0.5, -height * 0.1, height * 0.9);
+  light.addColorStop(0, "rgba(255,255,255,0.07)");
+  light.addColorStop(0.5, "rgba(255,255,255,0.018)");
   light.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, width, height);
-  const mark = await tryImage(withBase("/brand/mark-white.webp"));
-  if (mark) {
-    const w = width * 1.25;
-    const h = (mark.naturalHeight / mark.naturalWidth) * w;
-    ctx.save();
-    ctx.translate(width * 0.7, height * 0.66);
-    ctx.rotate((-6 * Math.PI) / 180);
-    ctx.globalAlpha = 0.05;
-    ctx.drawImage(mark, -w / 2, -h / 2, w, h);
-    ctx.restore();
-  }
-  const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.35, width / 2, height / 2, Math.max(width, height) * 0.78);
+  const vignette = ctx.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.38, width / 2, height / 2, Math.max(width, height) * 0.8);
   vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,0.55)");
+  vignette.addColorStop(1, "rgba(0,0,0,0.5)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, width, height);
 };
@@ -209,56 +206,61 @@ const finish = (ctx: Ctx, width: number, height: number) => {
   ctx.restore();
 };
 
-/** Text with a soft white glow behind it. */
-const glowText = (ctx: Ctx, text: string, x: number, y: number, strength = 0.22) => {
+/** Text with a faint white glow behind it (the price). */
+const glowText = (ctx: Ctx, text: string, x: number, y: number, strength = 0.16) => {
   ctx.save();
   ctx.shadowColor = `rgba(255,255,255,${strength})`;
-  ctx.shadowBlur = 44;
+  ctx.shadowBlur = 40;
   ctx.fillText(text, x, y);
   ctx.restore();
   ctx.fillText(text, x, y);
 };
 
-/** A frosted card behind a group of rows. */
-const card = (ctx: Ctx, x: number, y: number, w: number, h: number, radius = 28) => {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  const fill = ctx.createLinearGradient(0, y, 0, y + h);
-  fill.addColorStop(0, "rgba(255,255,255,0.055)");
-  fill.addColorStop(1, "rgba(255,255,255,0.02)");
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.09)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
+/** Largest size from `size` down to `min` at which `text` fits `width`; cut with … below that. */
+const fitSize = (ctx: Ctx, text: string, width: number, size: number, min: number, font: (px: number) => string) => {
+  let px = size;
+  ctx.font = font(px);
+  while (px > min && ctx.measureText(text).width > width) {
+    px -= 1;
+    ctx.font = font(px);
+  }
+  return fit(ctx, text, width);
+};
+
+/** The heading of a carousel slide after the cover ("Teknik Özellikler"), in place of the listing's title. */
+const slideTitle = (ctx: Ctx, text: string, y: number) => {
+  ctx.fillStyle = FG;
+  ctx.font = `800 64px ${DISPLAY}`;
+  ctx.fillText(text, LEFT, y);
 };
 
 const footer = async (ctx: Ctx, width: number, top: number) => {
   rule(ctx, LEFT, top, width - LEFT * 2);
   // Same lockup as the site: eagle mark, then "KUROZEN" heavy and "GEAR" light with wide tracking.
-  const logoHeight = 50;
+  const logoHeight = 46;
   let textLeft = LEFT;
   try {
     const mark = await loadImage(withBase("/brand/mark-white.webp"));
     const markWidth = (mark.naturalWidth / mark.naturalHeight) * logoHeight;
-    ctx.drawImage(mark, LEFT, top + 40, markWidth, logoHeight);
-    textLeft = LEFT + markWidth + 18;
+    ctx.drawImage(mark, LEFT, top + 42, markWidth, logoHeight);
+    textLeft = LEFT + markWidth + 16;
   } catch {
     // Without the mark the name alone still identifies the shop.
   }
-  const baseline = top + 77;
+  const baseline = top + 76;
   ctx.fillStyle = FG;
   spaced(ctx, "6px");
-  ctx.font = `800 30px ${DISPLAY}`;
+  ctx.font = `800 28px ${DISPLAY}`;
   ctx.fillText("KUROZEN", textLeft, baseline);
   const kurozenWidth = ctx.measureText("KUROZEN").width;
-  ctx.font = `300 30px ${DISPLAY}`;
-  ctx.fillText("GEAR", textLeft + kurozenWidth + 14, baseline);
+  ctx.font = `300 28px ${DISPLAY}`;
+  ctx.fillText("GEAR", textLeft + kurozenWidth + 12, baseline);
   spaced(ctx, "0px");
+  // The post sits on the shop's own account, so the handle is already above it; the site address is enough.
   ctx.font = `500 28px ${TEXT}`;
-  ctx.fillStyle = "#d4d4d4";
+  ctx.fillStyle = SOFT;
   ctx.textAlign = "right";
-  ctx.fillText(`${site.domain} · @${site.instagram.handle}`, width - LEFT, baseline);
+  ctx.fillText(site.domain, width - LEFT, baseline);
   ctx.textAlign = "left";
 };
 
@@ -273,315 +275,396 @@ const tryImage = async (src: string | undefined) => {
   }
 };
 
-/** A photo box; an empty dark panel when the photo is missing. */
-const photoBox = async (ctx: Ctx, src: string | undefined, x: number, y: number, w: number, h: number, radius = 0) => {
-  const image = await tryImage(src);
-  if (image && radius) {
-    // Floating frame: a soft drop shadow under the photo and a hairline edge on top.
-    ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.65)";
-    ctx.shadowBlur = 48;
-    ctx.shadowOffsetY = 18;
-    ctx.fillStyle = PANEL;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    ctx.fill();
-    ctx.restore();
-    drawCover(ctx, image, x, y, w, h, radius);
-    ctx.beginPath();
-    ctx.roundRect(x + 1, y + 1, w - 2, h - 2, radius);
-    ctx.strokeStyle = "rgba(255,255,255,0.1)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  } else if (image) drawCover(ctx, image, x, y, w, h, radius);
-  else {
-    ctx.fillStyle = PANEL;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, radius);
-    ctx.fill();
-  }
+/** Draws the whole image inside the box, centred; returns where it landed. */
+const drawContain = (ctx: Ctx, image: HTMLImageElement, x: number, y: number, w: number, h: number) => {
+  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight);
+  const dw = image.naturalWidth * scale;
+  const dh = image.naturalHeight * scale;
+  const left = x + (w - dw) / 2;
+  const top = y + (h - dh) / 2;
+  ctx.drawImage(image, left, top, dw, dh);
+  return { left, top, dw, dh };
 };
 
-const hasBadges = (input: RenderInput) => input.listing.isSample;
+/** A cut-out product on a stage: a soft light behind it, the product whole, a contact shadow under it. */
+const drawCutout = (ctx: Ctx, image: HTMLImageElement, x: number, y: number, w: number, h: number) => {
+  const cx = x + w / 2;
+  // The light fades out inside the box, so no edge of it shows.
+  const radius = Math.min(w, h) / 2;
+  const spot = ctx.createRadialGradient(cx, y + h / 2, 0, cx, y + h / 2, radius);
+  spot.addColorStop(0, "rgba(255,255,255,0.12)");
+  spot.addColorStop(0.6, "rgba(255,255,255,0.035)");
+  spot.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = spot;
+  ctx.fillRect(x, y, w, h);
+  const pad = Math.min(w, h) * 0.06;
+  const scale = Math.min((w - pad * 2) / image.naturalWidth, (h - pad * 2.6) / image.naturalHeight);
+  const dw = image.naturalWidth * scale;
+  const dh = image.naturalHeight * scale;
+  const bottom = y + pad + (h - pad * 2.6 + dh) / 2;
+  ctx.save();
+  ctx.translate(cx, bottom);
+  ctx.scale(1, 0.09);
+  const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, dw * 0.58);
+  shadow.addColorStop(0, "rgba(0,0,0,0.75)");
+  shadow.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = shadow;
+  ctx.beginPath();
+  ctx.arc(0, 0, dw * 0.58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  ctx.drawImage(image, cx - dw / 2, bottom - dh, dw, dh);
+};
 
-/** The sample label (demo listings only) and a slide's own pill such as "FİYAT DÜŞTÜ", top left. No status, no page counter. */
-const badges = (ctx: Ctx, input: RenderInput, width: number, extra?: string) => {
+const isCutout = (image: HTMLImageElement) => imageHasTransparency(image);
+
+/** A framed photo: a cut-out on its own panel, an ordinary photo filling the frame. An empty panel when missing. */
+const photoBox = async (ctx: Ctx, src: string | undefined, x: number, y: number, w: number, h: number, radius = 24) => {
+  const image = await tryImage(src);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fillStyle = PANEL;
+  ctx.fill();
+  ctx.clip();
+  if (image && isCutout(image)) drawCutout(ctx, image, x, y, w, h);
+  else if (image) drawCover(ctx, image, x, y, w, h);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 1, w - 2, h - 2, radius);
+  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+};
+
+/** The cover photo across the top: a cut-out stands on the stage, a photo fills the band and melts into the ground. */
+const heroPhoto = async (ctx: Ctx, input: RenderInput, width: number, height: number) => {
+  const { listing, format } = input;
+  const first = await tryImage(input.photos[0]);
+  if (!first) return;
+  const layer = document.createElement("canvas");
+  layer.width = width;
+  layer.height = height;
+  const lc = layer.getContext("2d");
+  if (!lc) return;
+  const collage = format === "hikaye" && input.collage && input.photos.length >= 3;
+  if (collage) {
+    const main = Math.round(height * 0.66);
+    const half = (width - 8) / 2;
+    const draw = async (src: string | undefined, x: number, y: number, w: number, h: number) => {
+      const image = await tryImage(src);
+      if (image && isCutout(image)) drawCutout(lc, image, x, y, w, h);
+      else if (image) drawCover(lc, image, x, y, w, h);
+    };
+    await draw(input.photos[0], 0, 0, width, main);
+    await draw(input.photos[1], 0, main + 8, half, height - main - 8);
+    await draw(input.photos[2], half + 8, main + 8, half, height - main - 8);
+  } else if (isCutout(first)) {
+    // A cut-out has no edge to hide: it stands whole on the stage, unmasked.
+    const top = safe(format).top + 40;
+    ctx.save();
+    if (listing.status === "satildi") ctx.globalAlpha = 0.55;
+    drawCutout(ctx, first, LEFT, top, width - LEFT * 2, height - top);
+    ctx.restore();
+    return;
+  } else {
+    drawCover(lc, first, 0, 0, width, height);
+  }
+  if (listing.status === "satildi") {
+    lc.fillStyle = "rgba(10,10,10,0.45)";
+    lc.fillRect(0, 0, width, height);
+  }
+  // The lower edge melts into the ground (no hard line under the photo).
+  const size = Math.min(320, height * 0.35);
+  const mask = lc.createLinearGradient(0, height - size, 0, height);
+  mask.addColorStop(0, "rgba(0,0,0,1)");
+  mask.addColorStop(1, "rgba(0,0,0,0)");
+  lc.globalCompositeOperation = "destination-in";
+  lc.fillStyle = mask;
+  lc.fillRect(0, 0, width, height);
+  ctx.drawImage(layer, 0, 0);
+};
+
+/** The sample label (demo listings only) and a slide's own pill such as "FİYAT DÜŞTÜ", top left. */
+const badges = (ctx: Ctx, input: RenderInput, extra?: string) => {
   const top = safe(input.format).top + 56;
-  let x = LEFT - 16;
+  let x = LEFT;
   if (input.listing.isSample) x += pill(ctx, "ÖRNEK İLAN", x, top, "light") + 14;
   if (extra) pill(ctx, extra, x, top, "light");
-  void width;
 };
+const badgeRoom = (input: RenderInput, extra = false) => (input.listing.isSample || extra ? 96 : 0);
 
-/** The key facts as frosted tiles, two or three to a row (label over value); only the rows that fit above `limit`. */
-const factTiles = (ctx: Ctx, facts: { label: string; value: string }[], top: number, limit: number, width: number) => {
-  const gap = 16;
-  const tileHeight = 112;
-  const widthFor = (columns: number) => (width - LEFT * 2 - gap * (columns - 1)) / columns;
-  // Three to a row when every value fits; otherwise two, so values are not cut ("RTX 3060 12…").
-  ctx.font = `700 32px ${DISPLAY}`;
-  const columns = facts.slice(0, 6).every((fact) => ctx.measureText(fact.value).width <= widthFor(3) - 48) ? 3 : 2;
-  const tileWidth = widthFor(columns);
-  const rows = Math.min(Math.ceil(facts.length / columns), Math.floor((limit - top + gap) / (tileHeight + gap)));
-  for (const [index, fact] of facts.slice(0, rows * columns).entries()) {
-    const x = LEFT + (index % columns) * (tileWidth + gap);
-    const y = top + Math.floor(index / columns) * (tileHeight + gap);
-    card(ctx, x, y, tileWidth, tileHeight, 22);
-    ctx.font = `400 24px ${TEXT}`;
-    ctx.fillStyle = SUBTLE;
-    ctx.fillText(fit(ctx, fact.label, tileWidth - 48), x + 24, y + 44);
-    ctx.font = `700 32px ${DISPLAY}`;
-    ctx.fillStyle = FG;
-    ctx.fillText(fit(ctx, fact.value, tileWidth - 48), x + 24, y + 88);
-  }
-};
+/** Condition, warranty and report in one quiet line: the trust facts, said once. */
+const trustLine = (listing: Listing) =>
+  [
+    `${conditionLabel[listing.condition]} kondisyon`,
+    ...(warrantyLabel(listing.kzWarrantyDays) ? [warrantyLabel(listing.kzWarrantyDays)!] : []),
+    ...(listing.inspection && hasReport(listing) ? ["Kontrol raporlu"] : []),
+  ].join("  ·  ");
 
-/** Vitrin and Kampanya: the photo on top, then what it is, the price and a few facts. */
-const showcase = async (ctx: Ctx, input: RenderInput, width: number, height: number, footerTop: number) => {
-  const { listing, format } = input;
-  const campaign = input.slide === "kampanya" ? priceDrop(listing, input.now) : null;
-  const hasPhoto = input.photos.length > 0;
-  // Without a photo the card is text first: the badges, then what it is, the price and more facts.
-  const photoHeight = !hasPhoto ? safe(format).top + 200 : format === "hikaye" ? 1080 : format === "gonderi" ? 700 : 470;
-  const collage = format === "hikaye" && input.collage && input.photos.length >= 3;
-  if (hasPhoto) {
-    // The photo is drawn on its own layer and masked so its lower edge melts into the ground (no hard line).
-    const layer = document.createElement("canvas");
-    layer.width = width;
-    layer.height = photoHeight;
-    const lc = layer.getContext("2d");
-    if (lc) {
-      if (collage) {
-        const main = 780;
-        await photoBox(lc, input.photos[0], 0, 0, width, main);
-        const half = (width - 8) / 2;
-        await photoBox(lc, input.photos[1], 0, main + 8, half, photoHeight - main - 8);
-        await photoBox(lc, input.photos[2], half + 8, main + 8, half, photoHeight - main - 8);
-      } else {
-        await photoBox(lc, input.photos[0], 0, 0, width, photoHeight);
-      }
-      if (listing.status === "satildi") {
-        lc.fillStyle = "rgba(10,10,10,0.45)";
-        lc.fillRect(0, 0, width, photoHeight);
-      }
-      const size = collage ? 200 : 300;
-      const mask = lc.createLinearGradient(0, photoHeight - size, 0, photoHeight);
-      mask.addColorStop(0, "rgba(0,0,0,1)");
-      mask.addColorStop(1, "rgba(0,0,0,0)");
-      lc.globalCompositeOperation = "destination-in";
-      lc.fillStyle = mask;
-      lc.fillRect(0, 0, width, photoHeight);
-      ctx.drawImage(layer, 0, 0);
+/** Up to three key facts side by side, split by hairlines: label over value, no boxes. */
+const factStrip = (ctx: Ctx, facts: Fact[], top: number, width: number) => {
+  const shown = facts.slice(0, 3);
+  if (shown.length === 0) return top;
+  const gap = 36;
+  const columnWidth = (width - LEFT * 2 - gap * (shown.length - 1)) / shown.length;
+  // One value size for the whole strip: the size at which the longest value still fits.
+  let size = 34;
+  for (const fact of shown) {
+    ctx.font = `700 ${size}px ${DISPLAY}`;
+    while (size > 24 && ctx.measureText(fact.value).width > columnWidth) {
+      size -= 1;
+      ctx.font = `700 ${size}px ${DISPLAY}`;
     }
   }
-  badges(ctx, input, width, campaign ? "FİYAT DÜŞTÜ" : undefined);
-
-  const textWidth = width - LEFT * 2;
-  // The title sits right under the photo; no category or condition line above it.
-  let y = photoHeight + 76;
-  ctx.fillStyle = FG;
-  ctx.font = `700 58px ${DISPLAY}`;
-  const titleLines = wrap(ctx, listing.title, textWidth, hasPhoto ? 2 : 3);
-  for (const [index, line] of titleLines.entries()) {
-    ctx.fillText(line, LEFT, y);
-    if (index < titleLines.length - 1) y += 70;
-  }
-
-  if (campaign) {
-    y += 64;
-    ctx.font = `600 44px ${DISPLAY}`;
+  for (const [index, fact] of shown.entries()) {
+    const x = LEFT + index * (columnWidth + gap);
+    if (index > 0) {
+      ctx.fillStyle = "rgba(255,255,255,0.14)";
+      ctx.fillRect(x - gap / 2, top, 2, 88);
+    }
     ctx.fillStyle = SUBTLE;
-    const old = formatPrice(campaign.from);
-    ctx.fillText(old, LEFT, y);
-    const oldWidth = ctx.measureText(old).width;
-    ctx.fillRect(LEFT, y - 15, oldWidth, 4);
-    const percent = Math.round((1 - campaign.to / campaign.from) * 100);
-    if (percent >= 1) pill(ctx, `%${percent} İNDİRİM`, LEFT + oldWidth + 24, y - 42, "light", 22);
-    y += 104;
-  } else {
-    y += 120;
+    ctx.font = `600 21px ${DISPLAY}`;
+    spaced(ctx, "3px");
+    ctx.fillText(fit(ctx, fact.label.toLocaleUpperCase("tr"), columnWidth), x, top + 26);
+    spaced(ctx, "0px");
+    ctx.fillStyle = FG;
+    ctx.font = `700 ${size}px ${DISPLAY}`;
+    ctx.fillText(fit(ctx, fact.value, columnWidth), x, top + 76);
   }
-  ctx.fillStyle = FG;
-  ctx.font = `800 104px ${DISPLAY}`;
-  glowText(ctx, formatPrice(listing.price), LEFT, y);
-
-  const facts = keyFacts(listing, !hasPhoto ? 9 : format === "hikaye" ? 6 : 3);
-  factTiles(ctx, facts, y + 40, footerTop - 36, width);
-  void height;
+  return top + 88;
 };
 
-/** Teknik: a small photo, the title and price, then the details as a table and the trust chips. */
-const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
-  const { listing, format } = input;
-  const top = safe(format).top + (hasBadges(input) ? 140 : 72);
-  const thumb = format === "kare" ? 200 : 260;
-  const hasPhoto = input.photos.length > 0;
-  if (hasPhoto) await photoBox(ctx, input.photos[0], width - LEFT - thumb, top, thumb, thumb, 28);
-  const textWidth = width - LEFT * 2 - (hasPhoto ? thumb + 36 : 0);
-  let y = top + 52;
-  ctx.fillStyle = FG;
-  ctx.font = `700 52px ${DISPLAY}`;
-  const lines = wrap(ctx, listing.title, textWidth, format === "kare" ? 2 : 3);
-  for (const [index, line] of lines.entries()) {
-    ctx.fillText(line, LEFT, y);
-    if (index < lines.length - 1) y += 62;
-  }
-  y += 96;
-  ctx.font = `800 76px ${DISPLAY}`;
-  glowText(ctx, formatPrice(listing.price), LEFT, y, 0.18);
-  badges(ctx, { ...input, format }, width);
-
-  y = Math.max(y + 56, hasPhoto ? top + thumb + 56 : 0);
-  // Chips go right under the table; the room left for rows keeps them above the footer.
-  const chipsLimit = footerTop - 104;
-  const rowHeight = format === "kare" ? 60 : 68;
-  const facts = keyFacts(listing, 20);
-  ctx.font = `400 30px ${TEXT}`;
-  for (const fact of facts) {
-    if (y + rowHeight > chipsLimit - 16) break;
-    rule(ctx, LEFT, y, width - LEFT * 2);
-    const baseline = y + rowHeight / 2 + 12;
+/** Spec rows that fill the room between `top` and `bottom`: taller and larger when there are few. */
+const specTable = (ctx: Ctx, facts: Fact[], top: number, bottom: number, width: number) => {
+  if (facts.length === 0) return top;
+  const room = bottom - top;
+  const rowHeight = Math.max(62, Math.min(100, room / facts.length));
+  const rows = facts.slice(0, Math.max(1, Math.floor(room / rowHeight)));
+  const size = Math.round(Math.max(27, Math.min(34, rowHeight * 0.36)));
+  const labelWidth = (width - LEFT * 2) * 0.36;
+  let y = top;
+  for (const fact of rows) {
+    const baseline = y + rowHeight / 2 + size * 0.36;
     ctx.fillStyle = SUBTLE;
-    ctx.textAlign = "left";
-    ctx.fillText(fit(ctx, fact.label, 360), LEFT, baseline);
+    ctx.font = `400 ${size}px ${TEXT}`;
+    ctx.fillText(fit(ctx, fact.label, labelWidth - 24), LEFT, baseline);
     ctx.fillStyle = FG;
     ctx.textAlign = "right";
-    ctx.fillText(fit(ctx, fact.value, width - LEFT * 2 - 400), width - LEFT, baseline);
+    const value = fitSize(ctx, fact.value, width - LEFT * 2 - labelWidth, size, 22, (px) => `600 ${px}px ${TEXT}`);
+    ctx.fillText(value, width - LEFT, baseline);
     ctx.textAlign = "left";
     y += rowHeight;
+    rule(ctx, LEFT, y - 1, width - LEFT * 2);
   }
-  if (facts.length > 0) rule(ctx, LEFT, y, width - LEFT * 2);
+  return y;
+};
 
-  const chips = [
-    `Kondisyon: ${conditionLabel[listing.condition]}`,
-    ...(warrantyLabel(listing.kzWarrantyDays) ? [warrantyLabel(listing.kzWarrantyDays)!] : []),
-    ...(listing.inspection && hasReport(listing) ? [`Kontrol raporu: ${reportCounts(listing.inspection).total} kontrol`] : []),
-    ...(listing.hasBox ? ["Kutulu"] : []),
-    ...(listing.hasInvoice ? ["Faturalı"] : []),
-  ];
-  const chipsTop = Math.min(y + 24, chipsLimit);
+/** Outline chips in one row, as many as fit. */
+const chipRow = (ctx: Ctx, chips: string[], top: number, width: number) => {
   let x = LEFT;
   for (const chip of chips) {
     ctx.font = `700 22px ${DISPLAY}`;
     const w = ctx.measureText(chip).width + 22 * 1.7;
     if (x + w > width - LEFT) break;
-    x += pill(ctx, chip, x, chipsTop + 14, "outline", 22) + 12;
+    x += pill(ctx, chip, x, top, "outline", 22) + 12;
   }
 };
 
-/** Kontrol raporu: who checked it and when, then each check with its result. */
+/** Title lines from `y` (first baseline); returns the last baseline. */
+const titleBlock = (ctx: Ctx, title: string, y: number, width: number, size: number, maxLines: number) => {
+  ctx.fillStyle = FG;
+  ctx.font = `700 ${size}px ${DISPLAY}`;
+  const lines = wrap(ctx, title, width, maxLines);
+  for (const [index, line] of lines.entries()) ctx.fillText(line, LEFT, y + index * Math.round(size * 1.18));
+  return y + (lines.length - 1) * Math.round(size * 1.18);
+};
+
+/** Vitrin and Kampanya (the cover): the product, what it is, the price, one trust line and three key facts. */
+const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
+  const { listing, format } = input;
+  const campaign = input.slide === "kampanya" ? priceDrop(listing, input.now) : null;
+  const facts = keyFacts(listing, 12);
+  const textWidth = width - LEFT * 2;
+
+  if (input.photos.length === 0) {
+    // Text first: what it is, the price and the trust line up top, then the details filling the card.
+    let y = safe(format).top + badgeRoom(input, Boolean(campaign)) + 130;
+    badges(ctx, input, campaign ? "FİYAT DÜŞTÜ" : undefined);
+    y = titleBlock(ctx, listing.title, y, textWidth, 64, 3);
+    y = priceBlock(ctx, listing, campaign, y);
+    ctx.font = `500 28px ${TEXT}`;
+    ctx.fillStyle = MUTED;
+    ctx.fillText(fit(ctx, trustLine(listing), textWidth), LEFT, y + 60);
+    specTable(ctx, facts, y + 110, footerTop - 40, width);
+    return;
+  }
+
+  // The text block is measured from the footer up, so the photo takes all the room that is left.
+  ctx.font = `700 54px ${DISPLAY}`;
+  const titleLines = wrap(ctx, listing.title, textWidth, 2).length;
+  const stripHeight = facts.length > 0 ? 88 + 48 : 0;
+  const textHeight = 64 + (titleLines - 1) * 64 + (campaign ? 62 : 0) + 108 + 56 + stripHeight + 44;
+  const photoHeight = Math.max(380, footerTop - textHeight);
+  await heroPhoto(ctx, input, width, photoHeight);
+  badges(ctx, input, campaign ? "FİYAT DÜŞTÜ" : undefined);
+
+  let y = titleBlock(ctx, listing.title, photoHeight + 64 - 40, textWidth, 54, 2);
+  y = priceBlock(ctx, listing, campaign, y);
+  ctx.font = `500 27px ${TEXT}`;
+  ctx.fillStyle = MUTED;
+  y += 56;
+  ctx.fillText(fit(ctx, trustLine(listing), textWidth), LEFT, y);
+  if (facts.length > 0) factStrip(ctx, facts, y + 48, width);
+};
+
+/** The old price struck through (Kampanya), then the price large; returns its baseline. */
+const priceBlock = (ctx: Ctx, listing: Listing, campaign: { from: number; to: number } | null, y: number) => {
+  if (campaign) {
+    y += 62;
+    ctx.font = `600 40px ${DISPLAY}`;
+    ctx.fillStyle = SUBTLE;
+    const old = formatPrice(campaign.from);
+    ctx.fillText(old, LEFT, y);
+    const oldWidth = ctx.measureText(old).width;
+    ctx.fillRect(LEFT, y - 14, oldWidth, 4);
+    const percent = Math.round((1 - campaign.to / campaign.from) * 100);
+    if (percent >= 1) pill(ctx, `%${percent} İNDİRİM`, LEFT + oldWidth + 22, y - 40, "light", 22);
+  }
+  y += 108;
+  ctx.fillStyle = FG;
+  ctx.font = `800 100px ${DISPLAY}`;
+  glowText(ctx, formatPrice(listing.price), LEFT, y);
+  return y;
+};
+
+/** Teknik: on its own, the title, price and a small photo over the details; in a carousel, only the details. */
+const technical = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
+  const { listing, format } = input;
+  const facts = keyFacts(listing, 20);
+  const extras = [...(listing.hasBox ? ["Kutulu"] : []), ...(listing.hasInvoice ? ["Faturalı"] : [])];
+  let top: number;
+  let chips: string[];
+  if (input.series) {
+    top = safe(format).top + badgeRoom(input) + 120;
+    badges(ctx, input);
+    slideTitle(ctx, "Teknik Özellikler", top);
+    top += 52;
+    chips = extras;
+  } else {
+    const start = safe(format).top + badgeRoom(input) + 72;
+    badges(ctx, input);
+    const thumb = format === "kare" ? 200 : 240;
+    const hasPhoto = input.photos.length > 0;
+    if (hasPhoto) await photoBox(ctx, input.photos[0], width - LEFT - thumb, start, thumb, thumb, 28);
+    const textWidth = width - LEFT * 2 - (hasPhoto ? thumb + 40 : 0);
+    let y = titleBlock(ctx, listing.title, start + 50, textWidth, 50, format === "kare" ? 2 : 3);
+    y += 92;
+    ctx.fillStyle = FG;
+    ctx.font = `800 76px ${DISPLAY}`;
+    glowText(ctx, formatPrice(listing.price), LEFT, y);
+    top = Math.max(y + 52, hasPhoto ? start + thumb + 48 : 0);
+    chips = [
+      `${conditionLabel[listing.condition]} kondisyon`,
+      ...(warrantyLabel(listing.kzWarrantyDays) ? [warrantyLabel(listing.kzWarrantyDays)!] : []),
+      ...(listing.inspection && hasReport(listing) ? [`Kontrol raporu: ${reportCounts(listing.inspection).total} kontrol`] : []),
+      ...extras,
+    ];
+  }
+  const chipsRoom = chips.length > 0 ? 92 : 0;
+  rule(ctx, LEFT, top, width - LEFT * 2);
+  const end = specTable(ctx, facts, top + 2, footerTop - 40 - chipsRoom, width);
+  if (chips.length > 0) chipRow(ctx, chips, end + 32, width);
+};
+
+/** Kontrol raporu: how many checks passed, who checked and when, then each check with its result. */
 const report = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
   const { listing, format } = input;
   const inspection = listing.inspection;
-  let y = safe(format).top + (hasBadges(input) ? 160 : 100);
-  badges(ctx, input, width);
-  ctx.fillStyle = FG;
-  ctx.font = `800 72px ${DISPLAY}`;
-  y += 62;
-  glowText(ctx, "Kontrol Raporu", LEFT, y, 0.16);
-  ctx.font = `600 32px ${TEXT}`;
-  ctx.fillStyle = SOFT;
-  y += 56;
-  ctx.fillText(fit(ctx, listing.title, width - LEFT * 2), LEFT, y);
+  let y = safe(format).top + badgeRoom(input) + 120;
+  badges(ctx, input);
+  slideTitle(ctx, "Kontrol Raporu", y);
   if (!inspection) return;
   const counts = reportCounts(inspection);
-  ctx.font = `400 30px ${TEXT}`;
+  ctx.font = `500 28px ${TEXT}`;
   ctx.fillStyle = MUTED;
   y += 58;
-  ctx.fillText(fit(ctx, `${inspection.checkedBy} · ${formatDate(inspection.checkedAt)} · ${counts.total} kontrol, ${counts.ok} sorunsuz`, width - LEFT * 2), LEFT, y);
-  y += 44;
+  ctx.fillText(fit(ctx, `${counts.ok}/${counts.total} kontrol sorunsuz · ${inspection.checkedBy} · ${formatDate(inspection.checkedAt)}`, width - LEFT * 2), LEFT, y);
+  y += 40;
+  rule(ctx, LEFT, y, width - LEFT * 2);
   const colors = { ok: FG, note: "#fbbf24", fail: "#f87171" } as const;
   for (const item of inspection.items) {
-    const tall = Boolean(item.value);
-    const rowHeight = tall ? 96 : 66;
-    if (y + rowHeight > footerTop - 24) break;
-    rule(ctx, LEFT, y, width - LEFT * 2);
+    const rowHeight = item.value ? 98 : 70;
+    if (y + rowHeight > footerTop - 32) break;
     ctx.beginPath();
-    ctx.arc(LEFT + 8, y + 34, 8, 0, Math.PI * 2);
+    ctx.arc(LEFT + 8, y + 36, 7, 0, Math.PI * 2);
     ctx.fillStyle = colors[item.result];
     ctx.fill();
-    ctx.font = `600 30px ${TEXT}`;
+    ctx.font = `600 29px ${TEXT}`;
     ctx.fillStyle = SOFT;
-    ctx.fillText(fit(ctx, item.label, width - LEFT * 2 - 250), LEFT + 32, y + 44);
-    ctx.font = `700 26px ${DISPLAY}`;
+    ctx.fillText(fit(ctx, item.label, width - LEFT * 2 - 250), LEFT + 32, y + 46);
+    ctx.font = `700 25px ${DISPLAY}`;
     ctx.fillStyle = colors[item.result];
     ctx.textAlign = "right";
-    ctx.fillText(resultLabel[item.result], width - LEFT, y + 44);
+    ctx.fillText(resultLabel[item.result], width - LEFT, y + 46);
     ctx.textAlign = "left";
     if (item.value) {
-      ctx.font = `400 26px ${TEXT}`;
+      ctx.font = `400 25px ${TEXT}`;
       ctx.fillStyle = SUBTLE;
-      ctx.fillText(fit(ctx, item.value, width - LEFT * 2 - 32), LEFT + 32, y + 80);
+      ctx.fillText(fit(ctx, item.value, width - LEFT * 2 - 32), LEFT + 32, y + 82);
     }
     y += rowHeight;
+    rule(ctx, LEFT, y, width - LEFT * 2);
   }
 };
 
-/** More photos: two stacked, one large and two small, or a 2×2 grid. */
+/** The photos the cover did not show, nothing else: one large, two stacked, one large and two small, or a 2×2 grid. */
 const gallery = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
-  const { listing, format } = input;
+  const { format } = input;
   const rest = input.photos.slice(1, 5);
-  const shown = rest.length >= 2 ? rest : input.photos.slice(0, 4);
-  let y = safe(format).top + (hasBadges(input) ? 160 : 80);
-  ctx.fillStyle = FG;
-  ctx.font = `700 52px ${DISPLAY}`;
-  y += 40;
-  ctx.fillText(fit(ctx, listing.title, width - LEFT * 2), LEFT, y);
-  const top = y + 44;
-  const bottom = footerTop - 36;
+  const shown = rest.length > 0 ? rest : input.photos.slice(0, 1);
+  const top = safe(format).top + badgeRoom(input) + 72;
+  const bottom = footerTop - 40;
   const gap = 16;
   const w = width - LEFT * 2;
   const h = bottom - top;
   const half = (w - gap) / 2;
   const halfH = (h - gap) / 2;
-  if (shown.length <= 2) {
-    await photoBox(ctx, shown[0], LEFT, top, w, halfH, 24);
-    await photoBox(ctx, shown[1], LEFT, top + halfH + gap, w, halfH, 24);
+  if (shown.length === 1) {
+    await photoBox(ctx, shown[0], LEFT, top, w, h);
+  } else if (shown.length === 2) {
+    await photoBox(ctx, shown[0], LEFT, top, w, halfH);
+    await photoBox(ctx, shown[1], LEFT, top + halfH + gap, w, halfH);
   } else if (shown.length === 3) {
-    await photoBox(ctx, shown[0], LEFT, top, w, halfH, 24);
-    await photoBox(ctx, shown[1], LEFT, top + halfH + gap, half, halfH, 24);
-    await photoBox(ctx, shown[2], LEFT + half + gap, top + halfH + gap, half, halfH, 24);
+    await photoBox(ctx, shown[0], LEFT, top, w, halfH);
+    await photoBox(ctx, shown[1], LEFT, top + halfH + gap, half, halfH);
+    await photoBox(ctx, shown[2], LEFT + half + gap, top + halfH + gap, half, halfH);
   } else {
     for (const [index, src] of shown.entries()) {
-      await photoBox(ctx, src, LEFT + (index % 2) * (half + gap), top + Math.floor(index / 2) * (halfH + gap), half, halfH, 24);
+      await photoBox(ctx, src, LEFT + (index % 2) * (half + gap), top + Math.floor(index / 2) * (halfH + gap), half, halfH);
     }
   }
-  badges(ctx, input, width);
+  badges(ctx, input);
 };
 
-/** The closing slide: what to do next, with the shop's real channels only. */
+/** The closing slide: one question and where to write. The logo and address are in the footer already. */
 const contact = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
-  const { listing } = input;
-  badges(ctx, input, width);
-  const markHeight = 120;
-  let y = (footerTop - 596) / 2 + safe(input.format).top / 2;
-  try {
-    const mark = await loadImage(withBase("/brand/mark-white.webp"));
-    ctx.drawImage(mark, LEFT, y, (mark.naturalWidth / mark.naturalHeight) * markHeight, markHeight);
-  } catch {
-    // The text below still says where to write.
-  }
-  y += markHeight + 110;
-  ctx.fillStyle = FG;
-  ctx.font = `800 80px ${DISPLAY}`;
+  const { listing, format } = input;
+  badges(ctx, input);
   const sold = listing.status === "satildi";
-  glowText(ctx, sold ? "Benzerini mi arıyorsun?" : "İlgileniyor musun?", LEFT, y, 0.16);
+  const headline = sold ? "Benzerini mi arıyorsun?" : "İlgileniyor musun?";
+  const line = sold ? "Aradığın ürünü DM ile yaz, bulunca haber verelim." : "Soruların ve görme randevusu için DM at.";
+  const blockHeight = 84 + 70 + 56 + 60;
+  let y = safe(format).top + (footerTop - safe(format).top - blockHeight) / 2 + 70;
+  ctx.fillStyle = FG;
+  ctx.font = `800 84px ${DISPLAY}`;
+  glowText(ctx, fit(ctx, headline, width - LEFT * 2), LEFT, y, 0.12);
+  y += 70;
   ctx.font = `400 36px ${TEXT}`;
-  const lines = sold
-    ? ["Aradığın ürünü DM ile yaz, bulunca haber verelim.", `İlanların hepsi ${site.domain} adresinde.`]
-    : ["Soruların için DM at.", `İlanın ayrıntıları ve görme randevusu: ${site.domain}`];
-  for (const line of lines) {
-    y += 64;
-    ctx.fillStyle = SOFT;
-    ctx.fillText(fit(ctx, line, width - LEFT * 2), LEFT, y);
-  }
-  y += 52;
+  ctx.fillStyle = SOFT;
+  ctx.fillText(fit(ctx, line, width - LEFT * 2), LEFT, y);
+  y += 48;
   pill(ctx, `DM: @${site.instagram.handle}`, LEFT, y, "light", 28);
-  y += 56 + 96;
-  rule(ctx, LEFT, y - 44, width - LEFT * 2);
-  ctx.font = `600 30px ${TEXT}`;
-  ctx.fillStyle = MUTED;
-  ctx.fillText(fit(ctx, `${listing.title} · ${formatPrice(listing.price)}`, width - LEFT * 2), LEFT, y);
 };
 
 /** Draws one image and returns it as a PNG. */
@@ -589,8 +672,10 @@ export const renderStudio = async (input: RenderInput): Promise<Blob> => {
   await Promise.all([
     document.fonts.load(`700 60px ${DISPLAY}`),
     document.fonts.load(`800 100px ${DISPLAY}`),
+    document.fonts.load(`600 30px ${DISPLAY}`),
     document.fonts.load(`300 30px ${DISPLAY}`),
     document.fonts.load(`400 30px ${TEXT}`),
+    document.fonts.load(`500 30px ${TEXT}`),
     document.fonts.load(`600 30px ${TEXT}`),
   ]).catch(() => undefined);
 
@@ -600,13 +685,13 @@ export const renderStudio = async (input: RenderInput): Promise<Blob> => {
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Bu tarayıcı görsel oluşturmayı desteklemiyor.");
-  await backdrop(ctx, width, height);
+  backdrop(ctx, width, height);
   const footerTop = height - FOOTER - safe(input.format).bottom;
 
   switch (input.slide) {
     case "vitrin":
     case "kampanya":
-      await showcase(ctx, input, width, height, footerTop);
+      await showcase(ctx, input, width, footerTop);
       break;
     case "teknik":
       await technical(ctx, input, width, footerTop);

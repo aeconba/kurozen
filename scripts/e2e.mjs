@@ -482,8 +482,16 @@ await step("Yeni ilan sitede görünür, ilgi bildirimi gönderilir", async () =
   await expectVisible(page.getByRole("heading", { name: LISTING }));
   await expectVisible(page.getByText("7.250"));
   await expectVisible(page.getByRole("link", { name: /1 ay Kurozen garantisi/ }));
-  const report = page.locator("section[aria-labelledby='kontrol-raporu']");
+  // Sections stack as folds: only the description is open; there is no tab row and no key-spec boxes.
+  if (!(await page.locator("details[data-fold='aciklama']").evaluate((el) => el.open))) throw new Error("açıklama açık başlamadı");
+  for (const fold of ["ozellikler", "kontrol-raporu", "nasil-alinir"]) {
+    if (await page.locator(`details[data-fold='${fold}']`).evaluate((el) => el.open)) throw new Error(`${fold} kapalı başlamadı`);
+  }
+  if (await page.getByRole("navigation", { name: "İlan bölümleri" }).count()) throw new Error("bölüm sekmeleri hâlâ var");
+  if (await page.locator("#one-cikan-ozellikler").count()) throw new Error("öne çıkan bilgi kutuları hâlâ var");
+  const report = page.locator("details[data-fold='kontrol-raporu']");
   await expectVisible(report.getByRole("heading", { name: "Kurozen kontrol raporu" }));
+  await report.locator("summary").click();
   const row = report.locator("li", { hasText: "Ekran kartı stres testi" });
   await expectVisible(row.getByText("En yüksek 68 °C"));
   await expectVisible(row.getByText("Sorunsuz"));
@@ -505,6 +513,7 @@ await step("Kontrol raporu yazdırılabilir sayfada QR ile açılır; garanti sa
   await page.getByRole("link", { name: new RegExp(LISTING) }).first().click();
   await page.waitForURL(/\/ilan\/\?id=/);
   const id = new URL(page.url()).searchParams.get("id");
+  await page.locator("details[data-fold='kontrol-raporu'] summary").click();
   await page.getByRole("link", { name: "Raporu yazdır" }).click();
   await page.waitForURL(/\/ilan\/rapor\/\?id=/);
   await expectVisible(page.getByRole("heading", { level: 1, name: /Kontrol Raporu/ }));
@@ -618,7 +627,9 @@ await step("Yönetici ilan ayrıntısı girer, detayda görünür", async () => 
   await page.getByRole("button", { name: "Kaydet" }).first().click();
   await expectVisible(page.getByText("İlan güncellendi"));
   await go("/ilan/?id=ornek-telefon");
-  const row = page.locator("#ozellikler").locator("..").locator("dl > div", { hasText: "Batarya sağlığı" });
+  const specs = page.locator("details[data-fold='ozellikler']");
+  await specs.locator("summary").click();
+  const row = specs.locator("dl > div", { hasText: "Batarya sağlığı" });
   await expectVisible(row.getByText("%91", { exact: true }));
   // DEMO: no server, so no price alert to promise.
   if (await page.getByRole("button", { name: "Fiyat düşerse haber ver" }).count()) throw new Error("demoda fiyat alarmı düğmesi var");
@@ -767,7 +778,7 @@ await step("Instagram Stüdyosu: hikâye, gönderi, teknik şablon, kaydırmalı
   if ((await preview.evaluate((img) => img.naturalHeight)) !== 1920) throw new Error("hikâye 1080×1920 değil");
   await studio.getByRole("group", { name: "Şablon" }).getByRole("button", { name: "Teknik" }).click();
   const text = await studio.getByLabel("Açıklama ve etiketler").inputValue();
-  if (!text.includes("#kurozengear") || !text.includes("Yalnızca Antalya içi") || /rule the dark/i.test(text)) throw new Error("açıklama metni hatalı");
+  if (!text.includes("#kurozengear") || !text.includes("Antalya · elden teslim") || /rule the dark/i.test(text)) throw new Error("açıklama metni hatalı");
   const [download] = await Promise.all([page.waitForEvent("download"), studio.getByRole("link", { name: "Görseli İndir" }).click()]);
   if (!download.suggestedFilename().endsWith("-hikaye-teknik.png")) throw new Error(`dosya adı: ${download.suggestedFilename()}`);
   await studio.getByRole("button", { name: "Kaydırmalı Gönderi" }).click();

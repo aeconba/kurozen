@@ -317,6 +317,11 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   fotoğraflar eskisi gibi. Şeffaflık yüklemede korunur: WebP yazamayan tarayıcılarda (Safari) şeffaf görsel JPEG yerine
   PNG'ye çevrilir; sunucu 8 bit (paletli) PNG'leri de şeffaflığı koruyarak WebP'ye çevirir (önceden bu dosyalar boş
   kaydediliyordu).
+- **İlan sayfası bölümleri (v0.32):** fotoğrafların altında bölümler alt alta açılır-kapanır başlıklar halinde:
+  Açıklama (açık başlar), Teknik özellikler, Kontrol raporu, Cihaz geçmişi, Soru-Cevap, Nasıl satın alınır? (kapalı
+  başlar). Üstteki bölüm sekmeleri ve dört öne çıkan bilgi kutusu yok. Kondisyon ve marka sağdaki kutuda yazdığı için
+  özellik tablosunda tekrar edilmez. `#sorular` gibi bir bağlantıyla gelinince o bölüm açılır
+  (`src/components/listings/detail-fold.tsx`).
 - **Ana sayfa:** hero (bölge yazısı, arama altında örnek aramalar ve bilgi satırı yok), öne çıkan ilanlar (altında beş grup düğmesi: ikon, ad, kategori sayısı; onların altında popüler kategori kısayolları, telefonda yana kaydırılır), "Ne alacağını bilmiyor musun?" kutusu, tek satırlık 3 adımlı süreç, alıcı yorumları (varsa), SSS, footer. SSS `src/content/faq.ts` içinde; sunucu sürümünde demo sorusu yerine "bilgilerim nerede saklanıyor" cevabı çıkar.
 - **Kategoriler:** altı grup altında 46 kategori (`src/lib/labels.ts` → `categoryGroups`):
   - Bilgisayarlar: hazır sistem, dizüstü, mini PC, All-in-One, iş istasyonu ve sunucu, monitör
@@ -423,20 +428,29 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
   menüsü ve Instagram için 1080×1350 gönderi görseli (fotoğraf, fiyat, öne çıkan özellikler, logo) indirme.
 - **Instagram Stüdyosu (panel):** ilan düzenlerken üstteki görsel düğmesiyle açılır (kaydedilmiş ilan). **Tek görsel**:
-  Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, fiyat, üç ana bilgi),
-  **Teknik** (ayrıntı tablosu, kondisyon, Kurozen garantisi, kontrol raporu) ve **Kampanya** (son 14 günde fiyatı düşen
-  ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt
-  kenar Instagram'ın düğmeleri için boş bırakılır. **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa),
-  fotoğraflar (en az iki fotoğraf varsa) ve iletişim slaytı. Görsellerde durum rozeti (REZERVE / SATILDI) ve sayfa
-  sayacı yok; hiçbir slaytta küçük üst başlık (kategori, kondisyon, "Fotoğraflar") yazmaz, başlık doğrudan gelir. Zemin
-  üstten hafif ışıklı siyah, arkada soluk kartal logosu ve kenarlarda karartma; fiyatta hafif parlama, ana bilgiler buzlu
-  kutucuklarda (değer uzunsa iki sütun), fotoğraflar gölgeli ve ince çerçeveli, vitrin fotoğrafı zemine yumuşakça erir.
-  Alt bilgide logo ile site adresi ve Instagram hesabı var. Yalnızca demodaki örnek ilanlarda ÖRNEK İLAN, kampanya
-  görselinde FİYAT DÜŞTÜ etiketi çıkar. Altta düzenlenebilir **açıklama metni** (başlık, fiyat, ana bilgiler, garanti, rapor, hizmet
-  bölgesi, ilan bağlantısı) ve kategoriye, markaya, modele göre en fazla 15 **etiket** hazırlanır; "Metni Kopyala" ile alınır
-  (Instagram paylaşırken metni almaz). Telefonda görseller doğrudan paylaşım menüsüyle gönderilir. Görsellerde yalnızca
-  ilanın kendi bilgileri, değiştirilmemiş logo ve site adresi bulunur; slogan kullanılmaz. Fotoğrafsız ilanda yazı ağırlıklı
-  düzen çıkar.
+  Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, başlık, fiyat, tek satır güven
+  bilgisi, yan yana üç ana bilgi), **Teknik** (başlık, fiyat, küçük fotoğraf, ayrıntı tablosu, kondisyon / garanti / rapor
+  etiketleri) ve **Kampanya** (son 14 günde fiyatı düşen ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı
+  seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt kenar Instagram'ın düğmeleri için boş bırakılır.
+  **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa), fotoğraflar (kapak dışında fotoğraf varsa) ve
+  iletişim slaytı.
+  - **Her şey bir kez (v0.32):** başlık ve fiyat yalnızca kapakta (ve tek Teknik görselde). Sonraki slaytlarda ilan başlığı
+    yerine yalnızca slaytın kendi başlığı var ("Teknik Özellikler", "Kontrol Raporu"); fotoğraflar slaytı kapak
+    fotoğrafını tekrar etmez; iletişim slaytında soru, tek satır ve DM düğmesi var, logo ve adres yalnızca alt bilgide.
+    Alt bilgide logo ve site adresi (gönderi zaten mağaza hesabında olduğu için Instagram adı tekrar yazılmaz).
+  - **Özellikler tekrarsız:** ilan sayfası ve stüdyo aynı listeyi kullanır (`src/lib/listing-specs.ts`). Elle eklenen satır
+    aynı parçayı anlatıyorsa (RAM yerine "Bellek", Depolama yerine "SSD" / "HDD", Güç yerine "Güç kaynağı") şablon alanının
+    yerine geçer; "Kasa" satırı kasa formunu içine alır ("MAG FORGE 120A · Full Tower"); model yazılıysa "İşlemci markası"
+    gösterilmez; şablon alanının değerini birebir tekrar eden elle eklenmiş satır düşer.
+  - **Fotoğraflar:** şeffaf (dekupe) ürün fotoğrafı kırpılmadan, arkasında yumuşak ışık ve altında gölgeyle sahnede durur;
+    normal fotoğraf çerçeveyi doldurur. Kapak fotoğrafı zemine yumuşakça erir.
+  - Zemin üstten hafif ışıklı siyah, kenarlarda karartma; arkada filigran yok. Görsellerde durum rozeti ve sayfa sayacı
+    yok. Yalnızca demodaki örnek ilanlarda ÖRNEK İLAN, kampanya görselinde FİYAT DÜŞTÜ etiketi çıkar. Fotoğrafsız ilanda
+    yazı ağırlıklı düzen çıkar; tablo satırları boş alanı dolduracak kadar büyür.
+  - Altta düzenlenebilir **açıklama metni** (başlık, fiyat, ana bilgiler, garanti, rapor, "Antalya · elden teslim",
+    ilan bağlantısı) ve kategoriye, markaya, modele göre en fazla 15 **etiket** hazırlanır; "Metni Kopyala" ile alınır
+    (Instagram paylaşırken metni almaz). Telefonda görseller doğrudan paylaşım menüsüyle gönderilir. Görsellerde yalnızca
+    ilanın kendi bilgileri, değiştirilmemiş logo ve site adresi bulunur; slogan kullanılmaz.
 - **Bu parçayı arıyorum:** `/parca-talebi/` formu; ilanlarda sonuç çıkmayınca arama metniyle açılır. Talepler
   Hesabım'da görünür ve geri çekilebilir; yönetimde "Parça talepleri" sayfasında eşleşen yayındaki ilanlarla listelenir.
 - **WhatsApp:** `site-config.ts` içindeki `whatsapp` alanına numara (`905xxxxxxxxx`) yazılınca ilan detayında ve iletişim

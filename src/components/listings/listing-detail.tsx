@@ -18,14 +18,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { PreviousPrice, PriceDropBadge } from "./price-drop";
-import { formatAttribute, templates } from "@/lib/attributes";
+import { displaySpecs } from "@/lib/listing-specs";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { recordView, useDb, useFavorites } from "@/lib/client-store";
 import { useIsAdmin } from "@/lib/admin-session";
 import { useListingStat } from "@/lib/listing-stats";
 import { isPublic } from "@/lib/domain";
-import { categoryLabel, conditionLabel, formatDate, formatPrice } from "@/lib/labels";
+import { categoryLabel, formatDate, formatPrice } from "@/lib/labels";
 import { usePhone } from "@/lib/use-media";
 import { site } from "@/lib/site-config";
 import { whatsappLink } from "@/lib/contact-links";
@@ -50,6 +50,7 @@ import { DevicePassport } from "./device-passport";
 import { ListingQuestions } from "./listing-questions";
 import { InspectionReport } from "./inspection-report";
 import { ListingFacts } from "./listing-facts";
+import { DetailFold } from "./detail-fold";
 import { hasReport, warrantyLabel } from "@/lib/inspection";
 import { serverMode } from "@/lib/api";
 
@@ -71,24 +72,6 @@ const SectionTitle = ({ id, children }: { id: string; children: string }) => (
   <h2 id={id} className="scroll-mt-32 font-display text-xl font-bold tracking-tight">
     {children}
   </h2>
-);
-
-/** Jump links to the long page's sections; stays under the site header while reading. */
-const SectionNav = ({ items }: { items: { id: string; label: string }[] }) => (
-  <nav aria-label="İlan bölümleri" className="sticky top-16 z-20 -mx-4 -mb-4 border-b border-line bg-canvas/95 px-4 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-    <ul className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
-      {items.map((item) => (
-        <li key={item.id} className="shrink-0">
-          <a
-            href={`#${item.id}`}
-            className="-mb-px inline-flex border-b-2 border-transparent px-3 py-3 text-sm font-medium text-muted transition-colors hover:border-line-strong hover:text-fg"
-          >
-            {item.label}
-          </a>
-        </li>
-      ))}
-    </ul>
-  </nav>
 );
 
 /** What happens after "İlgileniyorum", as the site already describes it. No promises beyond that. */
@@ -154,16 +137,8 @@ export const ListingDetail = () => {
   const sold = listing.status === "satildi";
   const reserved = listing.status === "rezerve";
   const isFavorite = Boolean(favorites?.includes(listing.id));
-  const keySpecs = listing.specs.slice(0, 4);
-  const specColumns: Record<number, string> = { 1: "sm:grid-cols-1", 2: "sm:grid-cols-2", 3: "sm:grid-cols-3", 4: "sm:grid-cols-4" };
-  // Category details first (in the template's order), then the free-form rows.
-  // A free-form row with the same name as a detail ("Soket") would repeat it, so the detail wins.
-  const details = (templates[listing.category] ?? []).flatMap((field) => {
-    const value = listing.attributes?.[field.key];
-    return value === undefined ? [] : [{ label: field.label, value: formatAttribute(field, value) }];
-  });
-  const named = new Set(details.map((row) => row.label.toLocaleLowerCase("tr")));
-  const rows = [...details, ...listing.specs.filter((spec) => !named.has(spec.label.toLocaleLowerCase("tr")))];
+  // Each detail once; condition and brand are already in the buy box.
+  const specRows = displaySpecs(listing);
   const paragraphs = listing.description.split(/\n{2,}/).filter((paragraph) => paragraph.trim());
   const whatsapp = whatsappLink(
     contact.whatsapp,
@@ -377,79 +352,48 @@ export const ListingDetail = () => {
         </aside>
 
         {/* Everything to read: below the buy box on phones, under the photos on wide screens. */}
-        <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-start-2">
-          {keySpecs.length > 0 && (
-            <section aria-labelledby="one-cikan-ozellikler">
-              <h2 id="one-cikan-ozellikler" className="sr-only">
-                Öne Çıkan Özellikler
-              </h2>
-              <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line [&>div:last-child:nth-child(odd)]:col-span-2 sm:[&>div:last-child:nth-child(odd)]:col-span-1", specColumns[keySpecs.length])}>
-                {keySpecs.map((spec) => (
-                  <div key={spec.label} className="bg-canvas p-4">
-                    <dt className="text-xs text-subtle">{spec.label}</dt>
-                    <dd className="mt-1.5 font-display text-sm font-bold leading-snug">{spec.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          <div className="border-t border-line">
+            <DetailFold id="aciklama" title="Açıklama" defaultOpen>
+              <div className="flex max-w-prose flex-col gap-4 text-[15px] leading-relaxed text-muted">
+                {paragraphs.length > 0 ? paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>) : <p>Açıklama eklenmemiş.</p>}
+              </div>
+            </DetailFold>
 
-          <SectionNav
-            items={[
-              { id: "ozellikler", label: "Özellikler" },
-              { id: "aciklama", label: "Açıklama" },
-              ...(hasReport(listing) ? [{ id: "kontrol-raporu", label: "Kontrol Raporu" }] : []),
-              ...(serverMode && isPublic(listing) ? [{ id: "sorular", label: "Sorular" }] : []),
-              ...(sold ? [] : [{ id: "nasil-alinir", label: "Nasıl Alınır" }]),
-            ]}
-          />
-
-          <section aria-labelledby="ozellikler">
-            <SectionTitle id="ozellikler">Teknik özellikler</SectionTitle>
-            {rows.length > 0 ? (
-              <dl className="mt-4 grid border-t border-line sm:grid-cols-2 sm:gap-x-8">
-                {[...rows, { label: "Kondisyon", value: conditionLabel[listing.condition] }, ...(listing.brand ? [{ label: "Marka", value: listing.brand }] : [])].map(
-                  (spec) => (
+            {specRows.length > 0 && (
+              <DetailFold id="ozellikler" title="Teknik özellikler">
+                <dl className="grid sm:grid-cols-2 sm:gap-x-8">
+                  {specRows.map((spec) => (
                     <div key={spec.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-b border-line py-3 text-sm">
                       <dt className="text-muted">{spec.label}</dt>
                       <dd className="font-medium">{spec.value}</dd>
                     </div>
-                  ),
-                )}
-              </dl>
-            ) : (
-              <p className="mt-4 text-sm text-muted">Bu ilan için teknik özellik eklenmemiş.</p>
+                  ))}
+                </dl>
+              </DetailFold>
             )}
-          </section>
 
-          <section aria-labelledby="aciklama">
-            <SectionTitle id="aciklama">Açıklama</SectionTitle>
-            <div className="mt-4 flex max-w-prose flex-col gap-4 text-[15px] leading-relaxed text-muted">
-              {paragraphs.length > 0 ? paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>) : <p>Açıklama eklenmemiş.</p>}
-            </div>
-          </section>
+            <InspectionReport listing={listing} />
 
-          <InspectionReport listing={listing} />
+            {serverMode && isPublic(listing) && <DevicePassport listingId={listing.id} />}
 
-          {serverMode && isPublic(listing) && <DevicePassport listingId={listing.id} />}
+            {serverMode && isPublic(listing) && (
+              <ListingQuestions listingId={listing.id} title={listing.title} open={listing.status === "yayinda" || listing.status === "rezerve"} />
+            )}
 
-          {serverMode && isPublic(listing) && (
-            <ListingQuestions listingId={listing.id} title={listing.title} open={listing.status === "yayinda" || listing.status === "rezerve"} />
-          )}
-
-          {!sold && (
-            <section aria-labelledby="nasil-alinir">
-              <SectionTitle id="nasil-alinir">Nasıl satın alınır?</SectionTitle>
-              <ol className="mt-4 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
-                {steps.map((step, index) => (
-                  <li key={step} className="flex items-center gap-2 bg-canvas p-4 font-semibold">
-                    <span className="font-display text-sm tabular-nums text-subtle">{index + 1}.</span>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+            {!sold && (
+              <DetailFold id="nasil-alinir" title="Nasıl satın alınır?">
+                <ol className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-3">
+                  {steps.map((step, index) => (
+                    <li key={step} className="flex items-center gap-2 bg-canvas p-4 font-semibold">
+                      <span className="font-display text-sm tabular-nums text-subtle">{index + 1}.</span>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              </DetailFold>
+            )}
+          </div>
         </div>
 
       </div>

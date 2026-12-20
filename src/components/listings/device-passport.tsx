@@ -1,11 +1,12 @@
 "use client";
 
-import { BadgeCheck, ClipboardCheck, Handshake, History, RotateCcw, Tag } from "lucide-react";
+import { BadgeCheck, ClipboardCheck, Handshake, RotateCcw, Tag } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiGet, serverMode } from "@/lib/api";
 import { formatDate } from "@/lib/labels";
 import { cn } from "../ui/cn";
+import { DetailFold } from "./detail-fold";
 
 export type PassportEventType = "listed" | "sold" | "returned" | "acquired" | "inspected";
 export type PassportEvent = { type: PassportEventType; at: string; listingId?: string; title?: string };
@@ -79,12 +80,8 @@ export const DevicePassport = ({ listingId }: { listingId: string }) => {
   if (!passport || passport.events.length === 0) return null;
   const cameBack = passport.events.some((event) => event.type === "returned");
   return (
-    <section aria-labelledby="cihaz-gecmisi">
-      <h2 id="cihaz-gecmisi" className="flex items-center gap-2 font-display text-xl font-bold tracking-tight">
-        <History className="size-5" aria-hidden />
-        Cihaz Geçmişi
-      </h2>
-      <p className="mt-1 max-w-prose text-sm text-muted">
+    <DetailFold id="cihaz-gecmisi" title="Cihaz Geçmişi">
+      <p className="max-w-prose text-sm text-muted">
         Bu cihazın Kurozen&rsquo;deki kaydı. Kişisel bilgi içermez; daha önce bizden satıldıysa o kayıtlar da burada görünür.
       </p>
       {passport.serialTail && (
@@ -96,6 +93,6 @@ export const DevicePassport = ({ listingId }: { listingId: string }) => {
         <p className="mt-2 text-sm text-muted">Bu cihaz daha önce Kurozen&rsquo;den satılmış ve tekrar bize dönmüş.</p>
       )}
       <PassportTimeline passport={passport} currentId={listingId} className="ml-2.5 mt-5" />
-    </section>
+    </DetailFold>
   );
 };

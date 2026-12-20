@@ -103,7 +103,8 @@ describe("caption", () => {
     expect(text).toContain("9.500");
     expect(text).toContain("Ekran kartı: GeForce RTX 3060 Ti");
     expect(text).toContain("1 ay Kurozen garantisi");
-    expect(text).toContain("Yalnızca Antalya içi");
+    expect(text).toContain("Antalya · elden teslim");
+    expect(text).not.toContain("Yalnızca Antalya içi");
     expect(text).toContain("https://kurozen.tr/ilan/?id=ilan-1");
     expect(text).toContain("#kurozengear");
     expect(text).not.toMatch(/Rule the dark/i);
