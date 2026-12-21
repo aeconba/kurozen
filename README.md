@@ -206,9 +206,26 @@ ulaşılamasa bile kayıtlar kaydedilir, yalnızca gönderim "başarısız" diye
 numarası ya da ilan başlığı, ilanın herkese açık fotoğrafı, fiyatı ve bağlantı. Saatlik üst sınır varsayılan 60'tır
 (Ayarlar'dan düşürülebilir).
 
-**E-posta tasarımı:** Bütün e-postalar aynı şablonu kullanır (`server/api/lib/messages.php`): siyah başlıkta logo ve
-KUROZEN GEAR yazısı, beyaz gövdede küçük üst başlık, başlık, metin, bilgi satırları ve tek bir siyah düğme (altında
-"Düğme açılmazsa" bağlantısı), gri altbilgi. İlanla ilgili e-postalarda (ilgi, görme zamanı, fiyat düştü, satıldı,
+**Yönetici bildirimleri (v0.33):** Müşterinin sitede yaptığı her işlem yöneticilere e-postayla bildirilir: yeni
+teklif, satıcının yanıtı ve fiyat kararı, ilgi ve birlikte alım isteği, parça talebi ve talebin geri çekilmesi, sistem
+talebi, garanti talebi, ilana soru, blog yorumu, **yeni üye kaydı**, **fiyat alarmı kurulması**, **alıcının satışı
+onaylaması**, **yeni ürün yorumu** ve **müşterinin hesabını silmesi**. Yönetici e-postalarında müşterinin adı, adresi ya
+da numarası yazmaz; kim olduğu panelde görünür. Her biri **Ayarlar → Bildirimler**'den ayrı ayrı kapatılabilir.
+Gelmiyorsa: Kullanıcılar sayfasında "Bildirim e-postan" dolu ve "Yeni kayıtlar için bana bildirim gönder" işaretli mi, Ayarlar'daki **Test
+e-postası gönder** geliyor mu ve **Son gönderimler** listesinde gönderim "gönderildi" mi diye bakın; geldiyse spam
+klasörünü kontrol edin.
+
+**E-posta tasarımı (v0.33):** Bütün e-postalar aynı şablonu kullanır (`server/api/lib/messages.php`): gri zeminde
+üstte logo ve KUROZEN GEAR yazısı, altında yuvarlak köşeli beyaz kart (gerekirse küçük üst başlık, başlık, metin, bilgi
+satırları ve tek bir siyah düğme; altında "Düğme açılmazsa" bağlantısı), kartın altında ortalı altbilgi. Logo kendi koyu
+karosuyla tek bir görseldir (`public/brand/mail-logo.png`): Gmail'in karanlık modu e-postanın renklerini ters çevirir
+ama görselleri çevirmez, eski koyu şeritteki beyaz logo bu yüzden kayboluyordu; karo hem açık hem karanlık modda
+görünür (eski `mail-mark.png` önceden gönderilmiş e-postalar için yerinde kalır).
+
+**Bildirimdeki önizleme:** Her e-postanın kısa bir önizleme satırı vardır, arkasından görünmez boşluk gelir; telefon
+bildiriminde ve gelen kutusunda konu altında yalnızca bu satır görünür, logo yazısı ve başlık tekrar etmez. Giriş,
+kayıt ve hesap silme kodu konu satırında yazar: "Giriş kodun: 123456", önizlemede "10 dakika geçerli. Kodu kimseyle
+paylaşma." İlanla ilgili e-postalarda (ilgi, görme zamanı, fiyat düştü, satıldı,
 yeniden satışta, parça bulundu) ilanın kartı görünür: ilk herkese açık fotoğrafı, başlığı, fiyatı (düştüyse eski fiyat
 çizili) ve Satıldı / Rezerve rozeti. Sistem önerisi e-postasında önerilen ilanlar küçük fotoğraflı satırlar olarak
 listelenir. Fotoğraflar `/api/?r=photos/card&id=…` adresinden 640x480 JPEG olarak kırpılıp önbelleğe alınır

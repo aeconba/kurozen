@@ -95,9 +95,9 @@ function mail_html(array $mail, string $footer = '', ?string $unsubscribe = null
     $e = 'mail_escape';
     $body = '';
     if (($mail['eyebrow'] ?? '') !== '') {
-        $body .= '<p style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#71717a">' . $e($mail['eyebrow']) . '</p>';
+        $body .= '<p style="margin:0 0 12px;font-size:11px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:#a1a1aa">' . $e($mail['eyebrow']) . '</p>';
     }
-    $body .= '<h1 style="margin:0 0 18px;font-family:' . MAIL_DISPLAY_FONT . ';font-size:24px;line-height:1.25;font-weight:800;color:#0a0a0b;letter-spacing:-0.4px">' . $e((string) $mail['title']) . '</h1>';
+    $body .= '<h1 style="margin:0 0 16px;font-family:' . MAIL_DISPLAY_FONT . ';font-size:26px;line-height:1.25;font-weight:800;color:#0a0a0b;letter-spacing:-0.4px">' . $e((string) $mail['title']) . '</h1>';
     foreach ($mail['paragraphs'] ?? [] as $paragraph) {
         $html = nl2br($e((string) $paragraph), false);
         $html = preg_replace('~(https://[^\s<]+)~', '<a href="$1" style="color:#0a0a0b;text-decoration:underline">$1</a>', $html) ?? $html;
@@ -138,22 +138,40 @@ function mail_html(array $mail, string $footer = '', ?string $unsubscribe = null
     if ($unsubscribe !== null) {
         $foot .= ($foot === '' ? '' : '<br>') . 'Bu bildirimleri almak istemiyorsan <a href="' . $e($unsubscribe) . '" style="color:#71717a;text-decoration:underline">bildirimleri durdur</a>.';
     }
-    $logo = $e(panel_url('/brand/mail-mark.png'));
+    // The mark sits on its own dark tile: Gmail's dark mode flips the mail's colours but never an image's, so a
+    // white mark on a dark band vanished when the band turned light. The tile reads on light and dark alike.
+    $logo = $e(panel_url('/brand/mail-logo.png'));
     $site = $e(panel_url('/'));
-    $preheader = $e((string) ($mail['preheader'] ?? ''));
     return '<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . $e((string) $mail['title']) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#f4f4f5;font-family:' . MAIL_FONT . ';color:#18181b;-webkit-text-size-adjust:100%">'
-        . '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">' . $preheader . '</div>'
-        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:32px 12px">'
+        . mail_preheader($mail)
+        . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5"><tr><td align="center" style="padding:28px 12px 36px">'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">'
-        . '<tr><td style="background:#0a0a0b;padding:20px 28px;border-radius:16px 16px 0 0">'
-        . '<a href="' . $site . '" style="text-decoration:none"><img src="' . $logo . '" alt="" width="30" height="24" style="vertical-align:middle;border:0">'
-        . '<span style="vertical-align:middle;margin-left:12px;color:#fafafa;font-family:' . MAIL_DISPLAY_FONT . ';font-size:14px;letter-spacing:4px"><b>KUROZEN</b> GEAR</span></a></td></tr>'
-        . '<tr><td style="background:#ffffff;padding:32px 28px 30px;border-left:1px solid #e4e4e7;border-right:1px solid #e4e4e7">' . $body . '</td></tr>'
-        . '<tr><td style="background:#fafafa;padding:18px 28px 20px;border:1px solid #e4e4e7;border-radius:0 0 16px 16px;font-size:12px;line-height:1.6;color:#71717a">'
+        . '<tr><td style="padding:0 6px 18px">'
+        . '<a href="' . $site . '" style="text-decoration:none"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+        . '<td style="vertical-align:middle"><img src="' . $logo . '" alt="Kurozen Gear" width="40" height="40" style="display:block;width:40px;height:40px;border:0;border-radius:10px"></td>'
+        . '<td style="vertical-align:middle;padding-left:12px;font-family:' . MAIL_DISPLAY_FONT . ';font-size:14px;letter-spacing:4px;color:#0a0a0b;white-space:nowrap"><b>KUROZEN</b> <span style="color:#52525b">GEAR</span></td>'
+        . '</tr></table></a></td></tr>'
+        . '<tr><td style="background:#ffffff;border:1px solid #e4e4e7;border-radius:18px;padding:34px 30px 32px">' . $body . '</td></tr>'
+        . '<tr><td style="padding:20px 10px 0;font-size:12px;line-height:1.6;color:#71717a;text-align:center">'
         . ($foot === '' ? '' : $foot . '<br>') . '<span style="color:#a1a1aa">Kurozen Gear · Antalya · <a href="' . $site . '" style="color:#a1a1aa;text-decoration:none">kurozen.tr</a></span>'
         . '</td></tr></table></td></tr></table></body></html>';
+}
+
+/**
+ * The line inbox lists and phone notifications show under the subject. Mail apps keep reading the body after it,
+ * so it is followed by invisible spacing: otherwise the logo text, the label and the title repeat in the preview.
+ */
+function mail_preheader(array $mail): string
+{
+    $text = trim((string) ($mail['preheader'] ?? ''));
+    if ($text === '') {
+        $text = trim((string) ($mail['paragraphs'][0] ?? $mail['title'] ?? ''));
+    }
+    $text = mb_strimwidth(preg_replace('/\s+/u', ' ', $text) ?? $text, 0, 140, '…');
+    return '<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">'
+        . mail_escape($text) . str_repeat('&#847;&zwnj;&nbsp;', 90) . '</div>';
 }
 
 /** The same mail as plain text, for mail apps that show no HTML. */
@@ -208,14 +226,15 @@ function verification_message(string $url): array
 /** @param 'register'|'login'|'delete' $purpose */
 function account_code_message(string $code, string $purpose, int $minutes): array
 {
-    [$word, $title, $paragraph, $subject, $last] = match ($purpose) {
-        'register' => ['Kayıt kodun: ', 'Kayıt kodun', 'Kurozen Gear hesabını açmak için bu kodu kayıt sayfasına yaz.', 'Kurozen Gear kayıt kodun', 'İstemediysen bu e-postayı yok say.'],
-        'delete' => ['Hesap silme kodun: ', 'Hesap silme kodun', 'Kurozen Gear hesabını kalıcı olarak silmek için bu kodu Hesabım sayfasındaki silme penceresine yaz. Silinen hesap geri getirilemez.', 'Kurozen Gear hesap silme kodun', 'Bu kodu sen istemediysen hesabın güvende; kimseyle paylaşma.'],
-        default => ['Giriş kodun: ', 'Giriş kodun', 'Kurozen Gear hesabına giriş yapmak için bu kodu giriş sayfasına yaz.', 'Kurozen Gear giriş kodun', 'İstemediysen bu e-postayı yok say.'],
+    [$title, $paragraph, $last] = match ($purpose) {
+        'register' => ['Kayıt kodun', 'Kurozen Gear hesabını açmak için bu kodu kayıt sayfasına yaz.', 'İstemediysen bu e-postayı yok say.'],
+        'delete' => ['Hesap silme kodun', 'Kurozen Gear hesabını kalıcı olarak silmek için bu kodu Hesabım sayfasındaki silme penceresine yaz. Silinen hesap geri getirilemez.', 'Bu kodu sen istemediysen hesabın güvende; kimseyle paylaşma.'],
+        default => ['Giriş kodun', 'Kurozen Gear hesabına giriş yapmak için bu kodu giriş sayfasına yaz.', 'İstemediysen bu e-postayı yok say.'],
     };
+    // The notification reads "Kurozen Gear · Giriş kodun: 123456 · 10 dakika geçerli…", nothing repeated.
+    $subject = "$title: $code";
     $mail = [
-        'preheader' => $word . $code,
-        'eyebrow' => $purpose === 'delete' ? 'Hesap' : ($purpose === 'register' ? 'Kayıt' : 'Giriş'),
+        'preheader' => "$minutes dakika geçerli. Kodu kimseyle paylaşma.",
         'title' => $title,
         'paragraphs' => [$paragraph],
         'code' => $code,
@@ -322,7 +341,7 @@ function event_message(string $event, array $vars): array
             [['İlan sayısı', (string) $bundleCount], ['Ayrı ayrı toplam', $price]], 'İlgilendiğim ilanlar',
         ] : [
             "Kurozen Gear: \"$listing\" ilanıyla ilgilendiğini aldık. Seninle iletişime geçeceğiz.",
-            "İlgini aldık: $listing", 'İlan', 'İlgini aldık',
+            "İlgini aldık: $listing", '', 'İlgini aldık',
             ["\"$listing\" ilanıyla ilgilendiğini aldık. Seninle en kısa sürede iletişime geçeceğiz."],
             [], 'İlanı gör',
         ],
@@ -364,7 +383,7 @@ function event_message(string $event, array $vars): array
         ],
         'listing-available' => [
             "Kurozen Gear: sırada beklediğin \"$listing\" yeniden satışta. $link",
-            "Yeniden satışta: $listing", 'İlan', 'Beklediğin ilan yeniden satışta',
+            "Yeniden satışta: $listing", '', 'Beklediğin ilan yeniden satışta',
             ["Rezerveyken ilgilendiğin \"$listing\" ilanı yeniden satışa çıktı."],
             [], 'İlanı gör',
         ],
@@ -404,6 +423,31 @@ function event_message(string $event, array $vars): array
         ] : [
             "Kurozen Gear: \"$listing\" ilanına ilgi var. $link", "İlana ilgi: $listing", 'Yönetim', 'İlana ilgi var',
             ["\"$listing\" ilanıyla ilgilenen biri var. İletişim bilgileri panelde."], [], 'Panelde aç',
+        ],
+        // Admin mails name no customer: who it was is in the panel, behind the sign-in.
+        'admin-new-customer' => [
+            "Kurozen Gear: Sitede yeni bir üye kaydı var. $link", 'Yeni üye kaydı', 'Yönetim', 'Yeni üye kaydı',
+            ['Sitede yeni bir müşteri hesabı açıldı. Ayrıntılar panelin Müşteriler sayfasında.'], [], 'Panelde aç',
+        ],
+        'admin-new-alert' => [
+            "Kurozen Gear: \"$listing\" ilanına fiyat alarmı kuruldu. $link", "Fiyat alarmı: $listing", 'Yönetim', 'Fiyat alarmı kuruldu',
+            ["Biri \"$listing\" ilanının fiyatını takip etmeye başladı. Fiyat düşerse ona haber gidecek."], [], 'Panelde aç',
+        ],
+        'admin-request-withdrawn' => [
+            "Kurozen Gear: \"$part\" parça talebi geri çekildi. $link", "Talep geri çekildi: $part", 'Yönetim', 'Parça talebi geri çekildi',
+            ["\"$part\" talebi müşteri tarafından geri çekildi ve listeden kalktı."], [], 'Panelde aç',
+        ],
+        'admin-sale-confirmed' => [
+            "Kurozen Gear: $number satışını alıcı onayladı. $link", "Alıcı satışı onayladı: $number", 'Yönetim', 'Alıcı satışı onayladı',
+            ['Alıcı satış kaydını hesabından onayladı.'], array_values(array_filter([['Satış numarası', $number], $listing === '' ? null : ['Ürün', $listing]])), 'Panelde aç',
+        ],
+        'admin-new-review' => [
+            "Kurozen Gear: Yeni ürün yorumu onay bekliyor. $link", "Yeni yorum: $listing", 'Yönetim', 'Yeni yorum onay bekliyor',
+            ["\"$listing\" için yeni bir yorum geldi. Onaylayınca sitede görünür."], [], 'Panelde aç',
+        ],
+        'admin-customer-deleted' => [
+            "Kurozen Gear: Bir müşteri hesabını sildi. $link", 'Bir müşteri hesabını sildi', 'Yönetim', 'Bir müşteri hesabını sildi',
+            ['Bir müşteri hesabını kalıcı olarak sildi. Teklif, ilgi ve talep kayıtları panelde "Silinmiş müşteri" adıyla kalır.'], [], 'Panelde aç',
         ],
         'admin-new-build' => [
             "Kurozen Gear: Yeni sistem talebi: $budget. $link", "Yeni sistem talebi: $budget", 'Yönetim', 'Yeni sistem talebi',

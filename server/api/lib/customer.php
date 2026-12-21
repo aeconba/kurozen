@@ -176,6 +176,7 @@ function customer_delete(): array
     delete_customer($customer);
     set_customer_cookie('', time() - 3600);
     audit('customer-delete', 'c:' . $customer['id'], 'Müşteri hesabını kendisi sildi');
+    notify_event('admin-customer-deleted', 'customer:' . $customer['id'], [], ['link' => panel_url('/yonetim/musteriler/')]);
     return ['result' => 'deleted'];
 }
 
@@ -286,6 +287,7 @@ function customer_verify(): array
         }
         $row = $check['row'];
         $customer = customer_by_email($email);
+        $created = false;
         if ($customer === null && $row['purpose'] === 'register') {
             $payload = json_decode((string) $row['payload'], true);
             // The number may have been banned after this code was mailed.
@@ -294,6 +296,7 @@ function customer_verify(): array
                 ->execute([$email, (string) ($payload['name'] ?? ''), (string) ($payload['phone'] ?? ''), now_utc()]);
             $customer = customer_by_email($email);
             adopt_confirmed_records($customer);
+            $created = true;
         }
         if ($customer === null) {
             $pdo->commit();
@@ -307,6 +310,9 @@ function customer_verify(): array
         throw $error;
     }
     start_customer_session((int) $customer['id']);
+    if ($created) {
+        notify_event('admin-new-customer', 'customer:' . $customer['id'], [], ['link' => panel_url('/yonetim/musteriler/')]);
+    }
     return ['result' => 'ok', 'customer' => customer_out($customer)];
 }
 

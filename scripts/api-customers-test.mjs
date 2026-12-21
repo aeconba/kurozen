@@ -74,7 +74,9 @@ await fetch(`${BASE}/setup.php`, {
 });
 const ali = browser();
 await ali.call("auth/login", { body: { username: "alierenconba", password: "GeciciSifre-123" } });
+const ADMIN_MAIL = "yonetici@ornek.com";
 await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
+await ali.call("auth/profile", { body: { email: ADMIN_MAIL, notify: true } });
 await ali.call("admin/mail-switch", { body: { on: true } });
 
 const sync = async (kind, id, data) => {
@@ -125,7 +127,7 @@ const GONE = "silinecek@ornek.com";
   const mail = lastTo(GONE);
   check(
     "silme kodu e-postayla gider",
-    sent.status === 200 && sent.data?.status === "sent" && Boolean(mail) && decodeSubject(mail.data) === "Kurozen Gear hesap silme kodun",
+    sent.status === 200 && sent.data?.status === "sent" && Boolean(mail) && /^Hesap silme kodun: \d{6}$/.test(decodeSubject(mail.data)),
     JSON.stringify(sent),
   );
   const deleteCode = codeIn(mail);
@@ -147,6 +149,9 @@ const GONE = "silinecek@ornek.com";
   const done = await who.call("customer/delete", { body: { code } });
   check("doğru kodla hesap silinir", done.status === 200 && done.data?.result === "deleted", JSON.stringify(done.data));
   check("silinen hesabın oturumu kapanır", (await who.call("customer/me")).data?.customer === null);
+  await wait(300);
+  const deletedMail = mailsTo(ADMIN_MAIL).find((m) => decodeSubject(m.data) === "Bir müşteri hesabını sildi");
+  check("hesap silme yöneticiye e-postayla bildirilir, müşterinin adresi yazmaz", Boolean(deletedMail) && !decodeParts(deletedMail.data).text.includes(GONE), JSON.stringify(mailsTo(ADMIN_MAIL).map((m) => decodeSubject(m.data))));
 
   const keptOffer = await stored("offers", offer.offer.id);
   check("teklif işlem geçmişinde kalır, telefonu silinir", keptOffer?.ownerPhone === "", JSON.stringify(keptOffer?.ownerPhone));

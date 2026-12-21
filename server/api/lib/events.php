@@ -38,6 +38,12 @@ const NOTIFY_EVENTS = [
     'admin-new-interest' => ['Yeni ilgi bildirimi', 'admin', false, true],
     'admin-new-request' => ['Yeni parça talebi', 'admin', false, true],
     'admin-new-build' => ['Yeni sistem talebi', 'admin', false, true],
+    'admin-new-customer' => ['Yeni üye kaydı', 'admin', false, true],
+    'admin-new-alert' => ['Fiyat alarmı kuruldu', 'admin', false, true],
+    'admin-request-withdrawn' => ['Parça talebi geri çekildi', 'admin', false, true],
+    'admin-sale-confirmed' => ['Alıcı satışı onayladı', 'admin', false, true],
+    'admin-new-review' => ['Yeni ürün yorumu', 'admin', false, true],
+    'admin-customer-deleted' => ['Müşteri hesabını sildi', 'admin', false, true],
 ];
 
 /** Offer statuses an admin can move an offer to that the seller hears about. */

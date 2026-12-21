@@ -852,8 +852,10 @@ function requests_withdraw(): array
 {
     $in = input();
     $row = customer_record_access('request', $in['id'] ?? null, $in['key'] ?? null);
+    $part = mb_strimwidth((string) (decode_record($row)['part'] ?? ''), 0, 40, '…');
     db()->prepare('DELETE FROM records WHERE kind = ? AND id = ?')->execute(['request', $row['id']]);
     db()->prepare('DELETE FROM record_keys WHERE kind = ? AND id = ?')->execute(['request', $row['id']]);
+    notify_event('admin-request-withdrawn', 'request:' . $row['id'], [], ['part' => $part, 'link' => panel_url('/yonetim/talepler/')]);
     return ['ok' => true];
 }
 

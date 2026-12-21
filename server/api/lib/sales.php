@@ -254,7 +254,8 @@ function customer_sale_confirm(): array
     try {
         $row = owned_sale(input()['id'] ?? null, true);
         $sale = decode_record($row);
-        if (($sale['confirmedAt'] ?? null) === null) {
+        $confirmed = ($sale['confirmedAt'] ?? null) === null;
+        if ($confirmed) {
             $sale['confirmedAt'] = iso_now();
             write_record('sale', (string) $row['id'], $sale, $row, (string) $row['owner']);
         }
@@ -262,6 +263,13 @@ function customer_sale_confirm(): array
     } catch (Throwable $error) {
         $pdo->rollBack();
         throw $error;
+    }
+    if ($confirmed) {
+        notify_event('admin-sale-confirmed', 'sale:' . $row['id'], [], [
+            'number' => (string) ($sale['number'] ?? ''),
+            'listingTitle' => (string) ($sale['listingTitle'] ?? ''),
+            'link' => panel_url('/yonetim/satis/'),
+        ]);
     }
     return ['purchase' => purchase_view($sale)];
 }

@@ -69,6 +69,7 @@ function customer_review(): array
         $pdo->rollBack();
         throw $error;
     }
+    notify_event('admin-new-review', 'review:' . $id, [], ['listingTitle' => $review['listingTitle'], 'link' => panel_url('/yonetim/yorumlar/')]);
     return ['review' => customer_review_view($review)];
 }
 

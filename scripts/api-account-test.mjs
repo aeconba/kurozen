@@ -99,7 +99,7 @@ const ayse = browser();
   const mail = lastTo(EMAIL);
   check(
     "kayıt kodu e-postayla gider",
-    started.status === 200 && started.data?.status === "sent" && started.data?.expiresIn > 0 && Boolean(mail) && decodeSubject(mail.data) === "Kurozen Gear kayıt kodun",
+    started.status === 200 && started.data?.status === "sent" && started.data?.expiresIn > 0 && Boolean(mail) && /^Kayıt kodun: \d{6}$/.test(decodeSubject(mail.data)),
     JSON.stringify(started),
   );
   const html = mail ? decodeParts(mail.data).html : "";
@@ -118,6 +118,8 @@ const ayse = browser();
     ok.data?.result === "ok" && ok.data?.customer?.email === EMAIL && ok.data?.customer?.name === "Ayşe Yılmaz" && ok.data?.customer?.phone === "5321112233",
     JSON.stringify(ok.data),
   );
+  await wait(300);
+  check("yeni üye kaydı yöneticiye e-postayla bildirilir", subjectsTo(ADMIN).includes("Yeni üye kaydı"), JSON.stringify(subjectsTo(ADMIN)));
   const me = (await ayse.call("customer/me")).data?.customer;
   check("oturum çerezle sürer", me?.email === EMAIL && me?.notify === true, JSON.stringify(me));
   check("kod ikinci kez kullanılamaz", (await browser().call("customer/verify", { body: { email: EMAIL, code } })).data?.result === "none");
@@ -129,7 +131,7 @@ const ayse = browser();
   const again = await register(other, { name: "Kötü Niyet", phone: "05559998877" });
   await wait(200);
   const mail = lastTo(EMAIL);
-  check("aynı adresle yeniden kayıt aynı yanıtı verir, giriş kodu gider", again.status === 200 && again.data?.status === "sent" && decodeSubject(mail.data) === "Kurozen Gear giriş kodun");
+  check("aynı adresle yeniden kayıt aynı yanıtı verir, giriş kodu gider", again.status === 200 && again.data?.status === "sent" && /^Giriş kodun: \d{6}$/.test(decodeSubject(mail.data)));
   const ok = await other.call("customer/verify", { body: { email: EMAIL, code: codeIn(mail) } });
   check("var olan hesabın adı ve numarası değişmez", ok.data?.customer?.name === "Ayşe Yılmaz" && ok.data?.customer?.phone === "5321112233", JSON.stringify(ok.data));
   await other.call("customer/logout", { body: {} });
@@ -163,7 +165,7 @@ const ayse = browser();
   const login = await tablet.call("customer/login", { body: { email: EMAIL } });
   await wait(200);
   const mail = lastTo(EMAIL);
-  check("kayıtlı adrese giriş kodu gider", login.status === 200 && decodeSubject(mail.data) === "Kurozen Gear giriş kodun");
+  check("kayıtlı adrese giriş kodu gider", login.status === 200 && /^Giriş kodun: \d{6}$/.test(decodeSubject(mail.data)));
   for (let i = 0; i < 4; i += 1) await tablet.call("customer/verify", { body: { email: EMAIL, code: codeIn(mail) === "999999" ? "888888" : "999999" } });
   const locked = await tablet.call("customer/verify", { body: { email: EMAIL, code: "999990" === codeIn(mail) ? "999991" : "999990" } });
   check("5 yanlış denemede kod iptal edilir", locked.data?.result === "locked", JSON.stringify(locked.data));
@@ -262,8 +264,14 @@ const n = offer.offer.number;
   const found = await ali.call("admin/request-notify", { body: { requestId: request.request.id, listingId: listing.id } });
   check("parça bulundu yöneticiden gönderilir", found.status === 200 && found.data?.sent?.mail === 1, JSON.stringify(found.data));
   expect("part-found", EMAIL, "Aradığın parça için ilan yayında: RTX 3070");
+  const withdrawn = await ayse.call("requests/withdraw", { body: { id: request.request.id, key: request.key } });
+  await wait(300);
+  check("müşteri talebini geri çeker", withdrawn.status === 200, JSON.stringify(withdrawn.data));
+  expect("admin-request-withdrawn", ADMIN, "Talep geri çekildi: RTX 3070");
 
   const alert = await ayse.call("alerts/create", { body: { listingId: listing.id } });
+  await wait(300);
+  expect("admin-new-alert", ADMIN, "Fiyat alarmı: RTX 3070 8 GB");
   check("girişli müşteri e-posta yazmadan alarm kurar", alert.status === 200 && alert.data?.channel === "mail" && alert.data?.email?.status === "account", JSON.stringify(alert.data));
   const alerts = (await ayse.call("alerts/mine", { body: { items: [] } })).data?.alerts ?? [];
   check("alarm anahtarsız da hesapta görünür", alerts.some((a) => a.id === alert.data?.alert?.id));

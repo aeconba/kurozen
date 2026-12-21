@@ -779,7 +779,9 @@ await step("Instagram Stüdyosu: hikâye, gönderi, teknik şablon, kaydırmalı
   await studio.getByRole("group", { name: "Şablon" }).getByRole("button", { name: "Teknik" }).click();
   const text = await studio.getByLabel("Açıklama ve etiketler").inputValue();
   if (!text.includes("#kurozengear") || !text.includes("Antalya · elden teslim") || /rule the dark/i.test(text)) throw new Error("açıklama metni hatalı");
-  const [download] = await Promise.all([page.waitForEvent("download"), studio.getByRole("link", { name: "Görseli İndir" }).click()]);
+  const downloadLink = studio.getByRole("link", { name: "Görseli İndir" });
+  await page.waitForFunction((el) => el?.getAttribute("download")?.endsWith("-hikaye-teknik.png"), await downloadLink.elementHandle(), { timeout: 15000 });
+  const [download] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
   if (!download.suggestedFilename().endsWith("-hikaye-teknik.png")) throw new Error(`dosya adı: ${download.suggestedFilename()}`);
   await studio.getByRole("button", { name: "Kaydırmalı Gönderi" }).click();
   const slides = studio.getByRole("list", { name: "Slaytlar" }).getByRole("img");

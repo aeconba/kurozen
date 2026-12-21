@@ -225,6 +225,11 @@ function alerts_create(): array
         $id = random_id('alarm');
         db()->prepare('INSERT INTO price_alerts (id, listing_id, phone, customer_id, key_hash, baseline, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)')
             ->execute([$id, $listingId, $customer['id'] ?? null, hash('sha256', $key), $baseline, now_utc()]);
+        notify_event('admin-new-alert', "alert:$id", [], [
+            'listingTitle' => (string) ($listing['title'] ?? ''),
+            'listing' => mail_listing_card($listing),
+            'link' => panel_url('/yonetim/ilanlar/'),
+        ]);
     }
     return [
         'alert' => ['id' => $id, 'listingId' => $listingId, 'baseline' => $baseline],

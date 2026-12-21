@@ -22,6 +22,8 @@ type Save = (body: Record<string, unknown>) => Promise<SettingsResponse>;
 /** Older log entries were written under these names before the notification centre. */
 const extraPurposes: Record<string, string> = {
   login: "Giriş kodu",
+  "account-code": "Hesap kodu (giriş / kayıt / silme)",
+  "account-none": "Hesapsız adrese giriş denemesi",
   "email-verify": "E-posta doğrulama",
   "mail-test": "Test e-postası",
   "offer-status": "Teklif durumu",

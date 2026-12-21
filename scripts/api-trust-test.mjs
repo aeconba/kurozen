@@ -75,7 +75,10 @@ await fetch(`${BASE}/setup.php`, {
 });
 const ali = browser();
 await ali.call("auth/login", { body: { username: "alierenconba", password: "GeciciSifre-123" } });
+const ADMIN_MAIL = "yonetici@ornek.com";
+const adminSubjects = () => mailsTo(ADMIN_MAIL).map((m) => decodeSubject(m.data));
 await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
+await ali.call("auth/profile", { body: { email: ADMIN_MAIL, notify: true } });
 await ali.call("admin/mail-switch", { body: { on: true } });
 
 const sync = async (kind, id, data) => {
@@ -192,6 +195,11 @@ check("başkası satın alınanı görmez", ((await stranger.call("customer/reco
 check("başkası tutanağı onaylayamaz", (await stranger.call("customer/sale/confirm", { body: { id: saleId } })).status === 404);
 const confirmed = await buyer.call("customer/sale/confirm", { body: { id: saleId } });
 check("alıcı teslimi onaylar", confirmed.status === 200 && typeof confirmed.data?.purchase?.confirmedAt === "string", JSON.stringify(confirmed.data));
+await wait(300);
+check("alıcı onayı yöneticiye e-postayla bildirilir", adminSubjects().some((s) => s.startsWith("Alıcı satışı onayladı:")), JSON.stringify(adminSubjects()));
+await buyer.call("customer/sale/confirm", { body: { id: saleId } });
+await wait(300);
+check("ikinci onay yöneticiye tekrar e-posta göndermez", adminSubjects().filter((s) => s.startsWith("Alıcı satışı onayladı:")).length === 1);
 await ali.call("admin/sale", { body: saleBody({ price: 14200 }) });
 check("yönetici güncellemesi alıcı onayını silmez", typeof (await ali.call("admin/sale&listingId=r1")).data?.sale?.confirmedAt === "string");
 await sync("listing", "r8", listingBase("r8", { status: "satildi", soldAt: new Date().toISOString() }));
@@ -281,6 +289,8 @@ check("puan 1-5 dışında reddedilir", (await buyer.call("customer/review", { b
 check("çok kısa yorum reddedilir", (await buyer.call("customer/review", { body: review({ text: "iyi" }) })).status === 422);
 const written = await buyer.call("customer/review", { body: review() });
 check("alıcı yorum yazar, onay bekler", written.status === 200 && written.data?.review?.status === "bekliyor", JSON.stringify(written.data));
+await wait(300);
+check("yeni yorum yöneticiye e-postayla bildirilir", adminSubjects().includes("Yeni yorum: Test r1"), JSON.stringify(adminSubjects()));
 check("satış başına tek yorum", (await buyer.call("customer/review", { body: review({ rating: 4 }) })).status === 409);
 check("yayımlanmamış yorum görünmez", (await anon.call("reviews/public")).data?.reviews?.length === 0 && (await anon.call("reviews/public")).data?.average === null);
 check("yorum Satın aldıklarım'da görünür", (await buyer.call("customer/records", { body: {} })).data?.purchases?.find((p) => p.id === saleId)?.review?.rating === 5);
