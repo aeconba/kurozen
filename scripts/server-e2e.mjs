@@ -98,7 +98,8 @@ const imagesLoaded = (page, scope) =>
     .locator(scope)
     .locator("img")
     .evaluateAll((images) => {
-      const shown = images.filter((img) => img.getClientRects().length > 0);
+      // Chromium keeps boxes for the content of a closed <details>, but lazy images there never load: not shown.
+      const shown = images.filter((img) => img.getClientRects().length > 0 && !img.closest("details:not([open])"));
       return shown.length > 0 && shown.every((img) => img.complete && img.naturalWidth > 0);
     });
 
@@ -261,7 +262,7 @@ await step("Paylaşım önizlemesi: ilan bağlantısında başlık, fiyat ve ban
   if (!unknown.includes("og-image.png") || unknown.includes(LISTING)) throw new Error("bilinmeyen ilan genel önizlemeyi göstermeli");
 });
 
-await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görür, ilgisini bildirir", async () => {
+await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görür; ilgi ve favori için giriş istenir", async () => {
   const { page, go } = visitor;
   await go("/ilanlar/");
   await visible(page.getByText("1 ilan", { exact: true }));
@@ -275,6 +276,11 @@ await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görü
   await report.locator("summary").click();
   await visible(report.locator("li", { hasText: "Ekran kartı stres testi" }).getByText("En yüksek 71 °C"));
   await visible(report.locator("li", { hasText: "4K video oynatma" }).getByText("Hafif fan sesi var"));
+  // The test screens load lazily: brought into view first, then given a moment to arrive.
+  await report.locator("img").first().scrollIntoViewIfNeeded();
+  await page
+    .waitForFunction(() => [...document.querySelectorAll("details[data-fold='kontrol-raporu'] img")].every((img) => img.complete && img.naturalWidth > 0), null, { timeout: 8000 })
+    .catch(() => undefined);
   if (!(await imagesLoaded(page, "details[data-fold='kontrol-raporu']"))) throw new Error("test ekranı yüklenmedi");
   const passport = page.locator("details[data-fold='cihaz-gecmisi']");
   await passport.locator("summary").click();
@@ -290,15 +296,20 @@ await step("Başka bir tarayıcıdaki ziyaretçi ilanı ve fotoğrafını görü
   await shotBoth(page, "rapor-sayfasi");
   await page.goBack();
   await page.waitForURL(/\/ilan\/\?id=/);
+  // Interest and favourites are for members: signed out, both ask for sign-in and come back to the listing after.
   await page.getByRole("button", { name: "İlgileniyorum" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Adın").fill("Ziyaretçi Kişi");
-  await dialog.getByLabel("Cep telefonu").fill("0533 222 33 44");
-  await dialog.getByRole("checkbox").check();
-  await dialog.getByRole("button", { name: "İlgimi bildir" }).click();
-  await visible(dialog.getByText("İlgin iletildi"));
-  if (await dialog.getByText("Demo sürüm").count()) throw new Error("demo uyarısı görünüyor");
-  await dialog.getByRole("button", { name: "Tamam" }).click();
+  await visible(dialog.getByText("İlgini bildirmek için giriş yap."));
+  if (await dialog.getByLabel("Adın").count()) throw new Error("girişsiz ziyaretçiye ilgi formu açıldı");
+  const back = decodeURIComponent((await dialog.getByRole("link", { name: "Giriş yap" }).getAttribute("href"))?.split("sonra=")[1] ?? "");
+  if (!back.startsWith("/ilan/?id=")) throw new Error(`girişten sonra ilana dönülmüyor: ${back}`);
+  await shotBoth(page, "ilgi-giris-iste", dialog);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Favorilere ekle", exact: true }).click();
+  const favorite = page.getByRole("dialog", { name: "Favorilere Ekle" });
+  await visible(favorite.getByRole("link", { name: "Kayıt ol" }));
+  await page.keyboard.press("Escape");
+  await visible(page.getByRole("button", { name: "Favorilere ekle", exact: true }));
 });
 
 await step("Satıcı: kayıt sayfasında ad, e-posta, telefonla hesap açar; kod e-postayla gelir", async () => {
@@ -404,8 +415,6 @@ await step("Hesapsız tarayıcıda teklif açılmaz", async () => {
 await step("İkinci yönetici aynı verileri görür (veriler sunucuda)", async () => {
   const second = await open();
   await adminLogin(second, "atakananilates", "Gecici-Sifre-2", "Atakan-Kalici-Sifre-1");
-  await second.go("/yonetim/ilgi/");
-  await visible(second.page.getByText("Ziyaretçi Kişi"));
   await second.go("/yonetim/teklifler/");
   await visible(second.page.getByRole("link", { name: new RegExp(TITLE) }));
   await second.go("/yonetim/ilanlar/");
@@ -589,15 +598,20 @@ await step("Görme zamanı: ziyaretçi seçer, yönetici onaylar, Hesabım'da g�
   await shotBoth(page, "hesabim-ilgilerim", section);
 
   // "Görmeye Gel" on the listing page: the same form, with the viewing times asked for from the start.
-  await visitor.go(`/ilan/?id=${listingId}`);
-  await visitor.page.getByRole("button", { name: "Görmeye Gel" }).click();
-  const visitDialog = visitor.page.getByRole("dialog", { name: "Görmeye Gel" });
+  await go(`/ilan/?id=${listingId}`);
+  await page.getByRole("button", { name: "Görmeye Gel" }).click();
+  const visitDialog = page.getByRole("dialog", { name: "Görmeye Gel" });
   if (!(await visitDialog.getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked())) throw new Error("Görmeye Gel penceresinde zaman seçimi kapalı");
   await visible(visitDialog.getByRole("checkbox", { name: / · Akşam$/ }));
-  await shotBoth(visitor.page, "gormeye-gel", visitDialog);
+  await shotBoth(page, "gormeye-gel", visitDialog);
   await visitDialog.getByRole("button", { name: "Vazgeç" }).click();
-  await visitor.page.getByRole("button", { name: "İlgileniyorum" }).filter({ visible: true }).first().click();
-  if (await visitor.page.getByRole("dialog").getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked()) throw new Error("İlgileniyorum penceresinde zaman seçimi önceden işaretli");
+  await page.getByRole("button", { name: "İlgileniyorum" }).filter({ visible: true }).first().click();
+  if (await page.getByRole("dialog").getByRole("checkbox", { name: /Görmeye gelmek istiyorum/ }).isChecked()) throw new Error("İlgileniyorum penceresinde zaman seçimi önceden işaretli");
+  await page.keyboard.press("Escape");
+  // Signed out, the same button asks for sign-in.
+  await visitor.go(`/ilan/?id=${listingId}`);
+  await visitor.page.getByRole("button", { name: "Görmeye Gel" }).click();
+  await visible(visitor.page.getByRole("dialog", { name: "Görmeye Gel" }).getByText("Görmeye gelmek için giriş yap."));
   await visitor.page.keyboard.press("Escape");
 });
 
@@ -664,32 +678,34 @@ await step("Birlikte al: üye iki ilanı listeye ekler, tek istek gönderir; pan
 });
 
 let buildLinkPath = "";
-await step("Sistem topla: takip bağlantısı başka cihazda açılır, anahtarsız açılmaz", async () => {
-  const { page, go } = visitor;
+await step("Sistem topla: girişsiz ziyaretçiye giriş istenir; üye talep gönderir, Hesabım'dan açar, başka tarayıcıda açılmaz", async () => {
+  await visitor.go("/sistem-topla/");
+  await visible(visitor.page.getByRole("heading", { name: /sistem talebi göndermek için giriş yap/i }));
+  if (await visitor.page.getByLabel("Bütçen (₺)").count()) throw new Error("girişsiz ziyaretçiye sistem formu açıldı");
+  await shotBoth(visitor.page, "sistem-topla-giris-iste", visitor.page.locator("main"));
+
+  const { page, go } = seller;
   await go("/sistem-topla/");
   await page.getByLabel("Bütçen (₺)").fill("42000");
   await page.getByRole("radio", { name: "Yayın ve içerik üretimi" }).check();
   await page.getByLabel("Adın").fill("Yayıncı Kişi");
-  await page.getByLabel("Cep telefonu").fill("0533 222 33 44");
   await page.getByRole("checkbox", { name: /aydınlatma metnini/ }).check();
   await shotBoth(page, "sistem-topla-form", page.locator("main"));
   await page.getByRole("button", { name: "Talebi gönder" }).click();
   await visible(page.getByRole("heading", { name: "Talebin alındı" }));
   if (await page.getByText("Demo sürüm").count()) throw new Error("demo uyarısı görünüyor");
-  const link = await page.getByLabel("Takip bağlantısı").inputValue();
-  if (!/\/hesabim\/sistem\/\?id=[^&]+&k=/.test(link)) throw new Error(`takip bağlantısı beklenmedik: ${link}`);
-  const other = await open({ width: 390, height: 844 });
-  const target = new URL(link);
+  if (await page.getByLabel("Takip bağlantısı").count()) throw new Error("üyeye anahtarlı takip bağlantısı gösterildi");
+  await page.getByRole("link", { name: "Talebimi gör" }).click();
+  await page.waitForURL(/\/hesabim\/sistem\/\?id=/);
+  const target = new URL(page.url());
   buildLinkPath = `${target.pathname}${target.search}`;
-  await other.go(buildLinkPath);
-  await visible(other.page.getByText("₺42.000"));
-  await visible(other.page.getByText("Önerimizi hazırlıyoruz."));
-  await shotBoth(other.page, "sistem-takip", other.page.locator("main"));
+  await visible(page.getByText("₺42.000"));
+  await visible(page.getByText("Önerimizi hazırlıyoruz."));
+  await shotBoth(page, "sistem-takip", page.locator("main"));
   const stranger = await open();
-  await stranger.go(`${target.pathname}?id=${target.searchParams.get("id")}`);
-  await visible(stranger.page.getByText("Talep bulunamadı"));
-  if (await stranger.page.getByText("₺42.000").count()) throw new Error("anahtarsız talep açıldı");
-  await other.context.close();
+  await stranger.go(buildLinkPath);
+  await stranger.page.waitForLoadState("networkidle");
+  if (await stranger.page.getByText("₺42.000").count()) throw new Error("talep başka tarayıcıda açıldı");
   await stranger.context.close();
   await admin.go("/yonetim/sistem/");
   await visible(admin.page.locator("article", { hasText: "Yayıncı Kişi" }));
@@ -724,8 +740,8 @@ await step("Sistem topla: yönetici öneri yazar, uyumsuzluğu görür; müşter
   await card.getByRole("button", { name: "Öneriyi gönder" }).click();
   await saved(admin.page);
   await visible(card.getByText("Öneri gönderildi"));
-  // The visitor signed out earlier, so the request is opened from its tracking link, on a fresh device.
-  const { page, go, context } = await open({ width: 390, height: 844 });
+  // The member opens the request from Hesabım.
+  const { page, go } = seller;
   await go(buildLinkPath);
   await visible(page.getByText("Yayın için dengeli bir sistem."));
   await visible(page.getByRole("link", { name: picked }));
@@ -734,7 +750,6 @@ await step("Sistem topla: yönetici öneri yazar, uyumsuzluğu görür; müşter
   await visible(shown.getByText(/İşlemci AM4, anakart AM5\./));
   await visible(page.getByRole("link", { name: "Eski sistemini teklif et" }));
   await shotBoth(page, "sistem-oneri", page.locator("main"));
-  await context.close();
 
   const versions = await admin.page.evaluate(() => fetch("/api/?r=admin/snapshot", { headers: { "x-kurozen": "1" } }).then((r) => r.json()).then((data) => data.versions));
   const removed = await sync(compatParts.map((data) => ({ kind: "listing", id: data.id, op: "delete", base: versions[`listing:${data.id}`] })));

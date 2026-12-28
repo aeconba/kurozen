@@ -746,6 +746,7 @@ function offers_decide(): array
 function interests_create(): array
 {
     rate_limit('interest', 20, 86400);
+    require_member('İlgini bildirmek için giriş yap.');
     $in = input();
     turnstile_check();
     $email = normalize_email($in['email'] ?? null);
@@ -811,6 +812,7 @@ function interests_create(): array
 function requests_create(): array
 {
     rate_limit('request', 20, 86400);
+    require_member('Parça talebi göndermek için giriş yap.');
     $in = input();
     $phone = customer_phone($in, '');
     $email = normalize_email($in['email'] ?? null);

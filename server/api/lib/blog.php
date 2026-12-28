@@ -387,16 +387,35 @@ function admin_blog_comment(): array
 
 /* ------------------------------ Ready drafts ------------------------------ */
 
-/** Adds the ready-made guides as drafts, once: the owner reads, edits and publishes them. */
+/** The first four guides came together before v0.34; "blog_seeded" marked them as added. */
+const BLOG_FIRST_DRAFTS = 4;
+
+/**
+ * Adds the ready-made guides as drafts, each one once (by its address): a draft the owner deleted does not come back,
+ * and guides added in a later version still arrive. The owner reads, edits and publishes them; none goes out by itself.
+ */
 function blog_seed_drafts(): void
 {
-    if (setting('blog_seeded') !== null) {
+    $drafts = blog_ready_drafts();
+    $stored = setting('blog_seeded_slugs');
+    $done = $stored === null ? null : json_decode($stored, true);
+    if (!is_array($done)) {
+        $done = setting('blog_seeded') !== null ? array_column(array_slice($drafts, 0, BLOG_FIRST_DRAFTS), 'slug') : [];
+    }
+    $todo = array_values(array_filter($drafts, static fn (array $draft): bool => !in_array($draft['slug'], $done, true)));
+    if ($todo === [] && $stored !== null) {
         return;
     }
-    $pdo = db();
-    $pdo->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')->execute(['blog_seeded', iso_now()]);
+    // Noted before writing, so two panel tabs opening at once cannot add the same guide twice.
+    $done = array_values(array_unique(array_merge($done, array_column($todo, 'slug'))));
+    db()->prepare('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)')
+        ->execute(['blog_seeded_slugs', json_encode($done)]);
+    $taken = array_map(static fn (array $post): string => (string) ($post['slug'] ?? ''), blog_all_posts());
     $now = iso_now();
-    foreach (blog_ready_drafts() as $draft) {
+    foreach ($todo as $draft) {
+        if (in_array($draft['slug'], $taken, true)) {
+            continue; // The owner already has a post at this address.
+        }
         $id = random_id('post');
         write_record('post', $id, $draft + [
             'id' => $id, 'cover' => null, 'status' => 'taslak', 'createdAt' => $now, 'updatedAt' => $now,
@@ -534,6 +553,226 @@ Oyunda her kare için işlemci hazırlık yapar, ekran kartı da görüntüyü �
 ## Dengeli sistem
 
 Mükemmel denge yoktur; amaç, kullanım şekline göre hiçbir parçanın ciddi şekilde boşa harcanmamasıdır. Hangi parçanın sistemine uyacağından emin değilsen bize yaz: [İletişim](/iletisim/).
+MD,
+        ],
+        [
+            'slug' => 'ram-kutusundaki-hizda-calisiyor-mu-xmp-expo',
+            'title' => "RAM'in Kutusundaki Hızda Çalışıyor mu? XMP ve EXPO Ayarı",
+            'category' => 'donanim',
+            'excerpt' => "Yeni aldığın RAM büyük ihtimalle daha düşük bir hızda çalışıyor. XMP ve EXPO nedir, nasıl açılır, çalıştığı nasıl anlaşılır?",
+            'body' => <<<'MD'
+Kutusunda 3200 MHz ya da 6000 MHz yazan bir RAM aldın, taktın, bilgisayar açıldı. Büyük ihtimalle RAM şu an o hızda **çalışmıyor**. Bunun nedeni bir arıza değil, anakartların varsayılan ayarı.
+
+## Neden düşük hızda başlar?
+
+Anakartlar RAM'i ilk açılışta herkesin desteklediği standart, güvenli bir hızda çalıştırır. Bu hız genelde kutudaki değerin altındadır; örneğin DDR5 bellekler çoğu anakartta önce 4800 MHz civarında açılır. Kutudaki yüksek hız ise RAM'in içine kayıtlı bir **profil** olarak bekler ve senin açmanı ister.
+
+## XMP ve EXPO nedir?
+
+- **XMP:** Intel'in bellek profili. Intel anakartlarda ve birçok AMD anakartta bulunur.
+- **EXPO:** AMD'nin DDR5 için bellek profili.
+- Bazı üreticiler aynı ayara kendi adını verir: **DOCP**, **A-XMP** ya da **EOCP** gibi.
+
+Hepsi aynı işi yapar: RAM'i kutuda yazan hıza ve gecikme değerlerine ayarlar.
+
+## Nasıl açılır?
+
+1. Bilgisayar açılırken **DEL** (bazı anakartlarda **F2**) tuşuna basarak BIOS'a gir.
+2. Ana ekranda ya da bellek / hız aşırtma (OC) menüsünde **XMP**, **EXPO** veya **DOCP** ayarını bul.
+3. Ayarı aç, varsa **Profil 1**'i seç.
+4. **F10** ile kaydedip çık.
+
+## Çalıştığını nasıl anlarım?
+
+Windows'ta **Görev Yöneticisi › Performans › Bellek** ekranında **Hız** satırına bak. Kutudaki değeri görüyorsan tamamdır. Windows 11 bu değeri MT/s olarak gösterebilir; 6000 MT/s, kutudaki "6000 MHz" ile aynı anlama gelir.
+
+Küçük bir not: CPU-Z gibi programlar hızı yarısı olarak gösterir (6000 yerine 3000 MHz). Bu normaldir, DDR bellek her döngüde iki kez veri taşır.
+
+## Dikkat edilmesi gerekenler
+
+- Profil açıldıktan sonra bilgisayar açılmıyor ya da oyunda kapanıyorsa BIOS'u varsayılana döndür ve bir alt profili dene. Anakartın ve işlemcinin desteklediği en yüksek bellek hızı da sınır olabilir.
+- Farklı setlerden RAM'leri karıştırdıysan profil sorunsuz çalışmayabilir. En sağlıklısı aynı setten iki modüldür.
+
+Tek bir ayar ama özellikle işlemciye yük bindiren oyunlarda fark yaratabilir. RAM arıyorsan [RAM ilanlarına göz at](/ilanlar/?kategori=ram).
+MD,
+        ],
+        [
+            'slug' => 'tek-ram-mi-cift-ram-mi-cift-kanal-nedir',
+            'title' => 'Tek RAM mi, Çift RAM mi? Çift Kanal Nedir?',
+            'category' => 'donanim',
+            'excerpt' => '1×16 GB ile 2×8 GB aynı kapasite ama aynı performans değil. Çift kanal nedir, RAM hangi yuvalara takılır?',
+            'body' => <<<'MD'
+Tek bir 16 GB RAM mi almalı, yoksa iki tane 8 GB mı? Kapasite aynı ama performans aynı değil. Farkı yaratan şeyin adı **çift kanal**.
+
+## Kanal ne demek?
+
+İşlemci RAM'le **bellek kanalları** üzerinden konuşur. Masaüstü işlemcilerin çoğunda iki kanal vardır.
+
+- **Tek RAM takarsan** yalnızca bir kanal çalışır.
+- **İki RAM'i doğru yuvalara takarsan** iki kanal birlikte çalışır ve işlemciyle RAM arasındaki veri taşıma kapasitesi (bant genişliği) iki katına çıkar.
+
+## Fark nerede hissedilir?
+
+- **Oyunlarda:** Özellikle işlemciye yük bindiren oyunlarda FPS ve akıcılık artabilir.
+- **Dahili grafikte:** İşlemcinin içindeki grafik birimi, ekran belleği olarak sistem RAM'ini kullanır. Bu yüzden ekran kartı olmayan sistemlerde çift kanalın etkisi çok daha büyüktür.
+
+## Hangi yuvalara takılır?
+
+İki RAM'i yan yana takma. Dört yuvalı anakartların çoğunda doğru yuvalar, işlemciden sayınca **2. ve 4. yuvalardır** (çoğunlukla A2 ve B2 olarak yazılır). Kesin bilgi anakartın kılavuzunda bulunur; yuvaların yanında da genelde küçük bir yazı olur.
+
+## Çalıştığını nasıl anlarım?
+
+Ücretsiz **CPU-Z** programının **Memory** sekmesinde **Channel #** satırına bak: DDR4'te **Dual**, DDR5'te **4 x 32-bit** yazıyorsa çift kanal açıktır. DDR5'te tek modül **2 x 32-bit** görünür, çünkü her DDR5 modülü kendi içinde iki küçük kanala bölünür.
+
+## Kısacası
+
+Aynı kapasite için iki modüllü bir set almak daha mantıklı. İleride yükseltmeyi düşünüyorsan anakartında dört yuva olup olmadığına da bak. [RAM ilanlarına göz at](/ilanlar/?kategori=ram).
+MD,
+        ],
+        [
+            'slug' => 'fps-ve-hz-farki-nedir',
+            'title' => 'FPS ve Hz Farkı Nedir? Monitörün Gücünü Kullanıyor musun?',
+            'category' => 'rehber',
+            'excerpt' => '200 FPS alıp 60 Hz monitörde oynuyorsan ekranda en fazla 60 kare görürsün. FPS ile yenileme hızı nasıl birlikte çalışır?',
+            'body' => <<<'MD'
+Oyunda 200 FPS alıyorsun ama monitörün 60 Hz ise ekranda gördüğün en fazla 60 karedir. İki değer birbirine karıştırılır ama farklı şeyleri ölçer.
+
+## FPS nedir?
+
+**FPS** (saniyedeki kare), bilgisayarının, yani ağırlıklı olarak ekran kartının, saniyede ürettiği görüntü sayısıdır. Oyuna, ayarlara ve donanıma göre sürekli değişir.
+
+## Hz nedir?
+
+**Hz** (yenileme hızı), monitörün ekrandaki görüntüyü saniyede kaç kez yenilediğidir. Monitörün özelliğidir ve sabittir: 60, 144, 165, 240 Hz gibi.
+
+## İkisi nasıl birlikte çalışır?
+
+- **FPS, Hz'den çok yüksekse:** Monitör fazladan üretilen kareleri gösteremez. Bu kareler tamamen boşa gitmez, tepki süresini biraz iyileştirebilir, ama ekranda daha akıcı bir görüntü olarak görünmez.
+- **Hz, FPS'ten çok yüksekse:** 144 Hz monitörün var ama oyun 60 FPS'te dönüyorsa monitörünün gücünü kullanmıyorsun.
+
+En akıcı görüntü için FPS'in yenileme hızına yakın olması gerekir.
+
+## Sık yapılan hata: 144 Hz monitör 60 Hz'de çalışıyor
+
+Yüksek yenileme hızlı monitör aldıysan Windows'un da o hızda çalıştığından emin ol: **Ayarlar › Sistem › Ekran › Gelişmiş ekran › Yenileme hızı**. Ayrıca kablo önemlidir; monitörü **ekran kartına** bağla, yüksek yenileme hızı için DisplayPort ya da monitörün desteklediği HDMI sürümüne uygun bir kablo kullan.
+
+## G-Sync ve FreeSync
+
+FPS iniş çıkış yaptığında ekranda yırtılma görülebilir. Monitörün **G-Sync** ya da **FreeSync** destekliyorsa bu özelliği hem monitörün menüsünden hem de ekran kartı ayarlarından aç. Monitörün yenilemesini o anki FPS'e uydurur ve yırtılmayı azaltır.
+
+Yeni bir monitör ya da ekran kartı bakıyorsan [monitör ilanlarına](/ilanlar/?kategori=monitor) ve [ekran kartı ilanlarına](/ilanlar/?kategori=ekran-karti) göz at.
+MD,
+        ],
+        [
+            'slug' => 'guc-kaynagi-nasil-secilir',
+            'title' => 'Güç Kaynağı Neden Önemli, Nasıl Seçilir?',
+            'category' => 'donanim',
+            'excerpt' => 'Sistemdeki her parçaya elektriği güç kaynağı verir. Seçerken marka, 80 PLUS sertifikası ve watt değerine nasıl bakılır?',
+            'body' => <<<'MD'
+Sistemdeki her parçaya elektriği **güç kaynağı (PSU)** verir. Bu yüzden toplarken tasarruf edilecek en son parça budur.
+
+## Kalitesiz güç kaynağı ne yapar?
+
+- Oyun açıkken bilgisayarın birden kapanmasına ya da yeniden başlamasına yol açabilir.
+- Gerilim dalgalanmaları parçaların ömrünü kısaltabilir.
+- En kötü durumda arıza sırasında diğer parçalara da zarar verebilir.
+
+## Seçerken üç şeye bak
+
+### 1. Bilinen bir marka ve model
+
+Aynı markanın bile farklı kalitede serileri olur. Modeli ve incelemelerini araştır; kısa devre, aşırı akım ve aşırı ısınma gibi korumaları olan modelleri tercih et.
+
+### 2. 80 PLUS sertifikası
+
+80 PLUS, güç kaynağının **verimliliğini** gösterir: duvardan çektiği elektriğin ne kadarını parçalara iletip ne kadarını ısıya çevirdiği. Standart (beyaz) seviyeden başlar, **Bronze, Silver, Gold, Platinum, Titanium** gibi seviyelerle yükselir. Daha verimli güç kaynağı daha az ısınır ve daha az elektrik harcar. Sertifika tek başına kalite garantisi değildir ama iyi bir başlangıç noktasıdır.
+
+### 3. Yeterli watt
+
+Ekran kartı üreticileri, kart için önerdikleri güç kaynağı değerini ürün sayfasında yazar. **Onun altına inme.** İleride daha güçlü bir ekran kartına geçmeyi düşünüyorsan biraz pay bırakmak mantıklıdır.
+
+## Önemli uyarı: modüler kablolar
+
+Modüler güç kaynağı kablolarını **başka bir güç kaynağında kullanma**, aynı markanın farklı modeli olsa bile. Uçlar aynı görünse de güç kaynağı tarafındaki dizilim farklı olabilir ve parçaları yakabilir. Yeni nesil ekran kartlarındaki 12VHPWR / 12V-2x6 gibi konnektörleri de sonuna kadar, tam oturacak şekilde tak.
+
+[Güç kaynağı ilanlarına göz at](/ilanlar/?kategori=guc-kaynagi).
+MD,
+        ],
+        [
+            'slug' => 'hdd-ssd-nvme-farki',
+            'title' => 'HDD, SSD ve NVMe Arasındaki Fark Ne?',
+            'category' => 'donanim',
+            'excerpt' => 'Hard disk, SATA SSD ve NVMe SSD hangi işe yarar? Hız farkları, M.2 karışıklığı ve ikinci el disk alırken kontrol.',
+            'body' => <<<'MD'
+Hard disk, SSD, NVMe... Hepsi veri saklar ama hızları ve kullanım amaçları çok farklı.
+
+## Hard disk (HDD)
+
+İçinde dönen plakalar ve okuyucu kafa olan, mekanik bir teknoloji. **Ucuz ve büyük ama yavaştır.** Fotoğraf, film ve yedek arşivi için hâlâ iyi bir seçenektir. Sarsıntıya karşı hassastır.
+
+## SATA SSD
+
+Hareketli parçası yoktur, veriyi bellek yongalarında saklar. SATA bağlantısının sınırı nedeniyle saniyede yaklaşık **550 MB** okur. Bu, hard diske göre kat kat hızlıdır; Windows'un açılışı ve programların yüklenmesi belirgin şekilde hızlanır.
+
+## NVMe SSD
+
+Anakarttaki **M.2** yuvasına takılır ve doğrudan PCIe hattını kullanır. Nesline göre çok daha hızlıdır:
+
+- PCIe 3.0: saniyede 3500 MB'a kadar
+- PCIe 4.0: saniyede 7000 MB'a kadar
+- PCIe 5.0: daha da yüksek
+
+Anakartın ve işlemcinin desteklediği PCIe nesli, diskin ulaşabileceği hızı belirler.
+
+## Dikkat: M.2 her zaman NVMe demek değil
+
+M.2 bir **yuva biçimidir**, hız değil. Bazı M.2 diskler SATA'dır ve SATA SSD hızında çalışır. Diski almadan önce hem diskin türüne hem de anakartının o yuvada neyi desteklediğine bak. Bazı anakartlarda M.2 yuvası kullanılınca bazı SATA girişleri devre dışı kalır; kılavuzda yazar.
+
+## Oyunlarda ne değişir?
+
+Oyunlar SSD'de çok daha hızlı açılır, yükleme ekranları kısalır. Ama SSD genelde **FPS'i değiştirmez**; FPS'i ekran kartı ve işlemci belirler.
+
+## Önerimiz
+
+Windows ve oyunlar SSD'ye, arşiv hard diske.
+
+## İkinci el disk alırken
+
+Ücretsiz **CrystalDiskInfo** programıyla diskin **sağlık durumuna** ve **çalışma saatine** bak. Kurozen'de sattığımız disklerin kontrol raporunda bu iki değer de yer alır. [Depolama ilanlarına göz at](/ilanlar/?kategori=depolama).
+MD,
+        ],
+        [
+            'slug' => 'laptopta-ayni-ekran-karti-neden-farkli-performans-tgp',
+            'title' => 'Laptopta Aynı Ekran Kartı Neden Farklı Performans Verir? TGP Nedir?',
+            'category' => 'rehber',
+            'excerpt' => 'İki laptopta da RTX 4060 yazıyor ama biri çok daha yavaş olabilir. TGP nedir, laptop alırken watt değeri nasıl kontrol edilir?',
+            'body' => <<<'MD'
+İki laptop, ikisinde de aynı ekran kartı yazıyor. Ama biri diğerinden çok daha yavaş olabilir. Bunun en büyük nedeni **TGP**.
+
+## TGP nedir?
+
+Laptop ekran kartları, laptopun soğutmasına ve tasarımına göre farklı **güç limitleriyle** gelir. Ekran kartının kullanabileceği bu en yüksek güce **TGP** (Total Graphics Power) denir. Örneğin NVIDIA'nın RTX 4060 Laptop ekran kartı, laptopa göre **35 W ile 115 W** arasında çalışabilir. Watt düştükçe performans da düşer; aynı isimli iki kart arasında ciddi fark olabilir.
+
+## Laptop kartı masaüstü kartla aynı değil
+
+Laptoptaki "RTX 4060", aynı isimli masaüstü ekran kartıyla aynı performansı vermez. Masaüstü kart çok daha fazla güç kullanabilir ve daha iyi soğutulur.
+
+## Almadan önce nasıl kontrol edilir?
+
+- Laptopun **üretici sitesindeki teknik özelliklerde** ekran kartının watt değerine bak (TGP, "Maximum Graphics Power" ya da benzeri bir başlıkla yazar).
+- Aynı modelin farklı sürümleri farklı TGP ile gelebilir; tam model numarasını kontrol et.
+
+## Laptop elindeyse
+
+**NVIDIA Denetim Masası**'nı aç, sol alttaki **Sistem Bilgileri**'ne tıkla. **Maksimum Grafik Gücü** satırında kartın watt değerini görürsün.
+
+## Soğutma ve diğer etkenler
+
+- **Soğutma:** İyi soğutulmayan laptop ısındıkça kendini yavaşlatır. Fan girişlerini kapatmamak, düz bir zeminde kullanmak ve düzenli toz temizliği performansı korur.
+- **Güç modu:** Oyun oynarken laptopu prize tak ve üreticinin uygulamasında performans modunu seç.
+- **MUX anahtarı:** Bazı laptoplarda ekran kartını ekrana doğrudan bağlayan bir MUX anahtarı ya da "yalnızca harici GPU" modu bulunur. Açıldığında oyunlarda performans artabilir.
+
+[Dizüstü ilanlarına göz at](/ilanlar/?kategori=dizustu).
 MD,
         ],
     ];

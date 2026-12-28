@@ -5,7 +5,8 @@ import { GoogleReviewLink } from "../google-review-link";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { getSession, mutateDb, useSession } from "@/lib/client-store";
+import { getSession, mutateDb } from "@/lib/client-store";
+import { RequireSession } from "../account/require-session";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberRequest } from "@/lib/my-records";
 import { updateServerDb } from "@/lib/server-db";
@@ -56,7 +57,17 @@ const initialValues = (params: URLSearchParams): Values => {
   };
 };
 
-export const PartRequestForm = () => {
+/** "Bu parçayı arıyorum": members only, so the request and the news about it stay on the account. */
+export const PartRequestForm = () => (
+  <RequireSession
+    title="Parça talebi için giriş yap"
+    text="Talebin hesabına bağlanır; aradığın parça gelince sana haber veririz. E-posta adresine gelen kodla birkaç saniyede giriş yapabilirsin; hesabın yoksa kayıt olman bir dakika sürer."
+  >
+    {() => <PartRequestFields />}
+  </RequireSession>
+);
+
+const PartRequestFields = () => {
   const params = useSearchParams();
   const [values, setValues] = useState<Values>(() => initialValues(new URLSearchParams(params.toString())));
   const [errors, setErrors] = useState<PartRequestErrors & { form?: string }>({});
@@ -64,8 +75,6 @@ export const PartRequestForm = () => {
   const [sent, setSent] = useState<{ phone: string; email: string | null } | null>(null);
   const [email, setEmail] = useState(noEmail);
   const [attempted, setAttempted] = useState(false);
-  // Signed in, the record joins the account (the server knows it from the session) and its news go to the account's e-mail.
-  const signedIn = useSession().session !== null;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     const next = { ...values, [key]: value };
@@ -150,7 +159,7 @@ export const PartRequestForm = () => {
           <h2 className="font-display text-xl font-bold">Talebin Alındı</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Aradığın parça elimize geçtiğinde {sent.phone} numarasından sana ulaşacağız. Vazgeçersen bu{" "}
-            {signedIn ? "hesabınla Hesabım sayfasından talebini geri çekebilirsin." : "tarayıcıdan Hesabım sayfasına girip talebini geri çekebilirsin."}
+            hesabınla Hesabım sayfasından talebini geri çekebilirsin.
           </p>
           {sent.email && <p className="mt-2 text-sm leading-relaxed text-fg">{sent.email}</p>}
         </div>
@@ -258,7 +267,7 @@ export const PartRequestForm = () => {
         </Field>
         <Field
           label="Cep telefonu"
-          hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"}
+          hint="Hesabındaki numara; gerekirse değiştirebilirsin."
           error={shown("phone")}
         >
           {(props) => (

@@ -791,6 +791,28 @@ await step("Instagram Stüdyosu: hikâye, gönderi, teknik şablon, kaydırmalı
   await page.keyboard.press("Escape");
 });
 
+await step("Instagram Stüdyosu: satılan ilan 'Satıldı' şablonuyla açılır, 'Fiyat düştü' kapalı", async () => {
+  await go("/yonetim/ilan/?id=ornek-650w-psu");
+  await page.getByRole("button", { name: "Instagram Stüdyosu" }).click();
+  const studio = page.getByRole("dialog", { name: "Instagram Stüdyosu" });
+  const templates = studio.getByRole("group", { name: "Şablon" });
+  if ((await templates.getByRole("button", { name: "Satıldı" }).getAttribute("aria-pressed")) !== "true") throw new Error("satılan ilan Satıldı şablonuyla açılmadı");
+  if (!(await templates.getByRole("button", { name: "Fiyat düştü" }).isDisabled())) throw new Error("satılan ilanda Fiyat düştü açık");
+  await expectVisible(studio.getByText("Satıldı şablonu satılan ilanda açılır.").or(studio.getByText(/Fiyat düştü şablonu/)));
+  const downloadLink = studio.getByRole("link", { name: "Görseli İndir" });
+  await page.waitForFunction((el) => el?.getAttribute("download")?.endsWith("-gonderi-satildi.png"), await downloadLink.elementHandle(), { timeout: 15000 });
+  const text = await studio.getByLabel("Açıklama ve etiketler").inputValue();
+  if (!text.startsWith("SATILDI · ") || /rule the dark/i.test(text)) throw new Error("satıldı açıklaması hatalı");
+  const [download] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+  await download.saveAs(path.join(root, "test-results", "studyo-satildi-gonderi.png"));
+  await studio.getByRole("group", { name: "Boyut" }).getByRole("button", { name: /^Hikâye/ }).click();
+  await page.waitForFunction((el) => el?.getAttribute("download")?.endsWith("-hikaye-satildi.png"), await downloadLink.elementHandle(), { timeout: 15000 });
+  const [story] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+  await story.saveAs(path.join(root, "test-results", "studyo-satildi-hikaye.png"));
+  await studio.screenshot({ path: path.join(root, "test-results", "studyo-satildi-pencere.png") });
+  await page.keyboard.press("Escape");
+});
+
 await step("Parça talebi: boş aramadan forma, doğrulama, gönderim", async () => {
   await go("/ilanlar/?q=RX%207900");
   await page.getByRole("link", { name: "Bu parçayı arıyorum" }).first().click();

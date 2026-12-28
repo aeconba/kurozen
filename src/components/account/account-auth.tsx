@@ -116,8 +116,8 @@ const SignedIn = ({ next }: { next: string }) => {
 /** The live site cannot make accounts without e-mail settings. */
 const AccountsOff = () => (
   <Notice tone="warn" title="Hesap sistemi şu an kapalı">
-    Giriş ve kayıt için e-posta ayarlarının yapılması gerekiyor. Bu sırada ilanlara ilgi bildirimini ve parça talebini
-    hesapsız bırakabilirsin.
+    Giriş ve kayıt için e-posta ayarlarının yapılması gerekiyor. İlgi bildirimi, talep ve teklif üyelere açık olduğu için
+    bu sırada sitedeki iletişim bilgilerinden bize ulaşabilirsin.
   </Notice>
 );
 

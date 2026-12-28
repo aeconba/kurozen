@@ -88,8 +88,8 @@ await ali.call("auth/login", { body: { username: "alierenconba", password: "Geci
 await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
 check("yönetici profiline e-posta ekler", (await ali.call("auth/profile", { body: { email: "ali@ornek.com", notify: true } })).status === 200);
 
-// Offers need an account: the seller signs up with a code sent by e-mail. Records without an account (part
-// requests, interests, builds, alerts) still take an address through the verification link.
+// Offers, part requests, interests, builds and alerts need an account: members sign up with a code sent by e-mail and
+// hear about their records at the account's address. The verification link stays for Hesabım and older records.
 const customer = browser();
 const stranger = browser();
 const anon = browser();
@@ -149,23 +149,19 @@ const partRequest = (who, extra = {}) =>
   who.call("requests/create", { body: { part: "RTX 3070", category: "ekran-karti", maxBudget: null, note: "", name: "Ayşe", phone: "5321112233", ...extra } });
 {
   check("ziyaretçi e-postayı açamaz", (await stranger.call("admin/mail-switch", { body: { on: true } })).status === 401);
-
-  const offRequest = await partRequest(anon, { email: "ayse@ornek.com" });
-  await wait(300);
-  check("müşteri e-postası kapalıyken adres yok sayılır", offRequest.data?.email?.status === "off" && mailsTo("ayse@ornek.com").length === 0, JSON.stringify(offRequest.data?.email));
-  check("e-posta yazılmayan kayıtta durum yok", (await partRequest(anon)).data?.email?.status === "none");
+  check("girişsiz parça talebi giriş ister", (await partRequest(anon, { email: "ayse@ornek.com" })).status === 401);
   check("müşteri e-postası kapalıyken doğrulama başlatılamaz", (await anon.call("contacts/start", { body: { email: "ayse@ornek.com" } })).status === 422);
 
   const switched = await ali.call("admin/mail-switch", { body: { on: true } });
   check("yönetici müşteri e-postalarını açar", switched.status === 200 && switched.data?.mail?.customersOn === true, JSON.stringify(switched.data));
 
-  check("geçersiz e-posta talebi durdurur", (await partRequest(anon, { email: "ayse@" })).status === 422);
-  const pending = await partRequest(anon, { email: "  Ayse@Ornek.COM ", part: "Bekleyen parça" });
+  // The verification link without a record (Hesabım, the e-mail page).
+  check("geçersiz e-posta doğrulamayı durdurur", (await anon.call("contacts/start", { body: { email: "ayse@" } })).status === 422);
+  const pending = await anon.call("contacts/start", { body: { email: "  Ayse@Ornek.COM " } });
   await wait(300);
   const verifyMail = verifyMailsTo("ayse@ornek.com").at(-1);
-  check("e-posta küçük harfe çevrilir, doğrulama gider", pending.data?.email?.status === "pending" && Boolean(verifyMail), JSON.stringify(pending.data?.email));
+  check("e-posta küçük harfe çevrilir, doğrulama gider", pending.data?.status === "pending" && Boolean(verifyMail), JSON.stringify(pending.data));
   const verifyText = verifyMail ? decodeParts(verifyMail.data).text : "";
-  check("doğrulama e-postasında kayıt bilgisi yok", Boolean(verifyMail) && !verifyText.includes("Bekleyen parça"));
   check("doğrulama e-postası uyarıyla biter", verifyText.includes("İstemediysen bu e-postayı yok say."));
 
   const token = verifyMail ? tokenIn(verifyMail) : undefined;
@@ -177,37 +173,25 @@ const partRequest = (who, extra = {}) =>
   );
   check("bağlantı ikinci kez kullanılamaz", (await anon.call("contacts/confirm", { body: { t: token } })).status === 410);
   check("uydurma bağlantı reddedilir", (await anon.call("contacts/confirm", { body: { t: "x".repeat(64) } })).status === 410);
-
   const proof = confirmed.data?.proof ?? "";
-  const verifiesBefore = verifyMailsTo("ayse@ornek.com").length;
-  const withProof = await partRequest(anon, { email: "ayse@ornek.com", emailProof: proof, part: "Kanıtlı parça" });
-  await wait(300);
-  check("kanıtla gelen adres hemen onaylanır", withProof.data?.email?.status === "confirmed" && verifyMailsTo("ayse@ornek.com").length === verifiesBefore, JSON.stringify(withProof.data?.email));
-  Object.assign(t2, { proof, pending: pending.data, withProof: withProof.data });
-  const wrongProof = await partRequest(anon, { email: "ayse@ornek.com", emailProof: "y".repeat(64) });
-  check("yanlış kanıt doğrulama ister", wrongProof.data?.email?.status === "pending");
-  const otherProof = await partRequest(stranger, { email: "baska@ornek.com", emailProof: proof });
-  check("bir adresin kanıtı başka adresi onaylamaz", otherProof.data?.email?.status === "pending");
 
   for (let i = 0; i < 4; i += 1) {
-    const victim = await partRequest(stranger, { email: "kurban@ornek.com" });
-    check(`yabancının ${i + 1}. talebi yine kaydedilir`, victim.status === 200 && victim.data?.email?.status === "pending");
+    const victim = await stranger.call("contacts/start", { body: { email: "kurban@ornek.com" } });
+    check(`başka adres için ${i + 1}. istek yine 'bekliyor' der`, victim.status === 200 && victim.data?.status === "pending");
   }
   await wait(300);
   check("başka adrese saatte en çok 3 doğrulama gider", verifyMailsTo("kurban@ornek.com").length === 3, String(verifyMailsTo("kurban@ornek.com").length));
 
-  const started = await anon.call("contacts/start", { body: { email: "Mehmet@Ornek.com" } });
-  await wait(300);
-  check("kayıtsız doğrulama başlatılır", started.status === 200 && started.data?.status === "pending" && verifyMailsTo("mehmet@ornek.com").length === 1);
-
-  const plain = await partRequest(anon);
+  // A record joins a verified address by its key (older records kept in a browser).
+  const plain = await partRequest(customer, { part: "Bağlanacak parça" });
+  check("üyenin talebi hesabın adresine bağlanır", plain.status === 200 && plain.data?.email?.status === "account", JSON.stringify(plain.data?.email));
   const linked = await anon.call("contacts/link", {
     body: { email: "ayse@ornek.com", proof, items: [{ kind: "request", id: plain.data?.request?.id, key: plain.data?.key }] },
   });
   check("anahtarla kayıtlar e-postaya bağlanır", linked.status === 200 && linked.data?.linked === 1, JSON.stringify(linked));
   check(
     "anahtarsız kayıt bağlanamaz",
-    (await stranger.call("contacts/link", { body: { email: "ayse@ornek.com", proof, items: [{ kind: "request", id: pending.data?.request?.id, key: "yanlis" }] } })).status === 404,
+    (await stranger.call("contacts/link", { body: { email: "ayse@ornek.com", proof, items: [{ kind: "request", id: plain.data?.request?.id, key: "yanlis" }] } })).status === 404,
   );
   check(
     "kanıtsız bağlama reddedilir",
@@ -218,6 +202,7 @@ const partRequest = (who, extra = {}) =>
   check("yanlış kanıtla iptal reddedilir", (await stranger.call("contacts/unsubscribe", { body: { email: "ayse@ornek.com", proof: "z".repeat(64) } })).status === 403);
   const unsubscribed = await anon.call("contacts/unsubscribe", { body: { email: "ayse@ornek.com", proof } });
   check("kanıtla bildirimler durdurulur", unsubscribed.status === 200 && unsubscribed.data?.ok === true);
+  Object.assign(t2, { proof, plain: plain.data });
 
   const audit = (await ali.call("admin/audit")).data;
   check("anahtar değişikliği işlem geçmişine yazılır", JSON.stringify(audit ?? {}).includes("eposta-ac"));
@@ -234,12 +219,11 @@ const moveOffer = async (id, status) => {
   return result;
 };
 {
-  // Records without an account: the address confirmed by the link (or this browser's proof) hears about them.
-  check("kanıtla bırakılan talep için 'talebini aldık' e-postası gider", subjectsTo("ayse@ornek.com").includes("Parça talebini aldık: Kanıtlı parça"));
-  check("bağlantıyla onaylanmadan bırakılan talep için 'aldık' e-postası gitmez", !subjectsTo("ayse@ornek.com").includes("Parça talebini aldık: Bekleyen parça"));
+  // A member's record: the account's address hears about it without a verification link.
+  check("üyenin talebi için 'talebini aldık' e-postası hesabın adresine gider", subjectsTo("satici@ornek.com").includes("Parça talebini aldık: Bağlanacak parça"));
   const snapshot = (await ali.call("admin/snapshot")).data;
   check("yönetici e-postası olay adıyla loglanır", snapshot.meta.notifications.some((n) => n.purpose === "admin-new-offer" && n.channel === "mail" && n.status === "sent"));
-  const relink = await anon.call("contacts/link", { body: { email: "ayse@ornek.com", proof: t2.proof, items: [{ kind: "request", id: t2.withProof.request.id, key: t2.withProof.key }] } });
+  const relink = await anon.call("contacts/link", { body: { email: "ayse@ornek.com", proof: t2.proof, items: [{ kind: "request", id: t2.plain.request.id, key: t2.plain.key }] } });
   check("yeniden bağlama bildirimleri açar", relink.status === 200);
 
   // An offer of the signed-in seller: the account's address hears about it without a verification link.
@@ -273,8 +257,11 @@ const moveOffer = async (id, status) => {
     specs: [], photos: [], status: "yayinda", featured: false, isSample: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), soldAt: null,
   };
   await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: listing.id, op: "put", base: null, data: listing }] } });
-  const mehmet = await anon.call("contacts/confirm", { body: { t: tokenIn(verifyMailsTo("mehmet@ornek.com").at(-1)) } });
-  const mehmetRequest = await partRequest(anon, { part: "RTX 3070 Ti", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof });
+  const mehmet = browser();
+  await mehmet.call("customer/register", { body: { name: "Mehmet Test", email: "mehmet@ornek.com", phone: "05321112244", terms: true } });
+  await wait(200);
+  check("ikinci üye hesap açar", (await mehmet.call("customer/verify", { body: { email: "mehmet@ornek.com", code: codeOf("mehmet@ornek.com") } })).data?.result === "ok");
+  const mehmetRequest = await partRequest(mehmet, { part: "RTX 3070 Ti" });
   await wait(300);
   check("talep alındı e-postası gider", subjectsTo("mehmet@ornek.com").some((s) => s.includes("talebini aldık")));
   const notify = (requestId) => ali.call("admin/request-notify", { body: { requestId, listingId: listing.id } });
@@ -284,15 +271,15 @@ const moveOffer = async (id, status) => {
   check("parça bulundu e-postası ilan bağlantısı taşır", Boolean(foundMail) && decodeParts(foundMail.data).text.includes("/ilan/?id=ilan_posta"));
   check("panel e-postayla gönderilen eşleşmeyi bilir", (found.data?.notifications ?? []).some((n) => n.purpose === "part-found" && n.channel === "mail" && n.detail === "ilan ilan_posta"));
   check("aynı eşleşme iki kez gönderilmez", (await notify(mehmetRequest.data?.request?.id)).status === 409);
-  const unreachable = await notify((await partRequest(anon, { part: "RTX 3070 Super" })).data?.request?.id);
+  // The seller stopped all customer mail with the link above: their new request cannot be reached by e-mail.
+  const unreachable = await notify((await partRequest(customer, { part: "RTX 3070 Super" })).data?.request?.id);
   check("ulaşılamayan talep için 422", unreachable.status === 422, JSON.stringify(unreachable));
   check("panel e-postayla ulaşılabilen talepleri bilir", (await ali.call("admin/snapshot")).data.meta.emailRecords?.includes(`request:${mehmetRequest.data?.request?.id}`));
 
-  const interest = await anon.call("interests/create", {
-    body: { listingId: listing.id, name: "Mehmet", phone: "5321112233", message: "", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof },
-  });
+  check("girişsiz ilgi bildirimi giriş ister", (await anon.call("interests/create", { body: { listingId: listing.id, name: "Ziyaretçi", phone: "5321112233", message: "" } })).status === 401);
+  const interest = await mehmet.call("interests/create", { body: { listingId: listing.id, name: "Mehmet", phone: "5321112233", message: "" } });
   await wait(300);
-  check("ilgi bildirimi alındı e-postası gider", interest.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").some((s) => s.includes("RTX 3070 8 GB")));
+  check("ilgi bildirimi alındı e-postası gider", interest.data?.email?.status === "account" && subjectsTo("mehmet@ornek.com").some((s) => s.includes("RTX 3070 8 GB")), JSON.stringify(interest.data?.email));
 
   // The admin confirms a visit time: the confirmed address hears about it, with the meeting place when one is set.
   await ali.call("admin/settings", { body: { meeting: { days: [1, 2, 3, 4, 5, 6, 7], slots: ["aksam"], place: "Test buluşma noktası" } } });
@@ -315,13 +302,13 @@ const moveOffer = async (id, status) => {
   );
 
   // "Bana sistem topla": received, the admin's notice, and "proposal ready" to the confirmed address.
-  const build = await anon.call("builds/create", {
-    body: { budget: 30000, usage: "oyun", apps: "", includeMonitor: false, includePeripherals: false, note: "", name: "Mehmet", phone: "5321112233", email: "mehmet@ornek.com", emailProof: mehmet.data?.proof },
-  });
+  const buildBody = { budget: 30000, usage: "oyun", apps: "", includeMonitor: false, includePeripherals: false, note: "", name: "Mehmet", phone: "5321112233" };
+  check("girişsiz sistem talebi giriş ister", (await anon.call("builds/create", { body: buildBody })).status === 401);
+  const build = await mehmet.call("builds/create", { body: buildBody });
   await wait(300);
   check(
     "sistem talebi alındı e-postası ve yöneticiye bildirim gider",
-    build.data?.email?.status === "confirmed" && subjectsTo("mehmet@ornek.com").includes("Sistem talebini aldık") && subjectsTo("ali@ornek.com").includes("Yeni sistem talebi: ₺30.000"),
+    build.data?.email?.status === "account" && subjectsTo("mehmet@ornek.com").includes("Sistem talebini aldık") && subjectsTo("ali@ornek.com").includes("Yeni sistem talebi: ₺30.000"),
     JSON.stringify(build.data),
   );
   const buildSnap = (await ali.call("admin/snapshot")).data;
@@ -385,24 +372,23 @@ const moveOffer = async (id, status) => {
   };
   const dropMails = () => mailsTo("alarm@ornek.com").filter((m) => decodeSubject(m.data) === "Fiyatı düştü: RTX 4060 8 GB");
   await sync(alertListing);
-  const visitor = browser();
-  const made = await visitor.call("alerts/create", { body: { listingId: alertListing.id, email: "alarm@ornek.com" } });
-  await wait(300);
-  check(
-    "girişsiz ziyaretçi e-postayla alarm kurar, doğrulama gider",
-    made.status === 200 && made.data?.channel === "mail" && made.data.email?.status === "pending" && verifyMailsTo("alarm@ornek.com").length === 1,
-    JSON.stringify(made.data),
-  );
-  check("e-postasız girişsiz alarm 422", (await visitor.call("alerts/create", { body: { listingId: alertListing.id } })).status === 422);
   await sync({ ...alertListing, price: 19000 });
-  check("doğrulanmadan önceki düşüş e-posta göndermez", dropMails().length === 0);
-  const confirmed = await visitor.call("contacts/confirm", { body: { t: tokenIn(verifyMailsTo("alarm@ornek.com").at(-1)) } });
+  check(
+    "girişsiz alarm giriş ister",
+    (await browser().call("alerts/create", { body: { listingId: alertListing.id, email: "alarm@ornek.com" } })).status === 401 && verifyMailsTo("alarm@ornek.com").length === 0,
+  );
+  const visitor = browser();
+  await visitor.call("customer/register", { body: { name: "Alarm Test", email: "alarm@ornek.com", phone: "05321112255", terms: true } });
+  await wait(200);
+  await visitor.call("customer/verify", { body: { email: "alarm@ornek.com", code: codeOf("alarm@ornek.com") } });
+  const made = await visitor.call("alerts/create", { body: { listingId: alertListing.id } });
+  check("üye alarm kurar, hesabın adresine bağlanır", made.status === 200 && made.data?.channel === "mail" && made.data.email?.status === "account", JSON.stringify(made.data));
   await sync({ ...alertListing, price: 18000 });
   const drop = dropMails().at(-1);
   const dropText = drop ? decodeParts(drop.data).text : "";
   check(
-    "doğrulamadan sonraki düşüşte 'Fiyatı düştü' e-postası gider, iptal bağlantılı",
-    confirmed.status === 200 && dropMails().length === 1 && dropText.includes("/ilan/?id=ilan_alarm") && dropText.includes("₺18.000") && dropText.includes("/e-posta/?iptal="),
+    "düşüşte 'Fiyatı düştü' e-postası gider, iptal bağlantılı",
+    dropMails().length === 1 && dropText.includes("/ilan/?id=ilan_alarm") && dropText.includes("₺18.000") && dropText.includes("/e-posta/?iptal="),
     dropText,
   );
   const dropHtml = drop ? decodeParts(drop.data).html : "";
@@ -413,7 +399,7 @@ const moveOffer = async (id, status) => {
     dropHtml.slice(0, 300),
   );
   await ali.call("admin/mail-switch", { body: { on: false } });
-  check("müşteri e-postası kapalıyken e-postalı alarm 422", (await browser().call("alerts/create", { body: { listingId: alertListing.id, email: "kapali@ornek.com" } })).status === 422);
+  check("müşteri e-postası kapalıyken alarm 422", (await visitor.call("alerts/create", { body: { listingId: alertListing.id } })).status === 422);
   await ali.call("admin/mail-switch", { body: { on: true } });
 
   // The listing is sold: the alert says so once and closes.
@@ -427,14 +413,13 @@ const moveOffer = async (id, status) => {
   check("satılan ilanın alarmı kapanır", (await visitor.call("alerts/mine", { body: { items: [{ id: made.data?.alert?.id, key: made.data?.key }] } })).data?.alerts?.length === 0);
 
   // Removed or deleted listings: the alerts go without a message.
-  const proof = confirmed.data?.proof;
   const hidden = { ...alertListing, id: "ilan_kaldir", title: "RX 7600 8 GB", status: "yayinda" };
   const gone = { ...alertListing, id: "ilan_sil", title: "Arc A770 16 GB", status: "yayinda" };
   await sync(hidden);
   await sync(gone);
-  const hiddenAlert = await visitor.call("alerts/create", { body: { listingId: hidden.id, email: "alarm@ornek.com", emailProof: proof } });
-  const goneAlert = await visitor.call("alerts/create", { body: { listingId: gone.id, email: "alarm@ornek.com", emailProof: proof } });
-  check("kanıtla alarmlar hemen doğrulanır", hiddenAlert.data?.email?.status === "confirmed" && goneAlert.data?.email?.status === "confirmed", JSON.stringify(hiddenAlert.data));
+  const hiddenAlert = await visitor.call("alerts/create", { body: { listingId: hidden.id } });
+  const goneAlert = await visitor.call("alerts/create", { body: { listingId: gone.id } });
+  check("üyenin yeni alarmları da hesaba bağlanır", hiddenAlert.data?.email?.status === "account" && goneAlert.data?.email?.status === "account", JSON.stringify(hiddenAlert.data));
   await sync({ ...hidden, status: "kaldirildi" });
   const versions = (await ali.call("admin/snapshot")).data.versions;
   await ali.call("admin/sync", { body: { changes: [{ kind: "listing", id: gone.id, op: "delete", base: versions[`listing:${gone.id}`] }] } });

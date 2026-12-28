@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carouselSlides, caption, FORMATS, hashtags, keyFacts, reportCounts, statusBand, templateOff } from "./instagram";
+import { carouselSlides, caption, defaultTemplate, FORMATS, hashtags, keyFacts, reportCounts, statusBand, TEMPLATES, templateOff } from "./instagram";
 import type { Listing } from "./types";
 
 const now = new Date("2026-12-17T10:00:00.000Z");
@@ -63,6 +63,26 @@ describe("statusBand and templateOff", () => {
     expect(templateOff(card({ previousPrice: 10500, priceDroppedAt: "2026-12-15T10:00:00.000Z" }), "kampanya", now)).toBeNull();
     expect(templateOff(card(), "vitrin", now)).toBeNull();
   });
+
+  it("names the price-drop template plainly", () => {
+    expect(TEMPLATES.kampanya.label).toBe("Fiyat düştü");
+    expect(TEMPLATES.satildi.label).toBe("Satıldı");
+  });
+
+  it("offers the sold template only for a sold listing, and no price-drop post for it", () => {
+    const dropped = { previousPrice: 10500, priceDroppedAt: "2026-12-15T10:00:00.000Z" };
+    expect(templateOff(card(), "satildi", now)).toMatch(/satılan/i);
+    expect(templateOff(card({ status: "rezerve" }), "satildi", now)).toMatch(/satılan/i);
+    expect(templateOff(card({ status: "satildi" }), "satildi", now)).toBeNull();
+    expect(templateOff(card({ status: "satildi", ...dropped }), "kampanya", now)).toMatch(/satılan/i);
+  });
+
+  it("opens on the template that fits: sold, then a recent price drop, then the showcase", () => {
+    const dropped = { previousPrice: 10500, priceDroppedAt: "2026-12-15T10:00:00.000Z" };
+    expect(defaultTemplate(card({ status: "satildi", ...dropped }), now)).toBe("satildi");
+    expect(defaultTemplate(card(dropped), now)).toBe("kampanya");
+    expect(defaultTemplate(card(), now)).toBe("vitrin");
+  });
 });
 
 describe("carouselSlides", () => {
@@ -114,6 +134,7 @@ describe("caption", () => {
     const dropped = caption(card({ previousPrice: 10500, priceDroppedAt: "2026-12-15T10:00:00.000Z" }), "u", now);
     expect(dropped).toMatch(/Fiyat düştü: ₺?10\.500 → ₺?9\.500/);
     expect(caption(card({ status: "satildi" }), "u", now).split("\n")[0]).toBe("SATILDI · MSI RTX 3060 Ti Gaming X 8 GB");
+    expect(caption(card({ status: "satildi", previousPrice: 10500, priceDroppedAt: "2026-12-15T10:00:00.000Z" }), "u", now)).not.toContain("Fiyat düştü");
     expect(caption(card({ status: "rezerve" }), "u", now).split("\n")[0]).toBe("REZERVE · MSI RTX 3060 Ti Gaming X 8 GB");
   });
 });

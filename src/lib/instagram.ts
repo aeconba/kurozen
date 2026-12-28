@@ -18,18 +18,32 @@ export const FORMATS: Record<StudioFormat, { label: string; ratio: string; width
   kare: { label: "Kare", ratio: "1:1", width: 1080, height: 1080 },
 };
 
-export type StudioTemplate = "vitrin" | "teknik" | "kampanya";
+export type StudioTemplate = "vitrin" | "teknik" | "kampanya" | "satildi";
 export const TEMPLATES: Record<StudioTemplate, { label: string; text: string }> = {
   vitrin: { label: "Vitrin", text: "Büyük fotoğraf, fiyat ve üç ana bilgi." },
   teknik: { label: "Teknik", text: "Özellik listesi, kondisyon, garanti ve kontrol raporu." },
-  kampanya: { label: "Kampanya", text: "Fiyat düşüşü: eski fiyat çizili, yeni fiyat büyük." },
+  kampanya: { label: "Fiyat düştü", text: "Eski fiyat çizili, indirim yüzdesi ve yeni fiyat büyük." },
+  satildi: { label: "Satıldı", text: "Ürün, büyük SATILDI yazısı ve \"benzerini arıyorsan yaz\" çağrısı; fiyat yazmaz." },
+};
+
+/** When each template that depends on the listing opens, for the note under the choices. */
+export const TEMPLATE_RULES: Partial<Record<StudioTemplate, string>> = {
+  kampanya: "Fiyat düştü şablonu son 14 günde fiyatı düşen, satılmamış ilanda açılır.",
+  satildi: "Satıldı şablonu satılan ilanda açılır.",
 };
 
 /** Why a template cannot be used for this listing, or null when it can. */
 export const templateOff = (listing: Listing, template: StudioTemplate, now: Date): string | null => {
+  const sold = listing.status === "satildi";
+  if (template === "satildi" && !sold) return "Yalnızca satılan ilanda açılır.";
+  if (template === "kampanya" && sold) return "Satılan ilanda kapalı.";
   if (template === "kampanya" && !priceDrop(listing, now)) return "Son 14 günde fiyatı düşmeyen ilanda kapalı.";
   return null;
 };
+
+/** The template the studio opens on: a sold listing gets Satıldı, a recent price drop Fiyat düştü, the rest Vitrin. */
+export const defaultTemplate = (listing: Listing, now: Date): StudioTemplate =>
+  templateOff(listing, "satildi", now) === null ? "satildi" : templateOff(listing, "kampanya", now) === null ? "kampanya" : "vitrin";
 
 export const statusBand = (listing: Listing): "SATILDI" | "REZERVE" | null =>
   listing.status === "satildi" ? "SATILDI" : listing.status === "rezerve" ? "REZERVE" : null;

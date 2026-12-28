@@ -188,12 +188,13 @@ function alert_view(array $row): array
 }
 
 /**
- * POST alerts/create {listingId, email?, emailProof?, turnstile?}: follows a listing's price. A signed-in customer's
- * alert goes to their account's address; anyone else needs a confirmed e-mail address.
+ * POST alerts/create {listingId, turnstile?}: follows a listing's price for the signed-in customer; the alert goes to
+ * their account's address. Alerts made before sign-in was required stay reachable by their keys.
  */
 function alerts_create(): array
 {
     rate_limit('alert', 20, 3600);
+    $customer = current_customer() ?? throw new HttpError(401, 'Fiyat alarmı kurmak için giriş yap.');
     $in = input();
     turnstile_check();
     $listingId = record_id($in['listingId'] ?? null);
@@ -203,19 +204,14 @@ function alerts_create(): array
     if ($listing === null || $price === null || !in_array($listing['status'] ?? '', ALERT_STATUSES, true)) {
         throw new HttpError(404, 'İlan bulunamadı.');
     }
-    $customer = current_customer();
-    $email = $customer === null ? normalize_email($in['email'] ?? null) : null;
-    if (!customer_mail_enabled() || ($customer === null && $email === null)) {
-        throw new HttpError(422, 'Fiyat alarmı için giriş yap.');
+    if (!customer_mail_enabled()) {
+        throw new HttpError(422, 'Fiyat alarmı şu an kullanılamıyor.');
     }
     $key = random_key();
     $baseline = (int) round($price);
-    $existing = null;
-    if ($customer !== null) {
-        $stmt = db()->prepare('SELECT * FROM price_alerts WHERE listing_id = ? AND customer_id = ?');
-        $stmt->execute([$listingId, $customer['id']]);
-        $existing = $stmt->fetch() ?: null;
-    }
+    $stmt = db()->prepare('SELECT * FROM price_alerts WHERE listing_id = ? AND customer_id = ?');
+    $stmt->execute([$listingId, $customer['id']]);
+    $existing = $stmt->fetch() ?: null;
     if ($existing !== null) {
         // The same account following the same listing again: one alert, with a fresh key for this device.
         db()->prepare('UPDATE price_alerts SET key_hash = ? WHERE id = ?')->execute([hash('sha256', $key), $existing['id']]);
@@ -224,7 +220,7 @@ function alerts_create(): array
     } else {
         $id = random_id('alarm');
         db()->prepare('INSERT INTO price_alerts (id, listing_id, phone, customer_id, key_hash, baseline, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)')
-            ->execute([$id, $listingId, $customer['id'] ?? null, hash('sha256', $key), $baseline, now_utc()]);
+            ->execute([$id, $listingId, $customer['id'], hash('sha256', $key), $baseline, now_utc()]);
         notify_event('admin-new-alert', "alert:$id", [], [
             'listingTitle' => (string) ($listing['title'] ?? ''),
             'listing' => mail_listing_card($listing),

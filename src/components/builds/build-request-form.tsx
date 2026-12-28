@@ -3,7 +3,8 @@
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { getSession, mutateDb, useSession } from "@/lib/client-store";
+import { getSession, mutateDb } from "@/lib/client-store";
+import { RequireSession } from "../account/require-session";
 import { apiPost, errorText, serverMode } from "@/lib/api";
 import { rememberBuild } from "@/lib/my-records";
 import { customerBuild, updateServerDb } from "@/lib/server-db";
@@ -14,7 +15,6 @@ import { formatTrPhone, normalizeContactPhone, OFFER_LONG_TEXT_LIMIT, parsePrice
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
 import { EmailOptIn, noEmail } from "../email-opt-in";
 import { GoogleReviewLink } from "../google-review-link";
-import { TrackingLink } from "../offers/tracking-link";
 import { Button, ButtonLink } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Checkbox, Field } from "../ui/field";
@@ -74,8 +74,21 @@ type FormProps = {
   note?: string;
 };
 
-/** "Bana sistem topla": budget, what it is for, the programs; the admin answers with a proposal. */
-export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
+/**
+ * "Bana sistem topla": budget, what it is for, the programs; the admin answers with a proposal. Members only.
+ * `inDialog`: opened from the wizard or Sistemini Yükselt, inside a dialog that has its own title.
+ */
+export const BuildRequestForm = ({ inDialog = false, ...props }: FormProps & { inDialog?: boolean } = {}) => (
+  <RequireSession
+    compact={inDialog}
+    title="Sistem talebi göndermek için giriş yap"
+    text="Talebini ve hazırladığımız öneriyi hesabından takip edersin. E-posta adresine gelen kodla birkaç saniyede giriş yapabilirsin; hesabın yoksa kayıt olman bir dakika sürer."
+  >
+    {() => <BuildRequestFields {...props} />}
+  </RequireSession>
+);
+
+const BuildRequestFields = ({ parts, wizard, note }: FormProps) => {
   const [values, setValues] = useState<Values>(() => initialValues(parts ? "oyun" : null, note));
   const [errors, setErrors] = useState<Errors>({});
   const [attempted, setAttempted] = useState(false);
@@ -83,8 +96,6 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<{ phone: string; email: string | null; build: BuildRequest; key: string | null } | null>(null);
   const captcha = useTurnstile();
-  // Signed in, the record joins the account (the server knows it from the session) and its news go to the account's e-mail.
-  const signedIn = useSession().session !== null;
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => {
     const next = { ...values, [key]: value };
@@ -157,7 +168,6 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
           </p>
           {sent.email && <p className="mt-2 text-sm leading-relaxed text-fg">{sent.email}</p>}
         </div>
-        {serverMode && !signedIn && sent.key && <TrackingLink id={sent.build.id} secret={sent.key} kind="build" />}
         {!serverMode && (
           <Notice tone="warn" title="Demo sürüm">
             Bu talep hiçbir yere gönderilmedi; yalnızca bu tarayıcıdaki demo yönetim panelinde görünür.
@@ -268,7 +278,7 @@ export const BuildRequestForm = ({ parts, wizard, note }: FormProps = {}) => {
         </Field>
         <Field
           label="Cep telefonu"
-          hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"}
+          hint="Hesabındaki numara; gerekirse değiştirebilirsin."
           error={shown("phone")}
         >
           {(props) => (

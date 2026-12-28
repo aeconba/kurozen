@@ -42,8 +42,8 @@ const kvkk = (
     <h2>2. İşlenen Kişisel Veriler</h2>
     <ul>
       <li>
-        <strong>Kimlik ve iletişim:</strong> hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran; hesap
-        açmadan form gönderirsen o formda yazdığın ad ve telefon numarası. Telefon numaran yalnızca ilanlar, teklifler ve
+        <strong>Kimlik ve iletişim:</strong> hesap açarsan adın soyadın, e-posta adresin ve cep telefonu numaran; teklif,
+        ilgi bildirimi ve talep formlarında yazdığın ad ve telefon numarası. Telefon numaran yalnızca ilanlar, teklifler ve
         talepler için seninle telefonla ya da WhatsApp&rsquo;tan iletişime geçmek için kullanılır; numarana kod, reklam ya da
         kampanya mesajı gönderilmez.
       </li>

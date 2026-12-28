@@ -273,6 +273,7 @@ export const UpgradeAdvisor = () => {
       >
         {asking && (
           <BuildRequestForm
+            inDialog
             key={asking.key}
             parts={SLOTS.flatMap((slot) => (build[slot] ? [{ slot, name: build[slot]!.name }] : []))}
             wizard={selectionToQuery(asking.selection)}

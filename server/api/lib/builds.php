@@ -19,6 +19,7 @@ const BUILD_VISIBLE_STATUSES = ['yayinda', 'rezerve', 'satildi'];
 function builds_create(): array
 {
     rate_limit('build', 10, 86400);
+    require_member('Sistem talebi göndermek için giriş yap.');
     $in = input();
     $phone = customer_phone($in, '');
     $email = normalize_email($in['email'] ?? null);

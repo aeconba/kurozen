@@ -527,6 +527,10 @@ function stats_favorite(): array
 {
     $id = listing_id(input()['listing'] ?? null);
     $on = (input()['on'] ?? null) === true;
+    if ($on) {
+        // Adding a favourite needs an account; taking one off (kept in the browser from before) never does.
+        require_member('Favorilere eklemek için giriş yap.');
+    }
     $mark = private_hash('fav', client_ip(), $id);
     $pdo = db();
     if ($on) {

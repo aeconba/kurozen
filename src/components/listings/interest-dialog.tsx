@@ -16,7 +16,8 @@ import { formatTrPhone, normalizeContactPhone } from "@/lib/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Checkbox, Field } from "../ui/field";
-import { Notice } from "../ui/states";
+import { LoadingBlock, Notice } from "../ui/states";
+import { SignInNote } from "../account/sign-in-prompt";
 import { inputClass } from "../ui/styles";
 import { useTurnstile } from "../ui/turnstile";
 import { emailChoiceError, emailPayload, emailStatusText, type EmailStatus } from "@/lib/email-proof";
@@ -57,7 +58,8 @@ export const InterestDialog = ({
     // Signed in: name and number come from the account and stay editable for this one request.
     return { name: session?.name ?? "", phone: session ? formatTrPhone(session.phone) : "", message: "", consent: false };
   });
-  const signedIn = useSession().session !== null;
+  const { ready, session } = useSession();
+  const signedIn = session !== null;
   const [errors, setErrors] = useState<Errors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [sent, setSent] = useState(false);
@@ -188,6 +190,13 @@ export const InterestDialog = ({
           <GoogleReviewLink lead="Daha önce bizimle alışveriş yaptıysan deneyimini paylaşabilirsin:" />
           <Button onClick={close}>Tamam</Button>
         </div>
+      ) : !ready ? (
+        <LoadingBlock rows={2} />
+      ) : !signedIn ? (
+        <SignInNote
+          title={bundle ? "Paket fiyatı istemek için giriş yap" : visit ? "Görmeye gelmek için giriş yap" : "İlgini bildirmek için giriş yap"}
+          text="İsteğin hesabına bağlanır, durumunu Hesabım'dan takip edersin. E-posta adresine gelen kodla birkaç saniyede giriş yapabilirsin; hesabın yoksa kayıt olman bir dakika sürer."
+        />
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-5">
           {errors.form && (
@@ -207,7 +216,7 @@ export const InterestDialog = ({
               />
             )}
           </Field>
-          <Field label="Cep telefonu" hint={signedIn ? "Hesabındaki numara; gerekirse değiştirebilirsin." : "Örnek: 0532 123 45 67"} error={touched.phone ? errors.phone : undefined}>
+          <Field label="Cep telefonu" hint="Hesabındaki numara; gerekirse değiştirebilirsin." error={touched.phone ? errors.phone : undefined}>
             {(props) => (
               <input
                 {...props}

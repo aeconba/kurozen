@@ -68,7 +68,7 @@ anında gönderilir; başlıkta "Kaydediliyor…" / "Kaydedilemedi" görünür. 
 sonra gelen reddedilir ve sayfa güncel hâliyle yenilenir. Fotoğraflar sunucuda yeniden kodlanır (WebP, uzun kenar en
 fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese açık değildir.
 
-**Müşteri hesapları (v0.13.0):** müşteri hesabı e-postayla çalışır ve isteğe bağlıdır; şifre yoktur.
+**Müşteri hesapları (v0.13.0):** müşteri hesabı e-postayla çalışır; şifre yoktur. Siteyi gezmek için hesap gerekmez; teklif, ilgi, talep, favori gibi işlemler için gerekir (v0.34).
 - **Kayıt ol** (`/kayit/`): ad soyad, e-posta ve cep telefonu, zorunlu kullanım koşulları onayı (önceden işaretli
   değil). Telefonun altında "numarana kod, reklam ya da kampanya mesajı gönderilmez, yalnızca ilanlar ve teklifler
   için seninle iletişime geçmek için kullanılır" notu yazar. Adrese 6 haneli kod gider; kod doğrulanınca hesap açılır.
@@ -78,9 +78,14 @@ fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese a
 - Kurallar: kod 10 dakika geçerli, 5 yanlış denemede geçersiz olur, yeni kod 60 saniyede bir istenir; adres başına saatte
   5, IP başına saatte 20 kod. Veritabanında kodun kendisi değil özeti tutulur. Oturum `kz_customer` çereziyle 30 gün
   sürer (HttpOnly). Hesap, `config.php`'de `mail` bölümü varsa açıktır; yoksa giriş / kayıt sayfaları "şu an kapalı" der.
-- **Teklif göndermek için hesap şarttır** (teklif başka cihazdan hesapla açılır). İlgi bildirimi, parça talebi, sistem
-  talebi hesapsız da bırakılabilir; hesapla girilmişse ad ve telefon formda hazır gelir ve değiştirilebilir, gelişmeler
-  hesabın e-postasına gider. Fiyat alarmı için giriş gerekir (tek dokunuşla kurulur).
+- **Üyelik zorunlu (v0.34):** sitede bir şeyle ilgilenmek, ilana tepki vermek ya da sistem satmak için üye olmak gerekir:
+  teklif (Sistemini sat), ilgi bildirimi (İlgileniyorum, Görmeye Gel, Birlikte al), parça talebi, sistem talebi
+  (Sistem topla, PC Sihirbazı, Sistemini Yükselt), favoriye ekleme, fiyat alarmı, ilana soru, blog beğeni ve yorumu.
+  Giriş yapmamış ziyaretçi formun yerinde kısa bir "giriş yap" notu ve **Giriş yap** / **Kayıt ol** düğmeleri görür;
+  girişten sonra aynı sayfaya döner. Sunucu da giriş yapmamış isteği 401 ile reddeder. Hesap sistemi kapalıysa
+  (`config.php`'de `mail` bölümü yoksa) bu işlemler sitede yapılamaz; giriş sayfası e-posta ayarının gerektiğini ve
+  iletişim bilgilerinden ulaşılabileceğini söyler. Ad ve telefon hesaptan gelir, formda değiştirilebilir;
+  gelişmeler hesabın e-postasına gider. Daha önce eklenmiş bir favoriyi kaldırmak için giriş gerekmez.
 - Hesap açılınca, bu adresle daha önce doğrulanmış hesapsız kayıtlar hesaba bağlanır.
 - **Hesabım → profil:** ad, e-posta, telefon; ad ve telefon düzenlenebilir. E-posta bildirimleri tek kutuyla kapatılıp
   açılır (giriş kodları her zaman gelir). Ayrı bir e-posta doğrulama bölümü yoktur, çünkü adres kayıtta doğrulanır.
@@ -90,9 +95,9 @@ fazla 1600 px, konum gibi üst veriler silinir); teklif fotoğrafları herkese a
   geçmişi için "Silinmiş müşteri" adıyla, telefonsuz kalır. Aynı adresle yeniden kayıt olunabilir. Yalnızca canlı
   sitede vardır (önizleme derlemesinde düğme görünmez).
 - v0.12 ve öncesinin telefonla açılmış oturumları geçersizdir; müşteriler bir kez e-postayla kayıt olur.
-- Hesapsız bırakılan kayıtlar için önceki gibi o kayda özel gizli bir anahtar üretilir ve **takip bağlantısı**
-  (`/hesabim/teklif/?id=…&k=…`, `/hesabim/sistem/?id=…&k=…`) gösterilir. Satıcı yönetici dahili notlarını görmez.
-  Formlar IP başına günlük sınırlıdır.
+- v0.34'ten önce hesapsız bırakılmış kayıtların **takip bağlantıları** (`/hesabim/teklif/?id=…&k=…`,
+  `/hesabim/sistem/?id=…&k=…`) çalışmaya devam eder; yeni kayıtlar hesaba bağlanır ve Hesabım'dan açılır. Satıcı yönetici
+  dahili notlarını görmez. Formlar IP başına günlük sınırlıdır.
 
 **Müşteriler sekmesi (v0.14.0, yalnızca canlı site):** panelde Müşteriler grubunun altında (kısayol `G C`). Dört sayaç
 (kayıtlı, şu an online, hesabını silen, yasaklı), ad / e-posta / telefonla arama, durum filtresi ve bütün müşterilerin
@@ -396,8 +401,7 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 - **Fotoğraf rehberi:** teklif formunun fotoğraf bölümünde hangi açılardan fotoğraf çekileceğini anlatan kısa liste.
 - **Bana sistem topla:** `/sistem-topla/` formu (bütçe, kullanım amacı, oyunlar / programlar, monitör ve çevre
   birimleri işaretsiz, not). Yönetim → **Sistem talepleri** (kısayol G Y)'nde yönetici kısa bir öneri metni yazar ve en
-  fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de ya da (hesapsız gönderildiyse) takip bağlantısıyla
-  `/hesabim/sistem/` sayfasında görür. Sonradan satılan ilan "Satıldı" etiketiyle kalır, kaldırılan ilan görünmez.
+  fazla altı ilan bağlar. Müşteri öneriyi Hesabım → "Sistem taleplerim"de (`/hesabim/sistem/`) görür. Sonradan satılan ilan "Satıldı" etiketiyle kalır, kaldırılan ilan görünmez.
   Forma ana sayfadaki "Ne alacağını bilmiyor musun?" kutusundan, ilanlar listesinin altındaki kutudan, mobil menüden
   ve footer'dan (Satış → Bana Sistem Topla) gidilir.
 - **Mobil:**
@@ -441,12 +445,16 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
   yönetimdeki ilan tablosu, düzenleyici). Demo sürümde sayılar yalnızca o tarayıcıdaki olaylardan gelir; tüm
   ziyaretçileri saymak için sunucu gerekir. Örnek sayı uydurulmaz.
 - **Favoriler:** ilan kartındaki ve detaydaki kalp ile kaydedilir, başlıkta sayısı görünür, `/favoriler/` sayfasında
-  listelenir. Hesap gerekmez; yalnızca tarayıcıda tutulur.
+  listelenir. Eklemek için giriş gerekir (v0.34); liste tarayıcıda tutulur, kaldırmak için giriş gerekmez.
 - **Paylaş:** ilan detayında (ve yönetimde ilan düzenlerken) WhatsApp'ta paylaşma, bağlantı kopyalama, telefonun paylaşım
   menüsü ve Instagram için 1080×1350 gönderi görseli (fotoğraf, fiyat, öne çıkan özellikler, logo) indirme.
 - **Instagram Stüdyosu (panel):** ilan düzenlerken üstteki görsel düğmesiyle açılır (kaydedilmiş ilan). **Tek görsel**:
   Hikâye 1080×1920, Gönderi 1080×1350 ya da Kare 1080×1080; **Vitrin** (büyük fotoğraf, başlık, fiyat, yan yana üç ana
-  bilgi), **Teknik** (başlık, fiyat, küçük fotoğraf, ayrıntı tablosu) ve **Kampanya** (son 14 günde fiyatı düşen ilanda: eski fiyat çizili, indirim oranı). Kapak fotoğrafı
+  bilgi), **Teknik** (başlık, fiyat, küçük fotoğraf, ayrıntı tablosu), **Fiyat düştü** (son 14 günde fiyatı düşen,
+  satılmamış ilanda: eski fiyat çizili, indirim oranı) ve **Satıldı** (v0.34; yalnızca satılan ilanda: soluk ürün
+  fotoğrafı, büyük SATILDI yazısı, başlık ve "Benzerini arıyorsan DM at, bulunca haber verelim."; fiyat yazmaz, çünkü
+  ilan fiyatı her zaman satış fiyatı değildir). Stüdyo uygun şablonla açılır: satılan ilan Satıldı, fiyatı yeni düşen
+  ilan Fiyat düştü, diğerleri Vitrin; kaydırmalı gönderinin kapağı da buna göre seçilir. Kapak fotoğrafı
   seçilir; hikâyede üç fotoğraflı kolaj yapılabilir ve üst/alt kenar Instagram'ın düğmeleri için boş bırakılır.
   **Kaydırmalı gönderi**: kapak, teknik özellikler, kontrol raporu (varsa), fotoğraflar (kapak dışında fotoğraf varsa) ve
   iletişim slaytı.
@@ -556,7 +564,10 @@ klasörde çalıştığı için bu derleme `NEXT_PUBLIC_BASE_PATH=/kurozen` ile 
 
 ### Blog
 
-Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yayımlanır. Editörde bölüm başlığı, kalın/eğik, liste, alıntı, bağlantı ve görsel düğmeleri ile önizleme var; kapak görseli ve kısa özet eklenebilir. İlk açılışta 4 hazır rehber **taslak** olarak gelir: okuyup düzenledikten sonra sen yayımlarsın, kendiliğinden hiçbiri yayına çıkmaz.
+Panelde **Blog** sekmesinden yazı yazılır, taslak olarak saklanır ya da yayımlanır. Editörde bölüm başlığı, kalın/eğik, liste, alıntı, bağlantı ve görsel düğmeleri ile önizleme var; kapak görseli ve kısa özet eklenebilir. İlk açılışta 10 hazır rehber **taslak** olarak gelir: okuyup düzenledikten sonra sen yayımlarsın, kendiliğinden hiçbiri yayına çıkmaz. v0.34 ile 6 rehber daha eklendi
+(Reels serisinden: RAM'in XMP / EXPO ayarı, tek RAM mi çift RAM mi, FPS ve Hz farkı, güç kaynağı seçimi, HDD / SSD / NVMe
+farkı, laptopta TGP); güncellemeden sonra panelin Blog sekmesi ilk açıldığında yalnızca bu yeni 6'sı taslak olarak gelir.
+Her hazır rehber bir kez eklenir: sildiğin taslak geri gelmez, aynı adreste kendi yazın varsa onun yerine eklenmez.
 
 - Yayımlanan yazılar `kurozen.tr/blog/<adres>/` altında açılır, site haritasına girer ve Google için başlık, açıklama ve `BlogPosting` yapısal verisi taşır. Taslak ya da kaldırılan yazının adresi 404 verir.
 - Hesabıyla giriş yapan müşteri yazıyı beğenir ve yorum yazar. Yorumlar **onayından sonra** görünür (Blog → Yorumlar). Bildirim merkezinde "Blog: onay bekleyen yorum" açıksa yeni yorumda e-posta gelir.

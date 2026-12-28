@@ -7,6 +7,7 @@
  *
  * Never point this at the live site: it runs setup and writes records.
  */
+import { execFileSync } from "node:child_process";
 import { decodeParts, decodeSubject, startFakeSmtp } from "./fake-smtp.mjs";
 
 const BASE = process.env.API_BASE ?? "http://127.0.0.1:8090/api";
@@ -90,10 +91,26 @@ const anon = browser();
 /* --------------------------- Panel: drafts and posts --------------------------- */
 
 const first = await ali.call("admin/posts");
-check("panel ilk açılışta hazır rehber taslaklarını ekler", first.status === 200 && first.data.posts.length === 4 && first.data.posts.every((p) => p.status === "taslak"), JSON.stringify(first.data).slice(0, 200));
+check("panel ilk açılışta hazır rehber taslaklarını ekler", first.status === 200 && first.data.posts.length === 10 && first.data.posts.every((p) => p.status === "taslak"), JSON.stringify(first.data).slice(0, 200));
+check("hazır rehberlerde XMP ve TGP yazıları var", ["ram-kutusundaki-hizda-calisiyor-mu-xmp-expo", "laptopta-ayni-ekran-karti-neden-farkli-performans-tgp"].every((slug) => first.data.posts.some((p) => p.slug === slug)));
 const again = await ali.call("admin/posts");
-check("hazır taslaklar bir kez eklenir", again.data.posts.length === 4);
+check("hazır taslaklar bir kez eklenir", again.data.posts.length === 10);
 check("taslaklar herkese açık listede yok", (await anon.call("blog/list")).data.posts.length === 0);
+// An install from before v0.34 had the first four guides (marked "blog_seeded"): it gets only the new ones, once.
+{
+  const mysql = (sql) => execFileSync("mysql", ["-uroot", "kurozen", "-N", "-e", sql], { encoding: "utf8" });
+  mysql("DELETE FROM records WHERE kind = 'post'; DELETE FROM settings WHERE name = 'blog_seeded_slugs'; INSERT INTO settings (name, value) VALUES ('blog_seeded', '2026-01-01T00:00:00Z') ON DUPLICATE KEY UPDATE value = VALUES(value);");
+  const upgraded = (await ali.call("admin/posts")).data.posts;
+  check("eski kurulumda yalnızca 6 yeni rehber eklenir", upgraded.length === 6 && !upgraded.some((p) => p.slug === "darbogaz-nedir-nasil-anlasilir"), upgraded.map((p) => p.slug).join(","));
+  const removed = upgraded.find((p) => p.slug === "fps-ve-hz-farki-nedir");
+  await ali.call("admin/post-delete", { body: { id: removed.id } });
+  check("silinen hazır taslak geri gelmez", (await ali.call("admin/posts")).data.posts.length === 5);
+  // Back to a fresh install for the rest of the test.
+  mysql("DELETE FROM records WHERE kind = 'post'; DELETE FROM settings WHERE name IN ('blog_seeded', 'blog_seeded_slugs');");
+  const fresh = (await ali.call("admin/posts")).data.posts;
+  check("yeni kurulumda 10 rehber", fresh.length === 10, String(fresh.length));
+  first.data.posts = fresh;
+}
 const draftSlug = first.data.posts[0].slug;
 check("taslağın adresi herkese 404", (await anon.call(`blog/post&slug=${draftSlug}`)).status === 404);
 check("panel uçları giriş ister", (await anon.call("admin/posts")).status === 401);

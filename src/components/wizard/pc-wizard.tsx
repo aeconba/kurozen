@@ -348,7 +348,7 @@ export const PcWizard = () => {
       <PartPicker slot={picking} parts={catalog.parts} build={build} selectedId={picking ? selection[picking] : undefined} onPick={pick} onClose={() => setPicking(null)} />
 
       <Dialog open={sending} onClose={() => setSending(false)} title="Bu Sistemi Talep Et" description="Seçtiğin parçalarla birlikte bize ulaşır; bütçene göre öneri hazırlarız." size="lg">
-        {sending && <BuildRequestForm parts={parts} wizard={query} />}
+        {sending && <BuildRequestForm inDialog parts={parts} wizard={query} />}
       </Dialog>
 
       <Dialog

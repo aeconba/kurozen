@@ -2,7 +2,7 @@
 
 import { Check, Copy, Download, Loader2, Share2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { carouselSlides, caption, FORMATS, SLIDE_LABELS, TEMPLATES, templateOff, type SlideKind, type StudioFormat, type StudioTemplate } from "@/lib/instagram";
+import { carouselSlides, caption, defaultTemplate, FORMATS, SLIDE_LABELS, TEMPLATE_RULES, TEMPLATES, templateOff, type SlideKind, type StudioFormat, type StudioTemplate } from "@/lib/instagram";
 import { renderStudio, studioFileName, type StudioSlide } from "@/lib/instagram-render";
 import { photoUrls } from "@/lib/photos";
 import type { Listing } from "@/lib/types";
@@ -57,7 +57,7 @@ const canShareFiles = (files: File[]) =>
   typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files });
 
 /**
- * Instagram Stüdyosu (panel): a story, portrait post or square image in three templates, or a carousel post
+ * Instagram Stüdyosu (panel): a story, portrait post or square image in four templates, or a carousel post
  * (cover, specs, report, photos, contact), with a ready caption and hashtags. Only the listing's own data is used.
  */
 export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: Listing; open: boolean; onClose: () => void; unsaved?: boolean }) => {
@@ -65,7 +65,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
   const [now, setNow] = useState(() => new Date());
   const [mode, setMode] = useState<Mode>("tek");
   const [format, setFormat] = useState<StudioFormat>("gonderi");
-  const [template, setTemplate] = useState<StudioTemplate>(() => (templateOff(listing, "kampanya", now) ? "vitrin" : "kampanya"));
+  const [template, setTemplate] = useState<StudioTemplate>(() => defaultTemplate(listing, now));
   const [cover, setCover] = useState(0);
   const [collage, setCollage] = useState(false);
   const [skipped, setSkipped] = useState<SlideKind[]>([]);
@@ -81,7 +81,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
     if (!open) return;
     const fresh = new Date();
     setNow(fresh);
-    setTemplate(templateOff(listing, "kampanya", fresh) ? "vitrin" : "kampanya");
+    setTemplate(defaultTemplate(listing, fresh));
     setText(caption(listing, listingUrl(listing), fresh));
   }, [open, listing]);
 
@@ -111,7 +111,7 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
   const chosenSlides = slides.filter((slide) => !skipped.includes(slide));
   const seriesFormat: StudioFormat = format === "hikaye" ? "gonderi" : format;
   const canCollage = format === "hikaye" && template !== "teknik" && photos.length >= 3;
-  const coverTemplate: StudioSlide = templateOff(listing, "kampanya", now) ? "vitrin" : "kampanya";
+  const coverTemplate: StudioSlide = defaultTemplate(listing, now);
 
   // Draw again whenever a choice changes; an older drawing that finishes late is dropped.
   const plan = JSON.stringify({ mode, format: mode === "seri" ? seriesFormat : format, template, collage: canCollage && collage, chosenSlides, ordered });
@@ -296,7 +296,10 @@ export const InstagramStudio = ({ listing, open, onClose, unsaved }: { listing: 
                 />
                 <p className="mt-1.5 text-xs text-subtle">
                   {TEMPLATES[template].text}
-                  {templateOff(listing, "kampanya", now) && " Kampanya şablonu son 14 günde fiyatı düşen ilanda açılır."}
+                  {(Object.keys(TEMPLATE_RULES) as StudioTemplate[])
+                    .filter((key) => templateOff(listing, key, now))
+                    .map((key) => ` ${TEMPLATE_RULES[key]}`)
+                    .join("")}
                 </p>
               </div>
             ) : (

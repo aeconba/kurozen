@@ -19,7 +19,7 @@ import type { Listing } from "./types";
  * ordinary photos fill their frame.
  */
 
-export type StudioSlide = "vitrin" | "teknik" | "kampanya" | "rapor" | "fotograflar" | "iletisim";
+export type StudioSlide = "vitrin" | "teknik" | "kampanya" | "satildi" | "rapor" | "fotograflar" | "iletisim";
 
 export type RenderInput = {
   listing: Listing;
@@ -511,7 +511,7 @@ const titleBlock = (ctx: Ctx, title: string, y: number, width: number, size: num
   return y + (lines.length - 1) * Math.round(size * 1.18);
 };
 
-/** Vitrin and Kampanya (the cover): the product, what it is, the price and three key facts. */
+/** Vitrin and Fiyat düştü (the cover): the product, what it is, the price and three key facts. */
 const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
   const { listing, format } = input;
   const campaign = input.slide === "kampanya" ? priceDrop(listing, input.now) : null;
@@ -542,7 +542,7 @@ const showcase = async (ctx: Ctx, input: RenderInput, width: number, footerTop: 
   if (facts.length > 0) factStrip(ctx, facts, y + 48, width);
 };
 
-/** The old price struck through (Kampanya), then the price large; returns its baseline. */
+/** The old price struck through (Fiyat düştü), then the price large; returns its baseline. */
 const priceBlock = (ctx: Ctx, listing: Listing, campaign: { from: number; to: number } | null, y: number) => {
   if (campaign) {
     y += 62;
@@ -560,6 +560,51 @@ const priceBlock = (ctx: Ctx, listing: Listing, campaign: { from: number; to: nu
   ctx.font = `800 100px ${DISPLAY}`;
   glowText(ctx, formatPrice(listing.price), LEFT, y);
   return y;
+};
+
+/**
+ * Satıldı: the product (dimmed), a large SATILDI, the title and one line asking for what they look for. No price: the
+ * listing's price is not always what it sold for.
+ */
+const soldCard = async (ctx: Ctx, input: RenderInput, width: number, footerTop: number) => {
+  const { listing, format } = input;
+  const textWidth = width - LEFT * 2;
+  const stamp = (y: number) => {
+    ctx.fillStyle = FG;
+    ctx.font = `800 150px ${DISPLAY}`;
+    glowText(ctx, fit(ctx, "SATILDI", textWidth), LEFT, y, 0.14);
+  };
+  const ask = (y: number) => {
+    ctx.font = `400 34px ${TEXT}`;
+    ctx.fillStyle = SOFT;
+    ctx.fillText(fit(ctx, "Benzerini arıyorsan DM at, bulunca haber verelim.", textWidth), LEFT, y);
+  };
+
+  if (input.photos.length === 0) {
+    // Text only: the block sits in the middle of the card.
+    ctx.font = `700 64px ${DISPLAY}`;
+    const lines = wrap(ctx, listing.title, textWidth, 3).length;
+    const top = safe(format).top + badgeRoom(input);
+    const blockHeight = 110 + 110 + (lines - 1) * 76 + 80;
+    let y = top + Math.max(120, (footerTop - top - blockHeight) / 2) + 110;
+    badges(ctx, input);
+    stamp(y);
+    y = titleBlock(ctx, listing.title, y + 110, textWidth, 64, 3);
+    ask(y + 80);
+    return;
+  }
+
+  // Measured from the footer up, as on Vitrin, so the photo takes the rest of the card.
+  ctx.font = `700 54px ${DISPLAY}`;
+  const titleLines = wrap(ctx, listing.title, textWidth, 2).length;
+  const textHeight = 70 + 88 + (titleLines - 1) * 64 + 72 + 56;
+  const photoHeight = Math.max(380, footerTop - textHeight);
+  await heroPhoto(ctx, input, width, photoHeight);
+  badges(ctx, input);
+  let y = photoHeight + 70;
+  stamp(y);
+  y = titleBlock(ctx, listing.title, y + 88, textWidth, 54, 2);
+  ask(y + 72);
 };
 
 /** Teknik: on its own, the title, price and a small photo over the details; in a carousel, only the details. */
@@ -705,6 +750,9 @@ export const renderStudio = async (input: RenderInput): Promise<Blob> => {
     case "vitrin":
     case "kampanya":
       await showcase(ctx, input, width, footerTop);
+      break;
+    case "satildi":
+      await soldCard(ctx, input, width, footerTop);
       break;
     case "teknik":
       await technical(ctx, input, width, footerTop);

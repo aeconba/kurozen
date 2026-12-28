@@ -23,6 +23,17 @@ function accounts_enabled(): bool
     return mail_configured();
 }
 
+/**
+ * Interests, part and system requests, price alerts and favourites are for members: while accounts are on (mail is
+ * set up), a visitor who is not signed in is refused before the request is read.
+ */
+function require_member(string $message): void
+{
+    if (current_customer() === null && accounts_enabled()) {
+        throw new HttpError(401, $message);
+    }
+}
+
 function require_accounts(): void
 {
     if (!accounts_enabled()) {
