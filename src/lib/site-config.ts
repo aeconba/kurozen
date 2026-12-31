@@ -63,6 +63,7 @@ export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
     { href: "/blog/", label: "Blog", serverOnly: true },
   ],
   more: [
+    { href: "/haberler/", label: "KurozenNews", description: "Donanım dünyasından günün haberleri", serverOnly: true },
     { href: "/butceye-gore/", label: "Bütçeye Göre", description: "Bütçene uyan hazır sistemler" },
     { href: "/sistemini-yukselt/", label: "Sistemini Yükselt", description: "Hangi parça en çok FPS kazandırır" },
     { href: "/son-satilanlar/", label: "Son Satılanlar", description: "Yeni sahiplerine ulaşanlar" },

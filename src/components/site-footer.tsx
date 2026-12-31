@@ -64,7 +64,7 @@ const columns = [
     title: "Kurumsal",
     links: [
       { href: "/hakkimizda/", label: "Hakkımızda" },
-      ...(serverMode ? [{ href: "/blog/", label: "Blog" }] : []),
+      ...(serverMode ? [{ href: "/blog/", label: "Blog" }, { href: "/haberler/", label: "KurozenNews" }] : []),
       { href: "/garanti/", label: "Garanti" },
       { href: "/iletisim/", label: "İletişim" },
       { href: "/iletisim/#isletme-bilgileri", label: "İşletme Bilgileri" },

@@ -133,7 +133,7 @@ const CommentForm = ({ postId, onSent, here }: { postId: string; onSent: (commen
   );
 };
 
-const ShareRow = ({ title, url }: { title: string; url: string }) => {
+export const ShareRow = ({ title, url }: { title: string; url: string }) => {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
