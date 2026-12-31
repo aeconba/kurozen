@@ -59,7 +59,7 @@ export const NewsView = () => {
   }
   if (!slug || missing) {
     return (
-      <EmptyState icon={Rss} title="Haber bulunamadı" className="mt-16" action={<ButtonLink href="/haberler/">Tüm Haberler</ButtonLink>}>
+      <EmptyState icon={Rss} title="Haber bulunamadı" className="mt-16" action={<ButtonLink href="/blog/?tur=haberler">Tüm Haberler</ButtonLink>}>
         Bu haber kaldırılmış ya da adresi değişmiş olabilir.
       </EmptyState>
     );
@@ -74,18 +74,19 @@ export const NewsView = () => {
   return (
     <article className="pb-16">
       <div className="mx-auto max-w-3xl pt-8 sm:pt-14">
-        <Link href="/haberler/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+        <Link href="/blog/?tur=haberler" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
           <ArrowLeft className="size-4" aria-hidden />
-          KurozenNews
+          News&amp;Blog
         </Link>
         <NewsMeta news={news} className="mt-6" />
         <h1 className="mt-4 font-display text-[2rem] font-bold leading-[1.15] tracking-tight text-balance sm:text-5xl">{news.title}</h1>
         <p className="mt-5 text-lg leading-relaxed text-muted text-pretty sm:text-xl">{news.summary}</p>
       </div>
 
-      <div className="mx-auto mt-10 max-w-5xl">
+      <figure className="mx-auto mt-10 max-w-5xl">
         <NewsCover news={news} size="page" className="rounded-2xl" />
-      </div>
+        {news.image && <figcaption className="mt-2 text-right text-xs text-muted">Görsel: {news.image.credit}</figcaption>}
+      </figure>
 
       <div className="mx-auto mt-10 max-w-3xl sm:mt-12">
         <PostBody source={news.body} />
@@ -122,7 +123,7 @@ export const NewsView = () => {
             {news.tags.map((tag) => (
               <Link
                 key={tag}
-                href={`/haberler/?etiket=${tag}`}
+                href={`/blog/?tur=haberler&etiket=${tag}`}
                 className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs font-medium text-muted hover:border-line-strong hover:text-fg"
               >
                 {newsTagLabel(tag)}

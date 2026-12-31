@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
-import { BlogList } from "@/components/blog/blog-list";
+import { Suspense } from "react";
+import { NewsBlog } from "@/components/blog/news-blog";
 import { Container, PageHeader } from "@/components/section";
+import { LoadingBlock } from "@/components/ui/states";
 import { pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
-  title: "Blog: ikinci el PC rehberleri",
+  title: "Kurozen News&Blog: donanım haberleri ve rehberler",
   description:
-    "Kurozen Gear blogu: ikinci el ekran kartı, işlemci ve hazır sistem alırken ve satarken bilmen gerekenler, donanım rehberleri.",
+    "Kurozen News&Blog: ekran kartı, işlemci ve donanım markalarından günün haberleri; ikinci el PC alırken ve satarken bilmen gerekenler, donanım rehberleri.",
   path: "/blog/",
 });
 
-export default function BlogPage() {
+export default function NewsBlogPage() {
   return (
     <Container className="pb-20">
-      <PageHeader title="Rehberler ve donanım yazıları" />
-      <BlogList />
+      <PageHeader title="Kurozen News&Blog">Donanım dünyasından günün haberleri ve Kurozen&apos;in rehberleri.</PageHeader>
+      <Suspense fallback={<div className="mt-10"><LoadingBlock label="Yükleniyor" /></div>}>
+        <NewsBlog />
+      </Suspense>
     </Container>
   );
 }

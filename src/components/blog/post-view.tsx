@@ -201,7 +201,7 @@ export const PostView = () => {
   }
   if (!slug || missing) {
     return (
-      <EmptyState icon={Newspaper} title="Yazı bulunamadı" className="mt-16" action={<ButtonLink href="/blog/">Bloga Dön</ButtonLink>}>
+      <EmptyState icon={Newspaper} title="Yazı bulunamadı" className="mt-16" action={<ButtonLink href="/blog/?tur=blog">Tüm Yazılar</ButtonLink>}>
         Bu yazı kaldırılmış ya da adresi değişmiş olabilir.
       </EmptyState>
     );
@@ -218,9 +218,9 @@ export const PostView = () => {
   return (
     <article className="pb-16">
       <div className="mx-auto max-w-3xl pt-8 sm:pt-14">
-        <Link href="/blog/" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
+        <Link href="/blog/?tur=blog" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
           <ArrowLeft className="size-4" aria-hidden />
-          Blog
+          News&amp;Blog
         </Link>
         <PostMeta post={post} className="mt-6" />
         <h1 className="mt-4 font-display text-[2rem] font-bold leading-[1.15] tracking-tight sm:text-5xl">{post.title}</h1>

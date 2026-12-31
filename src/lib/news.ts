@@ -1,6 +1,6 @@
 /**
- * KurozenNews: PC hardware news a scheduled writer sends to the live site (api news/ingest), shown on
- * /haberler/ and /haberler/<slug>/. The body is the blog's Markdown subset, drawn with the blog's parser.
+ * KurozenNews: PC hardware news a scheduled writer sends to the live site (api news/ingest), listed on
+ * Kurozen News&Blog (/blog/?tur=haberler) and shown on /haberler/<slug>/. The body is the blog's Markdown subset, drawn with the blog's parser.
  */
 
 export const newsTags = {
@@ -21,6 +21,9 @@ export type NewsTag = keyof typeof newsTags;
 
 export type NewsSource = { name: string; url: string };
 
+/** The maker's official image for an item (the panel also gets the page it came from). */
+export type NewsImage = { id: string; credit: string; width: number; height: number; source?: string };
+
 export type NewsSummary = {
   id: string;
   slug: string;
@@ -30,12 +33,15 @@ export type NewsSummary = {
   brands: string[];
   sources: NewsSource[];
   publishedAt: string;
+  image: NewsImage | null;
+  likes: number;
+  comments: number;
 };
 
-export type NewsItem = NewsSummary & { body: string; meaning: string };
+export type NewsItem = Omit<NewsSummary, "likes" | "comments"> & { body: string; meaning: string };
 
 export type NewsStatus = "yayinda" | "gizli";
-export type AdminNewsItem = NewsItem & { status: NewsStatus };
+export type AdminNewsItem = NewsItem & { status: NewsStatus; likes: number; dislikes: number; comments: number };
 export type AdminNewsData = {
   news: AdminNewsItem[];
   key: { set: boolean; createdAt: string | null };

@@ -12,7 +12,7 @@ const pages = ["/", "/ilanlar/", "/sistemini-sat/", "/takas/", "/sistem-topla/",
 export const sitemapPaths = (live: boolean) => [
   ...pages,
   ...seoCategories.map((page) => `/ikinci-el/${page.category}/`),
-  ...(live ? ["/blog/", "/haberler/"] : ["/demo-hakkinda/"]),
+  ...(live ? ["/blog/"] : ["/demo-hakkinda/"]),
   ...legalDocs.map((doc) => `/yasal/${doc.slug}/`),
 ];
 
