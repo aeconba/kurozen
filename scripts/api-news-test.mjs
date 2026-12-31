@@ -6,8 +6,13 @@
  *   php -S 127.0.0.1:8090 -t out scripts/php-router.php
  *   API_BASE=http://127.0.0.1:8090/api DB_PASS=... node scripts/api-news-test.mjs
  *
+ * Needs the mail config (SMTP to 127.0.0.1:2525, served here by the fake SMTP server): members sign up with a code.
+ *
  * Never point this at the live site: it runs setup and writes records.
  */
+import { execFileSync } from "node:child_process";
+import { decodeParts, decodeSubject, startFakeSmtp } from "./fake-smtp.mjs";
+
 const BASE = process.env.API_BASE ?? "http://127.0.0.1:8090/api";
 const SITE = BASE.replace(/\/api$/, "");
 const DB_PASS = process.env.DB_PASS;
@@ -87,6 +92,20 @@ await fetch(`${BASE}/setup.php`, {
 const ali = browser();
 await ali.call("auth/login", { body: { username: "alierenconba", password: "GeciciSifre-123" } });
 await ali.call("auth/password", { body: { current: "GeciciSifre-123", next: "AliYeniSifre-2027" } });
+await ali.call("admin/mail-switch", { body: { on: true } });
+await ali.call("auth/profile", { body: { email: "panel@kurozen.tr", notify: true } });
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const smtp = await startFakeSmtp(2525);
+const lastTo = (address) => smtp.messages.filter((m) => m.to.includes(address)).at(-1);
+const codeIn = (msg) => (msg ? decodeParts(msg.data).text.match(/\b(\d{6})\b/)?.[1] : undefined);
+const signUp = async (email, name, phone) => {
+  const who = browser();
+  await who.call("customer/register", { body: { name, email, phone, terms: true } });
+  await wait(200);
+  await who.call("customer/verify", { body: { email, code: codeIn(lastTo(email)) } });
+  return who;
+};
 const guest = browser();
 
 /* ------------------------------- The key -------------------------------- */
@@ -141,6 +160,7 @@ const mixed = await writer("news/ingest", key, {
 });
 const reasons = (mixed.data?.skipped ?? []).map((s) => s.reason).join(" | ");
 check("bozuk haberler atlanır, sağlam olan girer", mixed.status === 200 && mixed.data.created.length === 1 && mixed.data.skipped.length === 6, JSON.stringify(mixed.data));
+check("uzunluk nedeni iki sınırı da söyler", reasons.includes("Başlık 10–140 karakter olmalı (141)"), reasons);
 check("atlanma nedenleri Türkçe", /https/.test(reasons) && /başlık/i.test(reasons) && /etiket/i.test(reasons) && /kaynak/i.test(reasons) && /slogan/i.test(reasons) && /özet/i.test(reasons), reasons);
 check("liste olmayan gövde reddedilir", (await writer("news/ingest", key, { items: "yok" })).status === 400);
 check("bir çağrıda en çok 8 haber", (await writer("news/ingest", key, { items: Array.from({ length: 9 }, (_, i) => item(100 + i)) })).status === 422);
@@ -185,6 +205,71 @@ check("haber silinir", (await ali.call("admin/news-delete", { body: { id: panelB
 check("silinen haber açılmaz", (await guest.call(`news/post&slug=${slugB}`)).status === 404);
 const reuse = await writer("news/ingest", key, { items: [item(2, { title: "Samsung yeni SSD serisini duyurdu", tags: ["depolama"], sources: [{ name: "K", url: "https://example.com/haber/2" }] })] });
 check("silinen haber yeniden gönderilebilir", reuse.data.created.length === 1 && reuse.data.created[0].slug === slugB, JSON.stringify(reuse.data));
+
+/* ---------------------- Reactions and comments (v0.36) ---------------------- */
+
+{
+  const newsId = panelA.id;
+  const TITLE = panelA.title;
+  check("girişsiz haber tepkisi 401", (await guest.call("news/react", { body: { newsId, value: "like" } })).status === 401);
+  const uye = await signUp("mert@ornek.com", "Mert Kaya", "5324445566");
+  const liked = await uye.call("news/react", { body: { newsId, value: "like" } });
+  check("haber beğenisi", liked.status === 200 && liked.data.likes === 1 && liked.data.mine === "like", JSON.stringify(liked.data));
+  check("haber sayfası tepkiyi taşır", (await uye.call(`news/post&slug=${slugA}`)).data.mine === "like");
+  const visitorView = (await guest.call(`news/post&slug=${slugA}`)).data;
+  check("ziyaretçi: beğeni sayısı var, beğenmeme yok", visitorView.likes === 1 && visitorView.mine === null && !("dislikes" in visitorView) && Array.isArray(visitorView.comments), JSON.stringify(Object.keys(visitorView)));
+  const listedA = (await guest.call("news/list")).data.news.find((n) => n.slug === slugA);
+  check("listede beğeni ve yorum sayısı", listedA.likes === 1 && listedA.comments === 0 && !("dislikes" in listedA), JSON.stringify(listedA));
+  const dis = await uye.call("news/react", { body: { newsId, value: "dislike" } });
+  check("habere beğenmeme", dis.data.likes === 0 && dis.data.mine === "dislike");
+  const counts = (await ali.call("admin/news")).data.news.find((n) => n.id === newsId);
+  check("panel haber sayıları", counts.likes === 0 && counts.dislikes === 1 && counts.comments === 0, JSON.stringify({ l: counts.likes, d: counts.dislikes, c: counts.comments }));
+  check("geçersiz tepki 422", (await uye.call("news/react", { body: { newsId, value: "x" } })).status === 422);
+  check("olmayan habere tepki 404", (await uye.call("news/react", { body: { newsId: "news_yok", value: "like" } })).status === 404);
+  await uye.call("news/react", { body: { newsId, value: "like" } });
+
+  check("girişsiz yorum 401", (await guest.call("news/comment", { body: { newsId, text: "Merhaba dünya" } })).status === 401);
+  check("kısa yorum 422", (await uye.call("news/comment", { body: { newsId, text: "ok" } })).status === 422);
+  const yorum = await uye.call("news/comment", { body: { newsId, text: "Güzel haber, teşekkürler." } });
+  check("haber yorumu onay bekler", yorum.status === 200 && yorum.data.comment.status === "bekliyor" && yorum.data.comment.newsId === newsId, JSON.stringify(yorum.data));
+  await wait(400);
+  const adminMail = lastTo("panel@kurozen.tr");
+  check("yöneticiye yeni haber yorumu e-postası", adminMail && decodeParts(adminMail.data).text.includes("Haber:"), adminMail ? decodeSubject(adminMail.data) : "yok");
+  check("bekleyen yorum ziyaretçiye görünmez", (await guest.call(`news/post&slug=${slugA}`)).data.comments.length === 0);
+  const own = (await uye.call(`news/post&slug=${slugA}`)).data.comments;
+  check("yazan kendi bekleyen yorumunu görür", own.length === 1 && own[0].mine === true, JSON.stringify(own));
+  const moderation = (await ali.call("admin/blog-comments")).data.comments;
+  const row = moderation.find((c) => c.type === "news");
+  check("panel yorum listesinde haber", row && row.title === TITLE && row.slug === slugA && row.name === "Mert K.", JSON.stringify(moderation));
+  await ali.call("admin/blog-comment", { body: { id: yorum.data.comment.id, status: "yayinda" } });
+  const shown = (await guest.call(`news/post&slug=${slugA}`)).data.comments;
+  check("onaylanan yorum görünür", shown.length === 1 && shown[0].text.includes("Güzel haber") && shown[0].mine === undefined, JSON.stringify(shown));
+  check("listede yorum sayısı", (await guest.call("news/list")).data.news.find((n) => n.slug === slugA).comments === 1);
+  await wait(400);
+  const published = lastTo("mert@ornek.com");
+  check("yorum yayımlandı e-postası haber linkiyle", published && decodeSubject(published.data) === "Yorumun yayımlandı" && decodeParts(published.data).text.includes(`/haberler/${slugA}/#yorumlar`), published ? decodeParts(published.data).text.slice(0, 200) : "yok");
+
+  await ali.call("admin/news-status", { body: { id: newsId, status: "gizli" } });
+  check("gizli habere tepki 404", (await uye.call("news/react", { body: { newsId, value: "like" } })).status === 404);
+  check("gizli habere yorum 404", (await uye.call("news/comment", { body: { newsId, text: "Yine yazıyorum." } })).status === 404);
+  await ali.call("admin/news-status", { body: { id: newsId, status: "yayinda" } });
+
+  await uye.call("customer/delete-code", { body: {} });
+  await wait(300);
+  await uye.call("customer/delete", { body: { code: codeIn(lastTo("mert@ornek.com")) } });
+  const after = (await ali.call("admin/news")).data.news.find((n) => n.id === newsId);
+  check("hesap silinince haber yorumu ve tepkisi silinir", after.comments === 0 && after.likes === 0 && after.dislikes === 0 && !(await ali.call("admin/blog-comments")).data.comments.some((c) => c.type === "news"), JSON.stringify(after));
+
+  // Deleting a news item takes its reactions and comments with it (the re-sent Samsung item, not used later).
+  const doomed = (await ali.call("admin/news")).data.news.find((n) => n.slug === slugB).id;
+  const ikinci = await signUp("selin@ornek.com", "Selin Ak", "5327778899");
+  await ikinci.call("news/react", { body: { newsId: doomed, value: "like" } });
+  await ikinci.call("news/comment", { body: { newsId: doomed, text: "Silinecek haberde yorum." } });
+  const count = () => execFileSync("mysql", ["-uroot", "kurozen", "-N", "-e", `SELECT COUNT(*) FROM records WHERE kind IN ('news-reaction','news-comment') AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.newsId')) = '${doomed}'`], { encoding: "utf8" }).trim();
+  const before = count();
+  await ali.call("admin/news-delete", { body: { id: doomed } });
+  check("haber silinince yorum ve tepkiler gider", before === "2" && count() === "0", `${before} -> ${count()}`);
+}
 
 /* ------------------------------ Daily limit ------------------------------ */
 

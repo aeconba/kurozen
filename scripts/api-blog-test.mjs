@@ -148,6 +148,29 @@ check("ikinci beğeni geri alır, sayı eksiye düşmez", unliked.data.liked ===
 await ayse.call("blog/like", { body: { postId } });
 check("taslağa beğeni 404", (await ayse.call("blog/like", { body: { postId: first.data.posts[0].id } })).status === 404);
 
+/* ------------------------- Reactions (v0.36) ------------------------- */
+
+{
+  // Likes saved before v0.36 carry no "value": they still count as likes.
+  execFileSync("mysql", ["-uroot", "kurozen", "-e", "UPDATE records SET data = JSON_REMOVE(data, '$.value') WHERE kind = 'post-like'"]);
+  const old = (await ayse.call("blog/post&slug=ekran-karti-rehberi")).data;
+  check("eski beğeni kaydı beğeni sayılır", old.likes === 1 && old.mine === "like", JSON.stringify({ likes: old.likes, mine: old.mine }));
+  const dis = await ayse.call("blog/react", { body: { postId, value: "dislike" } });
+  const rows = execFileSync("mysql", ["-uroot", "kurozen", "-N", "-e", "SELECT COUNT(*) FROM records WHERE kind = 'post-like'"], { encoding: "utf8" }).trim();
+  check("beğeniden beğenmemeye geçiş tek kayıt", dis.status === 200 && dis.data.likes === 0 && dis.data.mine === "dislike" && rows === "1", JSON.stringify(dis.data) + " rows=" + rows);
+  const visitor = (await anon.call("blog/post&slug=ekran-karti-rehberi")).data;
+  check("ziyaretçi yanıtında beğenmeme sayısı yok", !("dislikes" in visitor) && visitor.mine === null && visitor.likes === 0, JSON.stringify(Object.keys(visitor)));
+  check("listede beğenmeme sayısı yok", !("dislikes" in (await anon.call("blog/list")).data.posts[0]));
+  check("panel beğenmemeyi görür", (await ali.call("admin/posts")).data.posts.find((p) => p.id === postId).dislikes === 1);
+  const none = await ayse.call("blog/react", { body: { postId, value: "none" } });
+  check("geri alma", none.status === 200 && none.data.mine === null && none.data.likes === 0, JSON.stringify(none.data));
+  check("geçersiz değer 422", (await ayse.call("blog/react", { body: { postId, value: "love" } })).status === 422);
+  check("girişsiz tepki 401", (await anon.call("blog/react", { body: { postId, value: "like" } })).status === 401);
+  check("taslağa tepki 404", (await ayse.call("blog/react", { body: { postId: first.data.posts[0].id, value: "like" } })).status === 404);
+  const back = await ayse.call("blog/react", { body: { postId, value: "like" } });
+  check("yeniden beğeni", back.data.likes === 1 && back.data.mine === "like");
+}
+
 /* ------------------------------ Comments ------------------------------ */
 
 check("girişsiz yorum 401", (await anon.call("blog/comment", { body: { postId, text: "Merhaba" } })).status === 401);

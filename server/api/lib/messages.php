@@ -489,7 +489,7 @@ function event_message(string $event, array $vars): array
         ],
         'admin-blog-comment' => [
             "Kurozen Gear: Blogda onay bekleyen yeni yorum var. $link", 'Blog: onay bekleyen yorum', 'Yönetim', 'Yeni blog yorumu',
-            ["\"$title\" yazısına yeni bir yorum yazıldı. Onaylayınca sitede görünür."], [['Yazı', $title]], 'Panelde aç',
+            ["\"$title\" için yeni bir yorum yazıldı. Onaylayınca sitede görünür."], [['Başlık', $title]], 'Panelde aç',
         ],
         'admin-new-question' => [
             "Kurozen Gear: \"$listing\" ilanına yeni soru var. $link", "İlana yeni soru: $listing", 'Yönetim', 'İlana yeni soru',

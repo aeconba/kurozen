@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /*
- * Blog. Posts are written in the panel (kind 'post'); signed-in accounts like them ('post-like', one per account)
- * and comment on them ('post-comment', published once the admin approves). Drafts never leave the panel.
+ * Blog. Posts are written in the panel (kind 'post'); signed-in accounts like or dislike them ('post-like', one per
+ * account) and comment on them ('post-comment', published once the admin approves): see engage.php. Drafts never
+ * leave the panel.
  * The body is a small Markdown subset; the site draws it, nothing here renders HTML from it.
  */
 
@@ -62,17 +63,10 @@ function blog_sync_photos(string $postId, array $post): void
     release_photos($owner, $ids);
 }
 
-/** Likes and published comments per post id. */
+/** Likes, dislikes and published comments per post id. */
 function blog_counts(): array
 {
-    $counts = [];
-    $rows = db()->query("SELECT kind, JSON_UNQUOTE(JSON_EXTRACT(data, '$.postId')) AS post, COUNT(*) AS n FROM records
-        WHERE kind = 'post-like' OR (kind = 'post-comment' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'yayinda')
-        GROUP BY kind, post")->fetchAll();
-    foreach ($rows as $row) {
-        $counts[(string) $row['post']][$row['kind'] === 'post-like' ? 'likes' : 'comments'] = (int) $row['n'];
-    }
-    return $counts;
+    return engage_counts('post');
 }
 
 function blog_all_posts(): array
@@ -122,15 +116,6 @@ function blog_summary(array $post, array $counts): array
     ];
 }
 
-function blog_comment_view(array $comment, ?int $customerId): array
-{
-    $view = array_intersect_key($comment, array_flip(['id', 'postId', 'name', 'text', 'status', 'createdAt']));
-    if ($customerId !== null && ($comment['customerId'] ?? null) === $customerId) {
-        $view['mine'] = true;
-    }
-    return $view;
-}
-
 /* --------------------------------- Public --------------------------------- */
 
 /** GET blog/list: published posts, newest first, without their bodies. */
@@ -142,7 +127,7 @@ function blog_list(): array
     return ['posts' => array_map(static fn (array $post): array => blog_summary($post, $counts), $posts)];
 }
 
-/** GET blog/post&slug=: one published post, its likes, and its published comments (plus the visitor's own). */
+/** GET blog/post&slug=: one published post, its likes, the visitor's reaction, and its published comments (plus the visitor's own). */
 function blog_post(): array
 {
     $slug = is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '';
@@ -152,41 +137,39 @@ function blog_post(): array
     }
     $customer = current_customer();
     $customerId = $customer === null ? null : (int) $customer['id'];
-    $counts = blog_counts();
-    $liked = $customerId !== null && fetch_record('post-like', 'pl-' . $post['id'] . '-' . $customerId) !== null;
-    $stmt = db()->prepare("SELECT data FROM records WHERE kind = 'post-comment' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.postId')) = ? ORDER BY created_at ASC");
-    $stmt->execute([$post['id']]);
-    $comments = [];
-    foreach ($stmt->fetchAll() as $row) {
-        $comment = json_decode((string) $row['data'], true) ?: [];
-        $own = $customerId !== null && ($comment['customerId'] ?? null) === $customerId;
-        if (($comment['status'] ?? '') === 'yayinda' || ($own && ($comment['status'] ?? '') === 'bekliyor')) {
-            $comments[] = blog_comment_view($comment, $customerId);
-        }
-    }
+    $id = (string) $post['id'];
+    $mine = engage_mine('post', $id, $customerId);
     unset($post['version']);
     return [
         'post' => $post + ['readMinutes' => blog_read_minutes((string) $post['body'])],
-        'likes' => $counts[$post['id']]['likes'] ?? 0,
-        'liked' => $liked,
-        'comments' => $comments,
+        'likes' => engage_counts('post', $id)[$id]['likes'] ?? 0,
+        'mine' => $mine,
+        'liked' => $mine === 'like',
+        'comments' => engage_comments_for('post', $id, $customerId),
     ];
 }
 
-/** POST blog/like {postId}: likes the post, or takes the like back. */
+/** POST blog/react {postId, value}: like, dislike, or none to take the reaction back. */
+function blog_react(): array
+{
+    $customer = current_customer() ?? throw new HttpError(401, 'Tepki vermek için giriş yapmalısın.');
+    $in = input();
+    $value = engage_value_input($in);
+    $post = blog_published_by_id($in['postId'] ?? null);
+    rate_limit('blog-like', 60, 3600);
+    return engage_react('post', (string) $post['id'], (int) $customer['id'], $value);
+}
+
+/** POST blog/like {postId}: the pre-v0.36 toggle (likes the post, or takes the like back); kept for open pages. */
 function blog_like(): array
 {
     $customer = current_customer() ?? throw new HttpError(401, 'Beğenmek için giriş yapmalısın.');
     $post = blog_published_by_id(input()['postId'] ?? null);
     rate_limit('blog-like', 60, 3600);
-    $id = 'pl-' . $post['id'] . '-' . (int) $customer['id'];
-    $existing = fetch_record('post-like', $id);
-    if ($existing !== null) {
-        db()->prepare("DELETE FROM records WHERE kind = 'post-like' AND id = ?")->execute([$id]);
-    } else {
-        write_record('post-like', $id, ['postId' => $post['id'], 'createdAt' => iso_now()], null, 'c:' . (int) $customer['id']);
-    }
-    return ['liked' => $existing === null, 'likes' => blog_counts()[$post['id']]['likes'] ?? 0];
+    $id = (string) $post['id'];
+    $value = engage_mine('post', $id, (int) $customer['id']) === 'like' ? 'none' : 'like';
+    $result = engage_react('post', $id, (int) $customer['id'], $value);
+    return ['liked' => $result['mine'] === 'like', 'likes' => $result['likes']];
 }
 
 /** POST blog/comment {postId, text}: a comment from a signed-in account, shown once the admin approves it. */
@@ -195,26 +178,8 @@ function blog_comment(): array
     $customer = current_customer() ?? throw new HttpError(401, 'Yorum yazmak için giriş yapmalısın.');
     $in = input();
     $post = blog_published_by_id($in['postId'] ?? null);
-    $text = text_field($in, 'text', 1000, true, 'Yorum');
-    if (mb_strlen($text) < 3) {
-        throw new HttpError(422, 'Yorumun en az 3 karakter olmalı.');
-    }
-    rate_limit('blog-comment', 5, 3600);
-    $comment = [
-        'id' => random_id('pc'),
-        'postId' => (string) $post['id'],
-        'customerId' => (int) $customer['id'],
-        'name' => short_name((string) $customer['name']),
-        'text' => $text,
-        'status' => 'bekliyor',
-        'createdAt' => iso_now(),
-    ];
-    write_record('post-comment', $comment['id'], $comment, null, 'c:' . (int) $customer['id']);
-    notify_event('admin-blog-comment', 'post:' . $post['id'], [], [
-        'title' => (string) $post['title'],
-        'link' => panel_url('/yonetim/blog/?sekme=yorumlar'),
-    ]);
-    return ['comment' => blog_comment_view($comment, (int) $customer['id'])];
+    $text = engage_comment_text($in);
+    return ['comment' => engage_comment('post', $post, $customer, $text)];
 }
 
 /* ---------------------------------- Panel --------------------------------- */
@@ -225,11 +190,12 @@ function admin_posts(): array
     require_user();
     blog_seed_drafts();
     $counts = blog_counts();
-    $pending = db()->query("SELECT COUNT(*) FROM records WHERE kind = 'post-comment' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'bekliyor'")->fetchColumn();
+    $pending = db()->query("SELECT COUNT(*) FROM records WHERE kind IN ('post-comment', 'news-comment') AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'bekliyor'")->fetchColumn();
     return [
         'posts' => array_map(static fn (array $post): array => $post + [
             'readMinutes' => blog_read_minutes((string) ($post['body'] ?? '')),
             'likes' => $counts[$post['id']]['likes'] ?? 0,
+            'dislikes' => $counts[$post['id']]['dislikes'] ?? 0,
             'comments' => $counts[$post['id']]['comments'] ?? 0,
         ], blog_all_posts()),
         'pendingComments' => (int) $pending,
@@ -320,7 +286,7 @@ function admin_post_delete(): array
         $id = record_id(input()['id'] ?? null);
         $row = fetch_record('post', $id, true) ?? throw new HttpError(404, 'Yazı bulunamadı.');
         $title = (string) (decode_record($row)['title'] ?? '');
-        $pdo->prepare("DELETE FROM records WHERE kind IN ('post-like', 'post-comment') AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.postId')) = ?")->execute([$id]);
+        engage_delete_target('post', $id);
         $pdo->prepare("DELETE FROM records WHERE kind = 'post' AND id = ?")->execute([$id]);
         release_photos('post:' . $id);
         audit('post-delete', 'post:' . $id, $title, $user);
@@ -332,19 +298,29 @@ function admin_post_delete(): array
     return ['ok' => true];
 }
 
-/** GET admin/blog-comments: newest first, with the post's title. */
+/** GET admin/blog-comments: blog and news comments, newest first, each with its type and the item's title and address. */
 function admin_blog_comments(): array
 {
     require_user();
-    $titles = [];
+    $items = ['post' => [], 'news' => []];
     foreach (blog_all_posts() as $post) {
-        $titles[$post['id']] = (string) $post['title'];
+        $items['post'][$post['id']] = ['title' => (string) $post['title'], 'slug' => (string) $post['slug']];
     }
-    $rows = db()->query("SELECT data FROM records WHERE kind = 'post-comment' ORDER BY created_at DESC LIMIT 500")->fetchAll();
-    $comments = array_map(static function (array $row) use ($titles): array {
+    foreach (db()->query("SELECT id, data FROM records WHERE kind = 'news'")->fetchAll() as $row) {
+        $news = json_decode((string) $row['data'], true) ?: [];
+        $items['news'][(string) $row['id']] = ['title' => (string) ($news['title'] ?? ''), 'slug' => (string) ($news['slug'] ?? '')];
+    }
+    $rows = db()->query("SELECT kind, data FROM records WHERE kind IN ('post-comment', 'news-comment') ORDER BY created_at DESC LIMIT 500")->fetchAll();
+    $comments = array_map(static function (array $row) use ($items): array {
         $comment = json_decode((string) $row['data'], true) ?: [];
         unset($comment['customerId']);
-        return $comment + ['postTitle' => $titles[$comment['postId'] ?? ''] ?? ''];
+        $type = $row['kind'] === 'news-comment' ? 'news' : 'post';
+        $item = $items[$type][(string) ($comment[ENGAGE[$type]['field']] ?? '')] ?? ['title' => '', 'slug' => ''];
+        $extra = ['type' => $type, 'title' => $item['title'], 'slug' => $item['slug']];
+        if ($type === 'post') {
+            $extra['postTitle'] = $item['title'];
+        }
+        return $comment + $extra;
     }, $rows);
     return ['comments' => $comments];
 }
@@ -362,7 +338,12 @@ function admin_blog_comment(): array
     $pdo->beginTransaction();
     try {
         $id = record_id($in['id'] ?? null);
-        $row = fetch_record('post-comment', $id, true) ?? throw new HttpError(404, 'Yorum bulunamadı.');
+        $kind = 'post-comment';
+        $row = fetch_record($kind, $id, true);
+        if ($row === null) {
+            $kind = 'news-comment';
+            $row = fetch_record($kind, $id, true) ?? throw new HttpError(404, 'Yorum bulunamadı.');
+        }
         $comment = decode_record($row);
         $comment['status'] = $status;
         // The writer hears once, the first time the comment goes up; hiding and showing it again sends nothing.
@@ -370,8 +351,8 @@ function admin_blog_comment(): array
         if ($tell) {
             $comment['notifiedAt'] = iso_now();
         }
-        write_record('post-comment', $id, $comment, $row);
-        audit('blog-comment', 'post-comment:' . $id, $status, $user);
+        write_record($kind, $id, $comment, $row);
+        audit('blog-comment', $kind . ':' . $id, $status, $user);
         $pdo->commit();
     } catch (Throwable $error) {
         $pdo->rollBack();
@@ -782,6 +763,7 @@ MD,
 
 const BLOG_NEWSLETTER_FOOTER = "Bu e-postayı Kurozen Gear hesabında blog bültenini açtığın için aldın.";
 const BLOG_COMMENT_FOOTER = "Bu e-postayı Kurozen Gear blogunda yazdığın yorum için aldın.";
+const NEWS_COMMENT_FOOTER = "Bu e-postayı KurozenNews'te bir habere yazdığın yorum için aldın.";
 
 /** "<customer id>.<signature>": the newsletter's stop code, valid only for that member. */
 function blog_newsletter_code(int $customerId): string
@@ -868,16 +850,20 @@ function blog_comment_published_mail(array $comment): void
     if (is_string($stopped->fetchColumn())) {
         return;
     }
-    $post = blog_published_by_id($comment['postId'] ?? null);
-    $link = panel_url('/blog/' . $post['slug'] . '/#yorumlar');
+    $news = isset($comment['newsId']);
+    $item = $news ? news_published_by_id($comment['newsId']) : blog_published_by_id($comment['postId'] ?? null);
+    $link = panel_url(($news ? '/haberler/' : '/blog/') . $item['slug'] . '/#yorumlar');
     $unsubscribe = unsubscribe_url($contactId);
-    $title = (string) $post['title'];
-    $text = "Yorumun yayımlandı.\n\n“{$title}” yazısına yazdığın yorum artık herkese görünüyor.\n\nYazıya git: $link\n\n—\n" . BLOG_COMMENT_FOOTER . "\nBu bildirimleri almak istemiyorsan: $unsubscribe\n";
+    $title = (string) $item['title'];
+    [$eyebrow, $where, $go, $button, $footer, $kind] = $news
+        ? ['KurozenNews', 'haberine', 'Habere git', 'Habere Git', NEWS_COMMENT_FOOTER, 'news-comment']
+        : ['Blog', 'yazısına', 'Yazıya git', 'Yazıya Git', BLOG_COMMENT_FOOTER, 'post-comment'];
+    $text = "Yorumun yayımlandı.\n\n“{$title}” $where yazdığın yorum artık herkese görünüyor.\n\n$go: $link\n\n—\n" . $footer . "\nBu bildirimleri almak istemiyorsan: $unsubscribe\n";
     $html = mail_html([
-        'eyebrow' => 'Blog',
+        'eyebrow' => $eyebrow,
         'title' => 'Yorumun yayımlandı',
-        'paragraphs' => ["“{$title}” yazısına yazdığın yorum artık herkese görünüyor. İlgin için teşekkürler."],
-        'button' => ['Yazıya Git', $link],
-    ], BLOG_COMMENT_FOOTER, $unsubscribe);
-    send_email('blog-comment-published', 'post-comment:' . $comment['id'], (string) $customer['email'], 'Yorumun yayımlandı', $text, $html, ['List-Unsubscribe' => "<$unsubscribe>"]);
+        'paragraphs' => ["“{$title}” $where yazdığın yorum artık herkese görünüyor. İlgin için teşekkürler."],
+        'button' => [$button, $link],
+    ], $footer, $unsubscribe);
+    send_email('blog-comment-published', $kind . ':' . $comment['id'], (string) $customer['email'], 'Yorumun yayımlandı', $text, $html, ['List-Unsubscribe' => "<$unsubscribe>"]);
 }

@@ -29,6 +29,7 @@ require __DIR__ . '/lib/reviews.php';
 require __DIR__ . '/lib/pricing.php';
 require __DIR__ . '/lib/costs.php';
 require __DIR__ . '/lib/security.php';
+require __DIR__ . '/lib/engage.php';
 require __DIR__ . '/lib/blog.php';
 require __DIR__ . '/lib/wizard.php';
 require __DIR__ . '/lib/questions.php';
@@ -125,6 +126,9 @@ $routes = [
         'customer/review' => 'customer_review',
         'admin/review' => 'admin_review_save',
         'blog/like' => 'blog_like',
+        'blog/react' => 'blog_react',
+        'news/react' => 'news_react',
+        'news/comment' => 'news_comment',
         'wizard/save' => 'wizard_save',
         'wizard/delete' => 'wizard_delete',
         'admin/pc-part' => 'admin_pc_part',

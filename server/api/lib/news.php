@@ -67,7 +67,7 @@ function news_text(array $in, string $key, int $min, int $max, string $label): s
     $value = trim(str_replace("\r", '', $value));
     $length = mb_strlen($value);
     if ($length < $min || $length > $max) {
-        throw new NewsSkip("$label $min–$max karakter olmalı ($length).");
+        throw new NewsSkip("$label {$min}–{$max} karakter olmalı ($length).");
     }
     return $value;
 }
@@ -284,7 +284,12 @@ function news_list(): array
 {
     $rows = db()->query("SELECT data FROM records WHERE kind = 'news' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'yayinda'
         ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data, '$.publishedAt')) DESC LIMIT 200")->fetchAll();
-    return ['news' => array_map(static fn (array $row): array => news_view(json_decode((string) $row['data'], true) ?: []), $rows)];
+    $counts = engage_counts('news');
+    return ['news' => array_map(static function (array $row) use ($counts): array {
+        $news = json_decode((string) $row['data'], true) ?: [];
+        $id = (string) ($news['id'] ?? '');
+        return news_view($news) + ['likes' => $counts[$id]['likes'] ?? 0, 'comments' => $counts[$id]['comments'] ?? 0];
+    }, $rows)];
 }
 
 /** GET news/post&slug=: one published news item with its text. */
@@ -295,7 +300,47 @@ function news_post(): array
     if ($news === null || ($news['status'] ?? '') !== 'yayinda') {
         throw new HttpError(404, 'Haber bulunamadı.');
     }
-    return ['news' => news_view($news, true)];
+    $customer = current_customer();
+    $customerId = $customer === null ? null : (int) $customer['id'];
+    $id = (string) $news['id'];
+    return [
+        'news' => news_view($news, true),
+        'likes' => engage_counts('news', $id)[$id]['likes'] ?? 0,
+        'mine' => engage_mine('news', $id, $customerId),
+        'comments' => engage_comments_for('news', $id, $customerId),
+    ];
+}
+
+/** A published news item by id; hidden and deleted ones answer 404. */
+function news_published_by_id(mixed $id): array
+{
+    $row = fetch_record('news', record_id($id)) ?? throw new HttpError(404, 'Haber bulunamadı.');
+    $news = decode_record($row);
+    if (($news['status'] ?? '') !== 'yayinda') {
+        throw new HttpError(404, 'Haber bulunamadı.');
+    }
+    return $news;
+}
+
+/** POST news/react {newsId, value}: like, dislike, or none to take the reaction back. */
+function news_react(): array
+{
+    $customer = current_customer() ?? throw new HttpError(401, 'Tepki vermek için giriş yapmalısın.');
+    $in = input();
+    $value = engage_value_input($in);
+    $news = news_published_by_id($in['newsId'] ?? null);
+    rate_limit('news-react', 60, 3600);
+    return engage_react('news', (string) $news['id'], (int) $customer['id'], $value);
+}
+
+/** POST news/comment {newsId, text}: a comment from a signed-in account, shown once the admin approves it. */
+function news_comment(): array
+{
+    $customer = current_customer() ?? throw new HttpError(401, 'Yorum yazmak için giriş yapmalısın.');
+    $in = input();
+    $news = news_published_by_id($in['newsId'] ?? null);
+    $text = engage_comment_text($in);
+    return ['comment' => engage_comment('news', $news, $customer, $text)];
 }
 
 /* --------------------------------- Panel --------------------------------- */
@@ -306,10 +351,17 @@ function admin_news(): array
     require_user();
     $rows = db()->query("SELECT data FROM records WHERE kind = 'news' ORDER BY JSON_UNQUOTE(JSON_EXTRACT(data, '$.publishedAt')) DESC LIMIT 300")->fetchAll();
     $last = json_decode(setting('news_last_ingest') ?? 'null', true);
+    $counts = engage_counts('news');
     return [
-        'news' => array_map(static function (array $row): array {
+        'news' => array_map(static function (array $row) use ($counts): array {
             $news = json_decode((string) $row['data'], true) ?: [];
-            return news_view($news, true) + ['status' => $news['status'] ?? 'yayinda'];
+            $id = (string) ($news['id'] ?? '');
+            return news_view($news, true) + [
+                'status' => $news['status'] ?? 'yayinda',
+                'likes' => $counts[$id]['likes'] ?? 0,
+                'dislikes' => $counts[$id]['dislikes'] ?? 0,
+                'comments' => $counts[$id]['comments'] ?? 0,
+            ];
         }, $rows),
         'key' => ['set' => setting('news_key_hash') !== null, 'createdAt' => setting('news_key_created')],
         'lastIngest' => is_array($last) ? $last : null,
@@ -342,6 +394,7 @@ function admin_news_delete(): array
     $id = record_id(input()['id'] ?? null);
     $row = fetch_record('news', $id) ?? throw new HttpError(404, 'Haber bulunamadı.');
     db()->prepare("DELETE FROM records WHERE kind = 'news' AND id = ?")->execute([$id]);
+    engage_delete_target('news', $id);
     audit('news-delete', 'news:' . $id, (string) (decode_record($row)['title'] ?? ''), $user);
     return ['ok' => true];
 }
