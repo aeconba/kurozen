@@ -12,6 +12,17 @@ const NEWS_STATUSES = ['yayinda', 'gizli'];
 const NEWS_DAILY_LIMIT = 12;
 const NEWS_BATCH_MAX = 8;
 const NEWS_RESERVED_SLUGS = ['yazi'];
+/** A news cover image comes only from the maker's own site: one of these domains or a subdomain of one. */
+const NEWS_IMAGE_DOMAINS = [
+    'nvidia.com', 'amd.com', 'intel.com', 'samsung.com', 'asus.com', 'msi.com', 'gigabyte.com', 'asrock.com', 'corsair.com',
+    'kingston.com', 'crucial.com', 'micron.com', 'westerndigital.com', 'sandisk.com', 'seagate.com', 'lg.com', 'dell.com',
+    'hp.com', 'lenovo.com', 'acer.com', 'razer.com', 'logitech.com', 'logitechg.com', 'steelseries.com', 'hyperx.com',
+    'nzxt.com', 'lian-li.com', 'bequiet.com', 'arctic.de', 'coolermaster.com', 'thermaltake.com', 'sapphiretech.com',
+    'xfxforce.com', 'zotac.com', 'pny.com', 'sony.com', 'playstation.com', 'xbox.com', 'microsoft.com', 'nintendo.com',
+    'apple.com', 'qualcomm.com', 'mediatek.com', 'benq.com', 'aoc.com', 'viewsonic.com',
+];
+/** Narrower than this would look blurred across a news card; logos and icons are turned away. */
+const NEWS_IMAGE_MIN_WIDTH = 600;
 
 /** One item of a batch that is left out; the reason goes back to the writer. */
 final class NewsSkip extends Exception
@@ -186,7 +197,7 @@ function news_slug_free(string $slug): string
 }
 
 /** What a visitor sees of a news item; $full adds the text. */
-function news_view(array $news, bool $full = false): array
+function news_view(array $news, bool $full = false, bool $panel = false): array
 {
     $keys = ['id', 'slug', 'title', 'summary', 'tags', 'brands', 'sources', 'publishedAt'];
     if ($full) {
@@ -196,7 +207,32 @@ function news_view(array $news, bool $full = false): array
     foreach ($keys as $key) {
         $view[$key] = $news[$key] ?? null;
     }
+    // The image's source address stays in the panel; visitors see the maker's name under it.
+    $image = is_array($news['image'] ?? null) ? $news['image'] : null;
+    $view['image'] = $image === null ? null : array_intersect_key($image, array_flip($panel ? ['id', 'credit', 'source', 'width', 'height'] : ['id', 'credit', 'width', 'height']));
     return $view;
+}
+
+/** Is this the address of a page or file on one of the makers' own sites (https, no login part, no odd port)? */
+function news_image_source_ok(string $url): bool
+{
+    if ($url === '' || strlen($url) > 500 || preg_match('/[\s\\\\\x00-\x1f\x7f]/', $url)) {
+        return false;
+    }
+    $parts = parse_url($url);
+    if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https' || isset($parts['user']) || isset($parts['pass'])) {
+        return false;
+    }
+    if (isset($parts['port']) && (int) $parts['port'] !== 443) {
+        return false;
+    }
+    $host = rtrim(strtolower((string) ($parts['host'] ?? '')), '.');
+    foreach (NEWS_IMAGE_DOMAINS as $domain) {
+        if ($host === $domain || str_ends_with($host, '.' . $domain)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /* --------------------------------- Writer -------------------------------- */
@@ -311,6 +347,63 @@ function news_post(): array
     ];
 }
 
+/**
+ * POST news/image?slug=&credit=&source= with the image itself as the body (JPG, PNG or WebP) and the news key: the
+ * maker's official image for a published item. It replaces the item's previous image; `source` must be on a maker's site.
+ */
+function news_image(): array
+{
+    news_require_key();
+    $credit = is_string($_GET['credit'] ?? null) ? trim($_GET['credit']) : '';
+    $source = is_string($_GET['source'] ?? null) ? trim($_GET['source']) : '';
+    if (!preg_match('/^[\p{L}\p{N}][\p{L}\p{N} .&+\-]{0,39}$/u', $credit)) {
+        throw new HttpError(422, 'Görselin sahibi (credit) 1–40 karakterlik bir marka adı olmalı.');
+    }
+    if (!news_image_source_ok($source)) {
+        throw new HttpError(422, 'Görsel kaynağı, üreticinin kendi sitesinde bir https adresi olmalı.');
+    }
+    $found = news_by_slug(is_string($_GET['slug'] ?? null) ? $_GET['slug'] : '');
+    if ($found === null || ($found['status'] ?? '') !== 'yayinda') {
+        throw new HttpError(404, 'Haber bulunamadı.');
+    }
+    rate_limit('news-image', 40, 3600);
+    $bytes = file_get_contents('php://input', false, null, 0, MAX_PHOTO_BYTES + 1) ?: '';
+    if ($bytes === '' || strlen($bytes) > MAX_PHOTO_BYTES) {
+        throw new HttpError(413, 'Görsel çok büyük ya da boş.');
+    }
+    $info = @getimagesizefromstring($bytes);
+    if ($info === false || !in_array($info['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        throw new HttpError(422, 'Yalnızca JPG, PNG veya WebP görsel gönderilebilir.');
+    }
+    if ($info[0] > PHOTO_MAX_INPUT_EDGE || $info[1] > PHOTO_MAX_INPUT_EDGE || $info[0] * $info[1] > PHOTO_MAX_INPUT_PIXELS) {
+        throw new HttpError(422, 'Görselin çözünürlüğü çok yüksek.');
+    }
+    if ($info[0] < NEWS_IMAGE_MIN_WIDTH) {
+        throw new HttpError(422, 'Görsel en az ' . NEWS_IMAGE_MIN_WIDTH . ' piksel genişliğinde olmalı.');
+    }
+    [$bytes, $mime, $width, $height] = normalize_image($bytes, $info);
+    $id = (string) $found['id'];
+    $owner = 'news:' . $id;
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $row = fetch_record('news', $id, true) ?? throw new HttpError(404, 'Haber bulunamadı.');
+        $news = decode_record($row);
+        $photoId = random_id('ph');
+        $pdo->prepare('INSERT INTO photos (id, mime, bytes, width, height, is_public, owner, uploader_hash, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)')
+            ->execute([$photoId, $mime, $bytes, $width, $height, $owner, hash('sha256', random_key()), now_utc()]);
+        $pdo->prepare('DELETE FROM photos WHERE owner = ? AND id <> ?')->execute([$owner, $photoId]);
+        $news['image'] = ['id' => $photoId, 'credit' => $credit, 'source' => $source, 'width' => $width, 'height' => $height];
+        $news['updatedAt'] = news_now();
+        write_record('news', $id, $news, $row);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+    return ['image' => $news['image']];
+}
+
 /** A published news item by id; hidden and deleted ones answer 404. */
 function news_published_by_id(mixed $id): array
 {
@@ -356,7 +449,7 @@ function admin_news(): array
         'news' => array_map(static function (array $row) use ($counts): array {
             $news = json_decode((string) $row['data'], true) ?: [];
             $id = (string) ($news['id'] ?? '');
-            return news_view($news, true) + [
+            return news_view($news, true, true) + [
                 'status' => $news['status'] ?? 'yayinda',
                 'likes' => $counts[$id]['likes'] ?? 0,
                 'dislikes' => $counts[$id]['dislikes'] ?? 0,
@@ -388,12 +481,36 @@ function admin_news_status(): array
 }
 
 /** POST admin/news-delete {id}. */
+/** POST admin/news-image-remove {id}: the item goes back to its drawn cover; the photo is deleted. */
+function admin_news_image_remove(): array
+{
+    $user = require_user();
+    $id = record_id(input()['id'] ?? null);
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        $row = fetch_record('news', $id, true) ?? throw new HttpError(404, 'Haber bulunamadı.');
+        $news = decode_record($row);
+        unset($news['image']);
+        $news['updatedAt'] = news_now();
+        write_record('news', $id, $news, $row);
+        $pdo->prepare('DELETE FROM photos WHERE owner = ?')->execute(['news:' . $id]);
+        audit('news-image-remove', 'news:' . $id, (string) ($news['title'] ?? ''), $user);
+        $pdo->commit();
+    } catch (Throwable $error) {
+        $pdo->rollBack();
+        throw $error;
+    }
+    return ['ok' => true];
+}
+
 function admin_news_delete(): array
 {
     $user = require_user();
     $id = record_id(input()['id'] ?? null);
     $row = fetch_record('news', $id) ?? throw new HttpError(404, 'Haber bulunamadı.');
     db()->prepare("DELETE FROM records WHERE kind = 'news' AND id = ?")->execute([$id]);
+    db()->prepare('DELETE FROM photos WHERE owner = ?')->execute(['news:' . $id]);
     engage_delete_target('news', $id);
     audit('news-delete', 'news:' . $id, (string) (decode_record($row)['title'] ?? ''), $user);
     return ['ok' => true];

@@ -271,6 +271,73 @@ check("silinen haber yeniden gönderilebilir", reuse.data.created.length === 1 &
   check("haber silinince yorum ve tepkiler gider", before === "2" && count() === "0", `${before} -> ${count()}`);
 }
 
+/* ------------------------------ Maker image (v0.36) ------------------------------ */
+
+{
+  const { readFileSync } = await import("node:fs");
+  const IMG = readFileSync(new URL("../public/og-image.png", import.meta.url)); // 1200×630 PNG
+  const TINY = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  const up = async (query, body = IMG, k = key) => {
+    const response = await fetch(`${BASE}/?r=news/image&${new URLSearchParams(query)}`, {
+      method: "POST",
+      headers: { "x-kurozen": "1", "x-news-key": k, "content-type": "image/png" },
+      body,
+    });
+    return { status: response.status, data: await response.json().catch(() => null) };
+  };
+  const photo = async (id) => (await fetch(`${BASE}/?r=photos/get&id=${id}`)).status;
+  const good = { slug: slugA, credit: "NVIDIA", source: "https://nvidianews.nvidia.com/news/rtx-yeni-kart" };
+
+  check("anahtarsız görsel 401", (await up(good, IMG, "yanlis-anahtar")).status === 401);
+  check("olmayan habere görsel 404", (await up({ ...good, slug: "yok-boyle-haber" })).status === 404);
+  for (const bad of [
+    "https://nvidia.com.evil.example/a",
+    "https://evilnvidia.com/a",
+    "http://www.nvidia.com/a",
+    "https://nvidia.com@evil.example/a",
+    "https://evil.example\\@nvidia.com/a",
+    "https://www.techpowerup.com/a",
+    `https://www.nvidia.com/${"a".repeat(500)}`,
+    "nvidia.com/a",
+    "https://www.nvidia.com/a b",
+    "https://www.nvidia.com/a\tb",
+  ]) {
+    check(`marka dışı kaynak reddedilir: ${bad.slice(0, 50)}`, (await up({ ...good, source: bad })).status === 422);
+  }
+  check("boş marka adı reddedilir", (await up({ ...good, credit: "" })).status === 422);
+  check("uzun marka adı reddedilir", (await up({ ...good, credit: "N".repeat(41) })).status === 422);
+  check("görsel olmayan gövde 422", (await up(good, Buffer.from("bu bir görsel değil"))).status === 422);
+  check("çok küçük görsel 422", (await up(good, TINY)).status === 422);
+
+  const first = await up(good);
+  const imageId = first.data?.image?.id;
+  check("görsel yüklenir", first.status === 200 && typeof imageId === "string" && first.data.image.credit === "NVIDIA" && first.data.image.width === 1200, JSON.stringify(first.data));
+  check("görsel herkese açık", (await photo(imageId)) === 200);
+  const pub = (await guest.call(`news/post&slug=${slugA}`)).data.news.image;
+  check("haber görseli taşır, kaynak adresi ziyaretçiye gitmez", pub?.id === imageId && pub.credit === "NVIDIA" && pub.width === 1200 && pub.height === 630 && pub.source === undefined, JSON.stringify(pub));
+  check("listede görsel", (await guest.call("news/list")).data.news.find((n) => n.slug === slugA).image?.id === imageId);
+  check("panelde görsel kaynağıyla", (await ali.call("admin/news")).data.news.find((n) => n.slug === slugA).image?.source === good.source);
+  check("görselsiz haberde image null", (await guest.call("news/list")).data.news.find((n) => n.slug !== slugA).image === null);
+  const shared = (await page(`/haberler/${slugA}/`)).html;
+  check("paylaşım sayfası haber görselini kullanır", shared.includes(`content="https://kurozen.tr/api/?r=photos/get&amp;id=${imageId}"`), shared.match(/og:image" content="[^"]*"/)?.[0]);
+
+  const second = await up({ ...good, credit: "GeForce", source: "https://www.nvidia.com/tr-tr/geforce/" });
+  check("yeni görsel eskisinin yerine geçer, eski foto silinir", second.status === 200 && second.data.image.id !== imageId && (await photo(imageId)) === 404 && (await photo(second.data.image.id)) === 200);
+
+  await ali.call("admin/news-status", { body: { id: panelA.id, status: "gizli" } });
+  check("gizli habere görsel 404", (await up(good)).status === 404);
+  await ali.call("admin/news-status", { body: { id: panelA.id, status: "yayinda" } });
+
+  check("ziyaretçi görsel kaldıramaz", (await guest.call("admin/news-image-remove", { body: { id: panelA.id } })).status === 401);
+  const removed = await ali.call("admin/news-image-remove", { body: { id: panelA.id } });
+  check("panelden görsel kaldırılır", removed.status === 200 && (await guest.call(`news/post&slug=${slugA}`)).data.news.image === null && (await photo(second.data.image.id)) === 404);
+
+  const other = (await ali.call("admin/news")).data.news.find((n) => n.status === "yayinda" && n.slug !== slugA);
+  const third = await up({ ...good, slug: other.slug });
+  await ali.call("admin/news-delete", { body: { id: other.id } });
+  check("haber silinince görseli de silinir", third.status === 200 && (await photo(third.data.image.id)) === 404);
+}
+
 /* ------------------------------ Daily limit ------------------------------ */
 
 // Long items: the batch is well over the API's usual 64 KB request limit, as 8 full-length news can be.

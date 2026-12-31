@@ -317,7 +317,8 @@ function share_news_page(string $staticFile, string $slug): never
     $title = share_text($news['title'] ?? '', 140);
     $description = share_text($news['summary'] ?? '', 200);
     $url = SITE_URL . '/haberler/' . $news['slug'] . '/';
-    $image = SITE_URL . '/og-image.png';
+    $imageId = is_array($news['image'] ?? null) && is_string($news['image']['id'] ?? null) ? $news['image']['id'] : null;
+    $image = $imageId !== null ? SITE_URL . '/api/?r=photos/get&id=' . rawurlencode($imageId) : SITE_URL . '/og-image.png';
     $published = (string) ($news['publishedAt'] ?? '');
     $modified = (string) ($news['updatedAt'] ?? $published);
     $meta = [

@@ -145,8 +145,10 @@ $routes = [
         'admin/post' => 'admin_post_save',
         'news/ingest' => 'news_ingest',
         'news/ping' => 'news_ping',
+        'news/image' => 'news_image',
         'admin/news-status' => 'admin_news_status',
         'admin/news-delete' => 'admin_news_delete',
+        'admin/news-image-remove' => 'admin_news_image_remove',
         'admin/news-key' => 'admin_news_key',
         'admin/post-delete' => 'admin_post_delete',
         'admin/blog-comment' => 'admin_blog_comment',
@@ -173,7 +175,7 @@ try {
         throw new HttpError(404, 'Bulunamadı.');
     }
     if ($method === 'POST') {
-        require_same_origin_post(allowImage: $route === 'photos/upload', oneClick: $route === 'blog/unsubscribe-oneclick');
+        require_same_origin_post(allowImage: in_array($route, ['photos/upload', 'news/image'], true), oneClick: $route === 'blog/unsubscribe-oneclick');
     }
     try {
         migrate_if_needed(db());
