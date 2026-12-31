@@ -15,7 +15,7 @@ import { useToast } from "../ui/toast";
 import { AdminPageHeader } from "./admin-shell";
 import { FilterTabs, RelativeTime } from "./admin-ui";
 
-export type AdminPost = Post & { version: number; readMinutes: number; likes: number; comments: number };
+export type AdminPost = Post & { version: number; readMinutes: number; likes: number; dislikes: number; comments: number };
 type Tab = "yazilar" | "yorumlar";
 type CommentStatus = BlogComment["status"];
 
@@ -67,15 +67,18 @@ const Comments = ({ onCountChange }: { onCountChange: (pending: number) => void 
       />
       {shown.length === 0 ? (
         <EmptyState icon={MessageCircle} title="Bu listede yorum yok">
-          Giriş yapmış ziyaretçiler yazılara yorum yazabilir. Yorumlar sen onaylayınca sitede görünür.
+          Giriş yapmış ziyaretçiler yazılara ve haberlere yorum yazabilir. Yorumlar sen onaylayınca sitede görünür.
         </EmptyState>
       ) : (
         shown.map((comment) => (
           <article key={comment.id} className="rounded-xl border border-line bg-canvas p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-semibold">{comment.name}</p>
-                <p className="text-sm text-muted">{comment.postTitle}</p>
+                <p className="flex flex-wrap items-center gap-2 font-semibold">
+                  {comment.name}
+                  <Badge tone="outline">{comment.type === "news" ? "Haber" : "Blog"}</Badge>
+                </p>
+                <p className="mt-1 text-sm text-muted">{comment.title ?? comment.postTitle}</p>
               </div>
               <Badge tone={commentTone[comment.status]}>{commentLabel[comment.status]}</Badge>
             </div>
@@ -191,6 +194,7 @@ export const AdminBlog = () => {
                   {post.status === "yayinda" && (
                     <>
                       <span>{post.likes} beğeni</span>
+                      <span>{post.dislikes} beğenmeme</span>
                       <span>{post.comments} yorum</span>
                       <a href={postPath(post.slug)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-muted hover:text-fg">
                         Sitede gör

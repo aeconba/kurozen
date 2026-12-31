@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ExternalLink, EyeOff, KeyRound, Rss, ServerOff, Trash2, Upload } from "lucide-react";
+import { Copy, ExternalLink, EyeOff, ImageOff, KeyRound, Rss, ServerOff, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { apiGet, apiPost, errorText, serverMode } from "@/lib/api";
 import { formatDate } from "@/lib/labels";
@@ -120,6 +120,7 @@ export const AdminNews = () => {
   const [filter, setFilter] = useState<Filter>("tumu");
   const [busy, setBusy] = useState<string>();
   const [deleting, setDeleting] = useState<AdminNewsItem>();
+  const [unimaging, setUnimaging] = useState<AdminNewsItem>();
   const [error, setError] = useState<string>();
 
   const load = () =>
@@ -153,6 +154,18 @@ export const AdminNews = () => {
       .finally(() => setBusy(undefined));
   };
 
+  const removeImage = (item: AdminNewsItem) => {
+    setBusy(item.id);
+    apiPost("admin/news-image-remove", { id: item.id })
+      .then(() => {
+        setData((current) => current && { ...current, news: current.news.map((n) => (n.id === item.id ? { ...n, image: null } : n)) });
+        setUnimaging(undefined);
+        toast("Görsel kaldırıldı");
+      })
+      .catch((reason) => setError(errorText(reason)))
+      .finally(() => setBusy(undefined));
+  };
+
   const remove = (item: AdminNewsItem) => {
     setBusy(item.id);
     apiPost("admin/news-delete", { id: item.id })
@@ -172,7 +185,7 @@ export const AdminNews = () => {
     <>
       <AdminPageHeader
         title="KurozenNews"
-        description="Donanım haberlerini her gün zamanlanmış görev yazar ve bu anahtarla siteye gönderir. Yayımlanan haberler /haberler/ altında görünür; istemediğini gizle ya da sil."
+        description="Donanım haberlerini her gün zamanlanmış görev yazar ve bu anahtarla siteye gönderir. Yayımlanan haberler News&Blog sayfasında görünür; istemediğini gizle ya da sil, uygun bulmadığın üretici görselini kaldır."
       />
       {error && <Notice tone="danger" className="mb-4">{error}</Notice>}
       {!data ? (
@@ -217,6 +230,20 @@ export const AdminNews = () => {
                       {item.title}
                     </a>
                     <p className="mt-1 line-clamp-2 text-sm text-muted">{item.summary}</p>
+                    <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+                      <span>{item.likes} beğeni · {item.dislikes} beğenmeme · {item.comments} yorum</span>
+                      {item.image && (
+                        <span>
+                          Görsel: {item.image.credit}
+                          {item.image.source && " "}
+                          {item.image.source && (
+                            <a href={item.image.source} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2 hover:text-fg">
+                              kaynak
+                            </a>
+                          )}
+                        </span>
+                      )}
+                    </p>
                     <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
                       {item.status === "yayinda" ? (
                         <Button size="sm" variant="secondary" disabled={busy === item.id} onClick={() => setStatus(item, "gizli")} aria-label={`Gizle: ${item.title}`}>
@@ -226,6 +253,12 @@ export const AdminNews = () => {
                       ) : (
                         <Button size="sm" variant="secondary" disabled={busy === item.id} onClick={() => setStatus(item, "yayinda")} aria-label={`Yayına al: ${item.title}`}>
                           Yayına Al
+                        </Button>
+                      )}
+                      {item.image && (
+                        <Button size="sm" variant="ghost" disabled={busy === item.id} onClick={() => setUnimaging(item)} aria-label={`Görseli kaldır: ${item.title}`}>
+                          <ImageOff className="size-3.5" aria-hidden />
+                          Görseli Kaldır
                         </Button>
                       )}
                       <Button size="sm" variant="ghost" disabled={busy === item.id} onClick={() => setDeleting(item)} aria-label={`Sil: ${item.title}`}>
@@ -251,6 +284,23 @@ export const AdminNews = () => {
           )}
         </>
       )}
+      <Dialog
+        open={unimaging !== undefined}
+        onClose={() => setUnimaging(undefined)}
+        title={unimaging ? `“${unimaging.title}” haberinin görseli kaldırılsın mı?` : ""}
+        description="Görsel sunucudan silinir; haber Kurozen'in çizilmiş kapağıyla görünmeye devam eder."
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setUnimaging(undefined)}>Vazgeç</Button>
+            <Button variant="danger" disabled={busy !== undefined} onClick={() => unimaging && removeImage(unimaging)}>
+              <ImageOff className="size-4" aria-hidden />
+              Görseli Kaldır
+            </Button>
+          </div>
+        }
+      >
+        {null}
+      </Dialog>
       <Dialog
         open={deleting !== undefined}
         onClose={() => setDeleting(undefined)}

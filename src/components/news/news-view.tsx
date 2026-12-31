@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ApiError, apiGet, errorText, serverMode } from "@/lib/api";
+import type { BlogComment, Reaction } from "@/lib/blog";
 import { newsTagLabel, sourceHost, type NewsItem, type NewsSummary } from "@/lib/news";
+import { Comments, ReactionBar } from "../blog/engagement";
 import { ShareRow } from "../blog/post-view";
 import { PostBody } from "../blog/post-body";
 import { ButtonLink } from "../ui/button";
@@ -21,9 +23,12 @@ const useSlug = () => {
   return fromPath && fromPath !== "yazi" ? fromPath : (params.get("s") ?? "");
 };
 
+type NewsData = { news: NewsItem; likes: number; mine: Reaction | null; comments: BlogComment[] };
+
 export const NewsView = () => {
   const slug = useSlug();
-  const [news, setNews] = useState<NewsItem | null>(null);
+  const pathname = usePathname();
+  const [data, setData] = useState<NewsData | null>(null);
   const [others, setOthers] = useState<NewsSummary[]>([]);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,11 +36,11 @@ export const NewsView = () => {
   useEffect(() => {
     if (!serverMode || !slug) return;
     let live = true;
-    apiGet<{ news: NewsItem }>("news/post", { slug })
-      .then((data) => {
+    apiGet<NewsData>("news/post", { slug })
+      .then((found) => {
         if (!live) return;
-        setNews(data.news);
-        document.title = `${data.news.title} · Kurozen Gear`;
+        setData(found);
+        document.title = `${found.news.title} · Kurozen Gear`;
       })
       .catch((caught) => {
         if (!live) return;
@@ -43,7 +48,7 @@ export const NewsView = () => {
         else setError(errorText(caught));
       });
     apiGet<{ news: NewsSummary[] }>("news/list")
-      .then((data) => live && setOthers(data.news.filter((item) => item.slug !== slug)))
+      .then((list) => live && setOthers(list.news.filter((item) => item.slug !== slug)))
       .catch(() => undefined);
     return () => {
       live = false;
@@ -65,7 +70,9 @@ export const NewsView = () => {
     );
   }
   if (error) return <Notice tone="danger" className="mt-16">{error}</Notice>;
-  if (!news) return <div className="mt-16"><LoadingBlock label="Haber yükleniyor" rows={6} /></div>;
+  if (!data) return <div className="mt-16"><LoadingBlock label="Haber yükleniyor" rows={6} /></div>;
+
+  const { news } = data;
 
   const url = `https://kurozen.tr/haberler/${news.slug}/`;
   const sameTag = others.filter((item) => item.tags.some((tag) => news.tags.includes(tag)));
@@ -118,20 +125,37 @@ export const NewsView = () => {
           <p className="mt-4 text-sm text-subtle">Kaynaklardaki bilgilerden yapay zekâ yardımıyla Türkçe özetlendi; ayrıntı için kaynağa bak.</p>
         </section>
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-y border-line py-6">
-          <div className="flex flex-wrap gap-2">
-            {news.tags.map((tag) => (
-              <Link
-                key={tag}
-                href={`/blog/?tur=haberler&etiket=${tag}`}
-                className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs font-medium text-muted hover:border-line-strong hover:text-fg"
-              >
-                {newsTagLabel(tag)}
-              </Link>
-            ))}
-          </div>
+        <div className="mt-10 flex flex-wrap gap-2">
+          {news.tags.map((tag) => (
+            <Link
+              key={tag}
+              href={`/blog/?tur=haberler&etiket=${tag}`}
+              className="inline-flex h-8 items-center rounded-full border border-line px-3 text-xs font-medium text-muted hover:border-line-strong hover:text-fg"
+            >
+              {newsTagLabel(tag)}
+            </Link>
+          ))}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-line py-6">
+          <ReactionBar
+            kind="news"
+            targetId={news.id}
+            likes={data.likes}
+            mine={data.mine}
+            here={pathname}
+            onChange={(likes, mine) => setData((current) => (current ? { ...current, likes, mine } : current))}
+          />
           <ShareRow title={news.title} url={url} />
         </div>
+
+        <Comments
+          kind="news"
+          targetId={news.id}
+          comments={data.comments}
+          here={pathname}
+          onSent={(comment) => setData((current) => (current ? { ...current, comments: [...current.comments, comment] } : current))}
+        />
 
         <div className="mt-10 flex flex-col gap-4 rounded-2xl border border-line p-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[15px] text-muted">İkinci el donanım arıyorsan ya da sistemini satmak istiyorsan buradayız.</p>

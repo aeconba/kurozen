@@ -45,7 +45,8 @@ const step = async (name, fn) => {
     console.log(`✓ ${name}`);
   } catch (error) {
     results.push({ name, ok: false });
-    console.log(`✗ ${name}\n    ${String(error.message ?? error).split("\n").slice(0, 4).join("\n    ")}`);
+    const where = String(error.stack ?? "").split("\n").find((line) => line.includes("server-e2e.mjs:"))?.trim() ?? "";
+    console.log(`✗ ${name}\n    ${String(error.message ?? error).split("\n").slice(0, 4).join("\n    ")}\n    ${where}`);
   }
 };
 const visible = (locator, timeout = 8000) => locator.first().waitFor({ state: "visible", timeout });
@@ -1048,7 +1049,7 @@ await step("Ön değerleme: 5 kabul edilmiş alıştan sonra teklif formunda ara
   await shotBoth(admin.page, "panel-fiyat-verisi", data);
 });
 
-await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Blog, hesaplı müşteri beğenir ve yorum yapar, yorum onaydan sonra görünür", async () => {
+await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde News&Blog, hesaplı müşteri beğenir ve yorum yapar, yorum onaydan sonra görünür", async () => {
   const BLOG_TITLE = "Sunucu Testi Blog Yazısı";
   const { page, go } = admin;
   await go("/yonetim/blog/");
@@ -1070,17 +1071,18 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   await visible(page.getByText("Yazı yayımlandı"));
   await visible(page.getByText("Yayında", { exact: true }));
 
-  // Desktop header: Blog is a top-level button.
+  // Desktop header: News&Blog is a top-level button.
   await visitor.page.setViewportSize({ width: 1280, height: 900 });
   await visitor.go("/");
   const desktopNav = visitor.page.getByRole("navigation", { name: "Ana menü" });
-  await visible(desktopNav.getByRole("link", { name: "Blog", exact: true }));
-  // Signed out, with Blog in the bar too: every item still on one line.
+  await visible(desktopNav.getByRole("link", { name: "News&Blog", exact: true }));
+  // Signed out, with News&Blog in the bar too: every item still on one line.
   for (const item of await desktopNav.getByRole("listitem").all()) {
     if ((await item.boundingBox()).height > 44) throw new Error(`menü öğesi iki satıra kaydı: ${await item.innerText()}`);
   }
-  await desktopNav.getByRole("link", { name: "Blog", exact: true }).click();
+  await desktopNav.getByRole("link", { name: "News&Blog", exact: true }).click();
   await visitor.page.waitForURL(/\/blog\/$/);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: "Kurozen News&Blog" }));
   const card = visitor.page.getByRole("link", { name: new RegExp(BLOG_TITLE) }).first();
   await visible(card);
   if (!(await imagesLoaded(visitor.page, "main"))) throw new Error("blog listesinde kapak görseli yüklenmedi");
@@ -1094,21 +1096,22 @@ await step("Blog: yönetici yazar ve yayımlar, menüde masaüstü ve mobilde Bl
   const title = await visitor.page.title();
   if (!title.startsWith(BLOG_TITLE)) throw new Error(`yazı sayfası başlığı: ${title}`);
 
-  // Mobile menu: Blog is listed too.
+  // Mobile menu: News&Blog is listed too.
   const phone = await open({ width: 390, height: 844 });
   await phone.go("/");
   await phone.page.getByRole("button", { name: "Menüyü aç" }).click();
   const mobileNav = phone.page.getByRole("navigation", { name: "Mobil menü" });
-  await visible(mobileNav.getByRole("link", { name: "Blog", exact: true }));
+  await visible(mobileNav.getByRole("link", { name: "News&Blog", exact: true }));
   if (SHOTS) await phone.page.screenshot({ path: `${SHOTS}/menu-blog-telefon.png` });
-  await mobileNav.getByRole("link", { name: "Blog", exact: true }).click();
+  await mobileNav.getByRole("link", { name: "News&Blog", exact: true }).click();
   await phone.page.waitForURL(/\/blog\/$/);
   await phone.context.close();
 
   // A signed-in customer likes and comments.
   await seller.go("/blog/sunucu-testi-blog-yazisi/");
-  await seller.page.getByRole("button", { name: /^Beğen/ }).click();
-  await visible(seller.page.getByRole("button", { name: /Beğendin/ }));
+  await seller.page.getByRole("button", { name: "Beğen", exact: true }).click();
+  await visible(seller.page.getByRole("button", { name: "Beğen", exact: true, pressed: true }));
+  await visible(seller.page.getByTestId("tepkiler").getByText("1 beğeni"));
   // The newsletter box under the post starts unticked; the customer ticks it themselves.
   const newsletter = seller.page.getByTestId("bulten").getByRole("checkbox", { name: /Yeni blog yazısı yayımlanınca/ });
   await visible(newsletter);
@@ -1295,7 +1298,7 @@ await step("Masaüstü menü: İlanlar'ın hemen yanında Sistemini Sat; tablet 
   await page.setViewportSize({ width: 1280, height: 900 });
 });
 
-await step("KurozenNews: yönetici anahtar oluşturur; anahtarla gelen haber panelde ve sitede görünür; menüde masaüstü ve mobilde; gizlenince sitede kalkar", async () => {
+await step("News&Blog: anahtarla gelen haber panelde ve News&Blog'da; sekmeler adresi değiştirir, /haberler/ yönlenir; üye habere beğeni, beğenmeme ve yorum bırakır, panel onaylar; üretici görseli kapakta ve sayfada, panelden kaldırılır; gizlenince kalkar", async () => {
   const NEWS_TITLE = "Sunucu Testi: Yeni ekran kartı serisi duyuruldu";
   const { page, go } = admin;
   await go("/yonetim/haberler/");
@@ -1336,17 +1339,38 @@ await step("KurozenNews: yönetici anahtar oluşturur; anahtarla gelen haber pan
   await visible(page.getByText(/1 haber eklendi/));
   await shotBoth(page, "panel-haberler");
 
-  // Visitor, desktop: Daha Fazla → KurozenNews → the news page.
+  // Visitor, desktop: News&Blog in the bar → the Haberler tab (in the address) → back to Tümü.
   await visitor.page.setViewportSize({ width: 1280, height: 900 });
   await visitor.go("/");
-  await visitor.page.getByRole("navigation", { name: "Ana menü" }).getByRole("button", { name: "Daha Fazla" }).click();
-  await visitor.page.locator("#daha-fazla-menu").getByRole("link", { name: /^KurozenNews/ }).click();
-  await visitor.page.waitForURL(/\/haberler\/$/);
-  await visible(visitor.page.getByRole("heading", { level: 1, name: "KurozenNews" }));
-  await shotBoth(visitor.page, "haberler-liste");
+  const mainNav = visitor.page.getByRole("navigation", { name: "Ana menü" });
+  await mainNav.getByRole("button", { name: "Daha Fazla" }).click();
+  if ((await visitor.page.locator("#daha-fazla-menu").getByRole("link", { name: /KurozenNews/ }).count()) > 0) throw new Error("Daha Fazla menüsünde hâlâ KurozenNews var");
+  await visitor.page.keyboard.press("Escape");
+  await mainNav.getByRole("link", { name: "News&Blog", exact: true }).click();
+  await visitor.page.waitForURL(/\/blog\/$/);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: "Kurozen News&Blog" }));
+  await visible(visitor.page.getByText("Haber", { exact: true }));
+  await visitor.page.getByRole("button", { name: /^Haberler/ }).click();
+  await visitor.page.waitForURL(/\/blog\/\?tur=haberler$/);
+  await visible(visitor.page.getByRole("button", { name: /^Haberler/, pressed: true }));
+  await visible(visitor.page.getByRole("link", { name: NEWS_TITLE }));
+  await shotBoth(visitor.page, "news-blog-haberler");
+  await visitor.page.goBack();
+  await visitor.page.waitForURL(/\/blog\/$/);
+  await visible(visitor.page.getByRole("button", { name: /^Tümü/, pressed: true }));
+  await shotBoth(visitor.page, "news-blog");
+  // The old list address moves to the news tab with a 301, its topic kept. (Checked over HTTP: the CSP route
+  // above fetches documents itself and would follow the redirect without the address bar changing.)
+  const moved = await fetch(`${BASE}/haberler/?etiket=ekran-karti`, { redirect: "manual" });
+  if (moved.status !== 301 || moved.headers.get("location") !== "/blog/?tur=haberler&etiket=ekran-karti") {
+    throw new Error(`/haberler/ yönlendirmesi: ${moved.status} ${moved.headers.get("location")}`);
+  }
+  await visitor.go(moved.headers.get("location"));
+  await visible(visitor.page.getByRole("button", { name: /^Haberler/, pressed: true }));
   await visitor.page.getByRole("link", { name: NEWS_TITLE }).first().click();
   await visitor.page.waitForURL(new RegExp(`/haberler/${slug}/$`));
   await visible(visitor.page.getByRole("heading", { level: 1, name: NEWS_TITLE }));
+  await visible(visitor.page.getByRole("link", { name: "News&Blog", exact: true }).and(visitor.page.locator("main a")));
   await visible(visitor.page.getByRole("heading", { name: "Bu Ne Demek?" }));
   await visible(visitor.page.getByText(/yapay zekâ yardımıyla Türkçe özetlendi/));
   const source = visitor.page.getByRole("link", { name: "Örnek Kaynak" });
@@ -1354,20 +1378,82 @@ await step("KurozenNews: yönetici anahtar oluşturur; anahtarla gelen haber pan
   if (!(await source.getAttribute("rel"))?.includes("noopener")) throw new Error("kaynak bağlantısında noopener yok");
   if ((await visitor.page.locator("main").innerText()).includes("Rule the dark")) throw new Error("haber sayfasında slogan var");
   if (!(await visitor.page.title()).startsWith(NEWS_TITLE)) throw new Error(`haber sayfası başlığı: ${await visitor.page.title()}`);
-  await shotBoth(visitor.page, "haber-sayfasi");
+  // Signed out: the buttons ask to sign in.
+  await visible(visitor.page.getByRole("link", { name: /Beğenmek için giriş yap/ }));
+  await visible(visitor.page.getByText("Yorum yazmak için Kurozen hesabınla giriş yap."));
 
-  // Mobile menu lists KurozenNews too.
+  // A member likes, then dislikes: one reaction at a time, and no dislike count on the page.
+  await seller.go(`/haberler/${slug}/`);
+  const reactions = seller.page.getByTestId("tepkiler");
+  await reactions.getByRole("button", { name: "Beğen", exact: true }).click();
+  await visible(reactions.getByRole("button", { name: "Beğen", exact: true, pressed: true }));
+  await visible(reactions.getByText("1 beğeni"));
+  await reactions.getByRole("button", { name: "Beğenmedim", exact: true }).click();
+  await visible(reactions.getByRole("button", { name: "Beğenmedim", exact: true, pressed: true }));
+  await visible(reactions.getByRole("button", { name: "Beğen", exact: true, pressed: false }));
+  await visible(reactions.getByText("0 beğeni"));
+  if (/1/.test(await reactions.innerText())) throw new Error(`beğenmeme sayısı sayfada görünüyor: ${await reactions.innerText()}`);
+  // …and comments; it waits for approval.
+  await seller.page.getByLabel(/Yorumun/).fill("Haber için teşekkürler, merakla bekliyorum.");
+  await seller.page.getByRole("button", { name: /Yorumu gönder/i }).click();
+  const newsComments = seller.page.locator("section[aria-labelledby='yorumlar']");
+  await visible(newsComments.getByText("Haber için teşekkürler"));
+  await visible(newsComments.getByText("Onay bekliyor"));
+  await shotBoth(seller.page, "haber-tepki-yorum", reactions);
+  await visitor.go(`/haberler/${slug}/`);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: NEWS_TITLE }));
+  if (await visitor.page.getByText("Haber için teşekkürler").count()) throw new Error("onaysız haber yorumu ziyaretçiye görünüyor");
+  // The admin approves it in Blog → Yorumlar, where it is marked as a news comment.
+  await go("/yonetim/blog/?sekme=yorumlar");
+  const commentRow = page.locator("article", { hasText: "Haber için teşekkürler" });
+  await visible(commentRow.getByText("Haber", { exact: true }));
+  await visible(commentRow.getByText(NEWS_TITLE));
+  await shotBoth(page, "panel-yorumlar-haber");
+  await commentRow.getByRole("button", { name: "Yayımla" }).click();
+  await visible(page.getByText("Yorum yayımlandı"));
+  await visitor.go(`/haberler/${slug}/`);
+  await visible(visitor.page.getByText("Haber için teşekkürler"));
+  await visible(visitor.page.getByText("Satıcı K."));
+
+  // The writer sends the maker's image: it shows on the card and the page, credited.
+  const image = await fetch(`${BASE}/api/?r=news/image&${new URLSearchParams({ slug, credit: "NVIDIA", source: "https://www.nvidia.com/tr-tr/geforce/" })}`, {
+    method: "POST",
+    headers: { "content-type": "image/webp", "x-kurozen": "1", "x-news-key": key },
+    body: readFileSync(path.join(root, "public", "kategoriler", "ekran-karti.webp")),
+  }).then((response) => response.json());
+  if (!image.image?.id) throw new Error(`görsel yüklenmedi: ${JSON.stringify(image)}`);
+  await visitor.go("/blog/?tur=haberler");
+  await visible(visitor.page.locator("article", { hasText: NEWS_TITLE }).locator("img[src*='photos%2Fget']"));
+  if (!(await imagesLoaded(visitor.page, "main"))) throw new Error("haber kapağındaki görsel yüklenmedi");
+  await visitor.go(`/haberler/${slug}/`);
+  await visible(visitor.page.getByText("Görsel: NVIDIA"));
+  await shotBoth(visitor.page, "haber-sayfasi");
+  // The panel shows the counts and takes the image off.
+  await go("/yonetim/haberler/");
+  const newsRow = page.locator("li", { hasText: NEWS_TITLE });
+  await visible(newsRow.getByText("1 beğenmeme"));
+  await visible(newsRow.getByText("1 yorum"));
+  await visible(newsRow.getByText("Görsel: NVIDIA"));
+  await newsRow.getByRole("button", { name: `Görseli kaldır: ${NEWS_TITLE}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Görseli Kaldır" }).click();
+  await visible(page.getByText("Görsel kaldırıldı"));
+  await visitor.go(`/haberler/${slug}/`);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: NEWS_TITLE }));
+  if (await visitor.page.getByText("Görsel: NVIDIA").count()) throw new Error("kaldırılan görsel hâlâ sayfada");
+
+  // Mobile menu lists News&Blog.
   const phone = await open({ width: 390, height: 844 });
   await phone.go("/");
   await phone.page.getByRole("button", { name: "Menüyü aç" }).click();
   const mobileNav = phone.page.getByRole("navigation", { name: "Mobil menü" });
-  await visible(mobileNav.getByRole("link", { name: "KurozenNews", exact: true }));
+  await visible(mobileNav.getByRole("link", { name: "News&Blog", exact: true }));
+  if ((await mobileNav.getByRole("link", { name: "KurozenNews", exact: true }).count()) > 0) throw new Error("mobil menüde ayrı KurozenNews kaldı");
   await phone.context.close();
 
   // The admin hides it: gone from the site.
   await page.getByRole("button", { name: `Gizle: ${NEWS_TITLE}` }).click();
   await visible(page.getByText("Haber gizlendi"));
-  await visitor.go("/haberler/");
+  await visitor.go("/blog/?tur=haberler");
   await visible(visitor.page.getByText("İlk haberler yolda"));
 });
 

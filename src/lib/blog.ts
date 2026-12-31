@@ -32,16 +32,26 @@ export type Post = {
 /** A post in a list: no body, with its counts. */
 export type PostSummary = Omit<Post, "body" | "status" | "version"> & { readMinutes: number; likes: number; comments: number };
 
+/** A comment on a blog post (postId) or a news item (newsId). The admin list adds type, title and slug. */
 export type BlogComment = {
   id: string;
-  postId: string;
+  postId?: string;
+  newsId?: string;
   name: string;
   text: string;
   status: "bekliyor" | "yayinda" | "gizli";
   createdAt: string;
   mine?: boolean;
+  type?: "post" | "news";
+  title?: string;
+  slug?: string;
   postTitle?: string;
 };
+
+export type Reaction = "like" | "dislike";
+
+/** What pressing a reaction button sends: pressing the one already chosen takes it back. */
+export const nextReaction = (current: Reaction | null, pressed: Reaction): Reaction | "none" => (current === pressed ? "none" : pressed);
 
 export const POST_LIMITS = { title: 120, excerpt: 300, body: 60_000, slug: 80, comment: 1000, commentMin: 3 } as const;
 

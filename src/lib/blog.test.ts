@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseInline, parseMarkdown, plainText, readMinutes, slugify } from "./blog";
+import { nextReaction, parseInline, parseMarkdown, plainText, readMinutes, slugify } from "./blog";
 
 describe("slugify", () => {
   it("turns a Turkish title into a URL slug", () => {
@@ -55,5 +55,22 @@ describe("plainText and readMinutes", () => {
   it("counts at least one minute, about 200 words a minute", () => {
     expect(readMinutes("kısa")).toBe(1);
     expect(readMinutes("kelime ".repeat(450))).toBe(3);
+  });
+});
+
+describe("nextReaction", () => {
+  it("sets a reaction when there is none", () => {
+    expect(nextReaction(null, "like")).toBe("like");
+    expect(nextReaction(null, "dislike")).toBe("dislike");
+  });
+
+  it("takes the reaction back when the same button is pressed again", () => {
+    expect(nextReaction("like", "like")).toBe("none");
+    expect(nextReaction("dislike", "dislike")).toBe("none");
+  });
+
+  it("switches between like and dislike", () => {
+    expect(nextReaction("like", "dislike")).toBe("dislike");
+    expect(nextReaction("dislike", "like")).toBe("like");
   });
 });
