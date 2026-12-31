@@ -272,9 +272,11 @@ const MobileMenu = ({ open, onClose, pathname }: { open: boolean; onClose: () =>
           <MobileAccount />
           <ul className="mt-5 flex flex-col gap-1">
             <MobileLink item={{ href: "/", label: "Ana Sayfa" }} pathname={pathname} />
-            {nav.primary.map((item) => (
-              <MobileLink key={item.href} item={item} pathname={pathname} />
-            ))}
+            {nav.primary
+              .filter((item) => !item.desktopOnly)
+              .map((item) => (
+                <MobileLink key={item.href} item={item} pathname={pathname} />
+              ))}
           </ul>
         </nav>
         <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-4 sm:px-6">
@@ -325,10 +327,13 @@ export const SiteHeader = () => {
                     href={item.href}
                     aria-current={isActive(pathname, item.href) ? "page" : undefined}
                     className={cn(
-                      "relative whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                      "relative whitespace-nowrap rounded-md px-3 py-2 text-sm transition-colors duration-150",
+                      item.highlight ? "font-semibold" : "font-medium",
                       isActive(pathname, item.href)
                         ? "text-fg after:absolute after:inset-x-3 after:-bottom-[14px] after:h-0.5 after:bg-fg"
-                        : "text-muted hover:text-fg",
+                        : item.highlight
+                          ? "text-fg hover:text-muted"
+                          : "text-muted hover:text-fg",
                     )}
                   >
                     {item.label}
@@ -346,7 +351,8 @@ export const SiteHeader = () => {
             <FavoritesLink />
             <MobileSignIn />
             <AccountLinks className="hidden sm:inline-flex" />
-            <ButtonLink href="/sistemini-sat/" size="sm" className="hidden md:inline-flex">
+            {/* From xl the menu bar carries "Sistemini Sat" next to İlanlar; below that, this button does. */}
+            <ButtonLink href="/sistemini-sat/" size="sm" className="hidden md:inline-flex xl:hidden">
               Sistemini Sat
             </ButtonLink>
           </div>

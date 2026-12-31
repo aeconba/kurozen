@@ -37,15 +37,26 @@ export const site = {
   },
 } as const;
 
-export type NavItem = { href: string; label: string; description?: string; serverOnly?: boolean };
+export type NavItem = {
+  href: string;
+  label: string;
+  description?: string;
+  serverOnly?: boolean;
+  /** Desktop bar only: the mobile menu has its own button for it. */
+  desktopOnly?: boolean;
+  /** Stands out in the desktop bar (bold, full colour): the shop's main service. */
+  highlight?: boolean;
+};
 
 /**
- * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists both.
+ * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists both,
+ * apart from `desktopOnly` items.
  * Labels are menu items, so they are written in title case.
  */
 export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
   primary: [
     { href: "/ilanlar/", label: "İlanlar" },
+    { href: "/sistemini-sat/", label: "Sistemini Sat", desktopOnly: true, highlight: true },
     { href: "/pc-toplama/", label: "PC Sihirbazı" },
     { href: "/sistem-topla/", label: "Sistem Topla" },
     { href: "/takas/", label: "PC Takas" },
