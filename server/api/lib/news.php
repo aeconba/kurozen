@@ -212,6 +212,8 @@ function news_ping(): array
 function news_ingest(): array
 {
     news_require_key();
+    // A full batch (8 news at their longest, Turkish letters are 2 bytes) is past the API's usual 64 KB.
+    input_limit(256 * 1024);
     $items = input()['items'] ?? null;
     if (!is_array($items) || !array_is_list($items)) {
         throw new HttpError(400, 'Geçersiz istek.');

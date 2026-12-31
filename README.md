@@ -576,6 +576,29 @@ Her hazır rehber bir kez eklenir: sildiğin taslak geri gelmez, aynı adreste k
 - Hesap silinince o müşterinin yorumları, beğenileri ve bülten onayı da silinir.
 - Blog yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
 
+### KurozenNews (v0.35)
+
+`kurozen.tr/haberler/` adresinde, menüde **Daha Fazla → KurozenNews** ve footer'da (panelde Müşteriler grubunda, kısayol `G H`): bilgisayar parçası ve donanım
+markalarından günün haberleri. Haberleri her gün çalışan bir **zamanlanmış Claude görevi** yazar: o günün haberlerini
+araştırır, 3–5 tanesini kendi cümleleriyle Türkçe yazar ve **gönderim anahtarıyla** siteye yollar (`news/ingest`).
+
+- **Anahtar:** panelde **KurozenNews → Anahtar Oluştur**. Anahtar yalnızca o an bir kez gösterilir; veritabanında sadece
+  özeti tutulur. Anahtarı sohbete ya da koda yapıştırma: Claude'un açtığı güvenli forma (ortamın ağ sırları) yaz. "Yeni
+  Anahtar Oluştur" eskisini hemen geçersiz yapar; yenisini forma tekrar kaydetmek gerekir.
+- **Kurallar (sunucu uygular):** 24 saatte en çok 12 haber, bir seferde en çok 8. Aynı kaynak bağlantısı ya da aynı başlık
+  ikinci kez girmez. Başlık, özet, metin ve "Bu ne demek?" uzunluk sınırları var; etiket 12 konudan biri olmalı
+  (Ekran Kartı, İşlemci, Anakart, RAM, Depolama, Güç Kaynağı, Monitör, Dizüstü, Çevre Birimi, Konsol, Yazılım, Genel);
+  en az bir `https://` kaynak gerekir; metinde görsel olmaz, bağlantılar `https://` olur; slogan haberlerde kullanılamaz.
+  Kurala uymayan haber nedeniyle atlanır, diğerleri eklenir. Panelde son gönderimin zamanı ve sayıları görünür.
+- **Haber sayfası:** özet, metin, "Bu Ne Demek?" (Kurozen yorumu), kaynak bağlantıları ve "Kaynaklardaki bilgilerden yapay
+  zekâ yardımıyla Türkçe özetlendi; ayrıntı için kaynağa bak." notu. Haber sitelerinin görselleri telifli olduğu için
+  kullanılmaz; kapak sayfada çizilir (siyah zemin, soluk kartal, konu ve marka).
+- `kurozen.tr/haberler/<adres>/` başlık, açıklama ve `NewsArticle` yapısal verisiyle açılır, yayındaki haberler site
+  haritasına girer. Panelden **Gizle** ya da **Sil**: gizlenen haberin adresi 404 verir.
+- Haberlerde yorum, beğeni ya da e-posta bülteni yok; blog bülteni haber için gitmez.
+- Zamanlanmış görev Claude hesabında çalışır ve hesabın kullanım hakkından yer. Görev durdurulursa yeni haber gelmez,
+  eskiler sitede kalır. Sitede yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
+
 ### PC Toplama Sihirbazı
 
 `kurozen.tr/pc-toplama/` adresinde ziyaretçi işlemciden kasaya parça seçer; site uyumsuzlukları (soket, BIOS, bellek türü, görüntü çıkışı, soğutucu, kasa boyutu, güç), 100 üzerinden **sistem skorunu** ve 16 popüler oyunda **tahmini FPS**'i anında gösterir. Seçim adres çubuğunda durur, bağlantı paylaşılabilir.

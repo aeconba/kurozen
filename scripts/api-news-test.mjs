@@ -188,7 +188,10 @@ check("silinen haber yeniden gönderilebilir", reuse.data.created.length === 1 &
 
 /* ------------------------------ Daily limit ------------------------------ */
 
-const fill = await writer("news/ingest", key, { items: Array.from({ length: 8 }, (_, i) => item(200 + i)) });
+// Long items: the batch is well over the API's usual 64 KB request limit, as 8 full-length news can be.
+const LONG_BODY = `${BODY}\n\n${"Çığır açan güç ve şık soğutma özellikleri öne çıkıyor. ".repeat(130)}`.slice(0, 7900);
+const fill = await writer("news/ingest", key, { items: Array.from({ length: 8 }, (_, i) => item(200 + i, { body: LONG_BODY })) });
+check("uzun haberlerle dolu gönderim kabul edilir", Buffer.byteLength(JSON.stringify({ items: Array(8).fill(item(0, { body: LONG_BODY })) })) > 64 * 1024 && Array.isArray(fill.data?.created), JSON.stringify(fill).slice(0, 200));
 const today = (await writer("news/ping", key)).data.today;
 check("günlük sayaç", fill.data.created.length === 7 && fill.data.skipped.length === 1 && /günlük sınır/i.test(fill.data.skipped[0].reason) && today === 12, `${JSON.stringify(fill.data)} today=${today}`);
 const over = await writer("news/ingest", key, { items: [item(300)] });
