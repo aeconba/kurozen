@@ -666,5 +666,11 @@ check("kilitliyken doğru şifre de beklemeli", (await brute.call("auth/login", 
 await ali.call("auth/logout", { body: {} });
 check("çıkıştan sonra oturum kapanır", (await ali.call("auth/me")).data.user === null);
 
+// ---- legal pages of the live build: the demo's "only in your browser" note would be false here
+for (const path of ["/yasal/kvkk-aydinlatma/", "/yasal/gizlilik/"]) {
+  const html = await (await fetch(`${BASE.replace(/\/api$/, "")}${path}`)).text();
+  check(`${path} sunucu sürümünde demo notu yok`, html.includes("Veri Sorumlusu") || html.includes("Topladığımız Bilgiler") ? !html.includes("Demo sürüm notu") : false);
+}
+
 console.log(failures ? `\n${failures} kontrol başarısız.` : "\nTüm API kontrolleri geçti.");
 process.exit(failures ? 1 : 0);

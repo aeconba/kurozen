@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ClearSiteData } from "@/components/legal/clear-site-data";
+import { serverMode } from "@/lib/api";
 import { BusinessField, Placeholder } from "@/components/ui/states";
 import { site } from "@/lib/site-config";
 
@@ -17,13 +18,15 @@ const Controller = () => (
   </>
 );
 
-const DemoNote = () => (
-  <p>
-    <strong>Demo sürüm notu:</strong> Bu sitenin şu anki demo sürümünde girdiğin bilgiler ve fotoğraflar hiçbir sunucuya
-    gönderilmez; yalnızca kullandığın tarayıcıda saklanır ve istediğin zaman{" "}
-    <Link href="/yasal/cerez/#tercihler">çerez politikası sayfasından</Link> silinebilir.
-  </p>
-);
+/** Only the browser-only demo keeps data in the browser; the live site stores it on its server, so the note is left out there. */
+const DemoNote = () =>
+  serverMode ? null : (
+    <p>
+      <strong>Demo sürüm notu:</strong> Bu sitenin şu anki demo sürümünde girdiğin bilgiler ve fotoğraflar hiçbir sunucuya
+      gönderilmez; yalnızca kullandığın tarayıcıda saklanır ve istediğin zaman{" "}
+      <Link href="/yasal/cerez/#tercihler">çerez politikası sayfasından</Link> silinebilir.
+    </p>
+  );
 
 const kvkk = (
   <>
