@@ -20,6 +20,7 @@ import {
   MessagesSquare,
   Gpu,
   Newspaper,
+  Rss,
   PackageOpen,
   PackageSearch,
   Plus,
@@ -219,6 +220,13 @@ const allGroups: Array<{ title: string; items: NavItem[]; serverOnly?: boolean }
         label: "Blog",
         icon: Newspaper,
         key: "l",
+        serverOnly: true,
+      },
+      {
+        href: "/yonetim/haberler/",
+        label: "KurozenNews",
+        icon: Rss,
+        key: "h",
         serverOnly: true,
       },
       {

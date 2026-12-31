@@ -93,15 +93,23 @@ const saved = async (page) => {
 };
 
 // Only shown images count: the theme-paired logo keeps its hidden twin lazy and never downloads it.
-const imagesLoaded = (page, scope) =>
-  page
-    .locator(scope)
-    .locator("img")
-    .evaluateAll((images) => {
-      // Chromium keeps boxes for the content of a closed <details>, but lazy images there never load: not shown.
-      const shown = images.filter((img) => img.getClientRects().length > 0 && !img.closest("details:not([open])"));
-      return shown.length > 0 && shown.every((img) => img.complete && img.naturalWidth > 0);
-    });
+/** Every shown image in scope has loaded, within about 5 seconds (a cover can still be on its way when the card shows). */
+const imagesLoaded = async (page, scope) => {
+  const check = () =>
+    page
+      .locator(scope)
+      .locator("img")
+      .evaluateAll((images) => {
+        // Chromium keeps boxes for the content of a closed <details>, but lazy images there never load: not shown.
+        const shown = images.filter((img) => img.getClientRects().length > 0 && !img.closest("details:not([open])"));
+        return shown.length > 0 && shown.every((img) => img.complete && img.naturalWidth > 0);
+      });
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (await check()) return true;
+    await page.waitForTimeout(250);
+  }
+  return false;
+};
 
 const adminLogin = async ({ page, go }, username, temporary, final) => {
   await go("/yonetim/");
@@ -1272,6 +1280,95 @@ await step("PC Sihirbazı: menüde masaüstü ve mobilde; yönetici parça ve oy
   await savedList.getByRole("button", { name: "Sil: Test Oyun Sistemim" }).click();
   await savedList.getByRole("link", { name: "Test Oyun Sistemim" }).waitFor({ state: "detached", timeout: 8000 });
   await phone.context.close();
+});
+
+await step("Masaüstü menü: İlanlar'ın hemen yanında Sistemini Sat; tablet genişliğinde sağdaki düğme", async () => {
+  const { page, go } = visitor;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await go("/");
+  const items = await page.getByRole("navigation", { name: "Ana menü" }).getByRole("listitem").allInnerTexts();
+  if (items[0]?.trim() !== "İlanlar" || items[1]?.trim() !== "Sistemini Sat") throw new Error(`menü sırası: ${items.join(" | ")}`);
+  const header = await page.evaluate(() => document.documentElement.scrollWidth);
+  if (header > 1280) throw new Error(`başlık taşıyor: ${header}px`);
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await visible(page.getByRole("banner").getByRole("link", { name: "Sistemini Sat" }));
+  await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+await step("KurozenNews: yönetici anahtar oluşturur; anahtarla gelen haber panelde ve sitede görünür; menüde masaüstü ve mobilde; gizlenince sitede kalkar", async () => {
+  const NEWS_TITLE = "Sunucu Testi: Yeni ekran kartı serisi duyuruldu";
+  const { page, go } = admin;
+  await go("/yonetim/haberler/");
+  await visible(page.getByRole("heading", { name: "KurozenNews", exact: true }));
+  await visible(page.getByText("Anahtar henüz oluşturulmadı"));
+  await page.getByRole("button", { name: "Anahtar Oluştur" }).click();
+  const keyBox = page.getByLabel("Haber anahtarı");
+  await visible(keyBox);
+  const key = await keyBox.inputValue();
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error(`anahtar biçimi: ${key.length} karakter`);
+  await shotBoth(page, "panel-haberler-anahtar");
+
+  // The scheduled writer sends one news item with the key (no cookies).
+  const sent = await fetch(`${BASE}/api/?r=news/ingest`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-kurozen": "1", "x-news-key": key },
+    body: JSON.stringify({
+      items: [
+        {
+          title: NEWS_TITLE,
+          summary: "Bir ekran kartı üreticisi yeni serisini duyurdu; çıkış tarihi ve fiyat bilgisi kaynakta yer alıyor.",
+          body: "Üretici yeni serisini duyurdu. Açıklamaya göre seri, önceki nesle göre daha düşük güç tüketimi hedefliyor ve aynı fiyat aralığında daha yüksek performans vaat ediyor.\n\n## Neler Biliniyor?\n\n- Çıkış tarihi açıklandı\n- Fiyat bölgeye göre değişecek",
+          meaning: "İkinci elde bir önceki neslin fiyatı genelde yeni kart rafa çıkınca bir süre düşer; alım için birkaç hafta beklemek mantıklı olabilir.",
+          tags: ["ekran-karti"],
+          brands: ["NVIDIA"],
+          sources: [{ name: "Örnek Kaynak", url: "https://example.com/haber/sunucu-testi" }],
+        },
+      ],
+    }),
+  }).then((response) => response.json());
+  if (sent.created?.length !== 1) throw new Error(`haber eklenmedi: ${JSON.stringify(sent)}`);
+  const slug = sent.created[0].slug;
+
+  await go("/yonetim/haberler/");
+  await visible(page.getByRole("link", { name: NEWS_TITLE }));
+  await visible(page.getByText("Anahtar kurulu"));
+  if ((await page.getByLabel("Haber anahtarı").count()) > 0) throw new Error("anahtar yeniden gösterildi");
+  await visible(page.getByText(/1 haber eklendi/));
+  await shotBoth(page, "panel-haberler");
+
+  // Visitor, desktop: Daha Fazla → KurozenNews → the news page.
+  await visitor.page.setViewportSize({ width: 1280, height: 900 });
+  await visitor.go("/");
+  await visitor.page.getByRole("navigation", { name: "Ana menü" }).getByRole("button", { name: "Daha Fazla" }).click();
+  await visitor.page.locator("#daha-fazla-menu").getByRole("link", { name: /^KurozenNews/ }).click();
+  await visitor.page.waitForURL(/\/haberler\/$/);
+  await visible(visitor.page.getByRole("heading", { level: 1, name: "KurozenNews" }));
+  await shotBoth(visitor.page, "haberler-liste");
+  await visitor.page.getByRole("link", { name: NEWS_TITLE }).first().click();
+  await visitor.page.waitForURL(new RegExp(`/haberler/${slug}/$`));
+  await visible(visitor.page.getByRole("heading", { level: 1, name: NEWS_TITLE }));
+  await visible(visitor.page.getByRole("heading", { name: "Bu Ne Demek?" }));
+  await visible(visitor.page.getByText(/yapay zekâ yardımıyla Türkçe özetlendi/));
+  const source = visitor.page.getByRole("link", { name: "Örnek Kaynak" });
+  if ((await source.getAttribute("href")) !== "https://example.com/haber/sunucu-testi") throw new Error("kaynak bağlantısı yanlış");
+  if (!(await source.getAttribute("rel"))?.includes("noopener")) throw new Error("kaynak bağlantısında noopener yok");
+  if ((await visitor.page.locator("main").innerText()).includes("Rule the dark")) throw new Error("haber sayfasında slogan var");
+  if (!(await visitor.page.title()).startsWith(NEWS_TITLE)) throw new Error(`haber sayfası başlığı: ${await visitor.page.title()}`);
+  await shotBoth(visitor.page, "haber-sayfasi");
+
+  // Mobile menu lists KurozenNews too.
+  const phone = await open({ width: 390, height: 844 });
+  await phone.go("/");
+  await phone.page.getByRole("button", { name: "Menüyü aç" }).click();
+  const mobileNav = phone.page.getByRole("navigation", { name: "Mobil menü" });
+  await visible(mobileNav.getByRole("link", { name: "KurozenNews", exact: true }));
+  await phone.context.close();
+
+  // The admin hides it: gone from the site.
+  await page.getByRole("button", { name: `Gizle: ${NEWS_TITLE}` }).click();
+  await visible(page.getByText("Haber gizlendi"));
+  await visitor.go("/haberler/");
+  await visible(visitor.page.getByText("İlk haberler yolda"));
 });
 
 await step("Hesap silme: 10 sn sayaç, kod e-postayla gelir, hesap silinir, aynı adrese 'hesap bulunamadı' gider", async () => {

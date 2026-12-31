@@ -44,13 +44,15 @@ export type NavItem = {
   serverOnly?: boolean;
   /** Desktop bar only: the mobile menu has its own button for it. */
   desktopOnly?: boolean;
+  /** A `more` item that the mobile menu lists too, after the primary items. */
+  mobile?: boolean;
   /** Stands out in the desktop bar (bold, full colour): the shop's main service. */
   highlight?: boolean;
 };
 
 /**
- * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists both,
- * apart from `desktopOnly` items.
+ * Site menu. `primary` is shown in the desktop bar; `more` sits under "Daha Fazla" there. The mobile menu lists the
+ * primary items (not `desktopOnly` ones) and the `more` items marked `mobile`; the footer carries the rest.
  * Labels are menu items, so they are written in title case.
  */
 export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
@@ -63,7 +65,7 @@ export const nav: { primary: readonly NavItem[]; more: readonly NavItem[] } = {
     { href: "/blog/", label: "Blog", serverOnly: true },
   ],
   more: [
-    { href: "/haberler/", label: "KurozenNews", description: "Donanım dünyasından günün haberleri", serverOnly: true },
+    { href: "/haberler/", label: "KurozenNews", description: "Donanım dünyasından günün haberleri", serverOnly: true, mobile: true },
     { href: "/butceye-gore/", label: "Bütçeye Göre", description: "Bütçene uyan hazır sistemler" },
     { href: "/sistemini-yukselt/", label: "Sistemini Yükselt", description: "Hangi parça en çok FPS kazandırır" },
     { href: "/son-satilanlar/", label: "Son Satılanlar", description: "Yeni sahiplerine ulaşanlar" },

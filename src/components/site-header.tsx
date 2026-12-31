@@ -272,11 +272,9 @@ const MobileMenu = ({ open, onClose, pathname }: { open: boolean; onClose: () =>
           <MobileAccount />
           <ul className="mt-5 flex flex-col gap-1">
             <MobileLink item={{ href: "/", label: "Ana Sayfa" }} pathname={pathname} />
-            {nav.primary
-              .filter((item) => !item.desktopOnly)
-              .map((item) => (
-                <MobileLink key={item.href} item={item} pathname={pathname} />
-              ))}
+            {[...nav.primary.filter((item) => !item.desktopOnly), ...nav.more.filter((item) => item.mobile)].map((item) => (
+              <MobileLink key={item.href} item={item} pathname={pathname} />
+            ))}
           </ul>
         </nav>
         <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-4 sm:px-6">
