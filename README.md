@@ -570,15 +570,46 @@ farkı, laptopta TGP); güncellemeden sonra panelin Blog sekmesi ilk açıldığ
 Her hazır rehber bir kez eklenir: sildiğin taslak geri gelmez, aynı adreste kendi yazın varsa onun yerine eklenmez.
 
 - Yayımlanan yazılar `kurozen.tr/blog/<adres>/` altında açılır, site haritasına girer ve Google için başlık, açıklama ve `BlogPosting` yapısal verisi taşır. Taslak ya da kaldırılan yazının adresi 404 verir.
-- Hesabıyla giriş yapan müşteri yazıyı beğenir ve yorum yazar. Yorumlar **onayından sonra** görünür (Blog → Yorumlar). Bildirim merkezinde "Blog: onay bekleyen yorum" açıksa yeni yorumda e-posta gelir.
+- Hesabıyla giriş yapan müşteri yazıya **Beğen** ya da **Beğenmedim** der ve yorum yazar (ayrıntı: Kurozen News&Blog). Yorumlar **onayından sonra** görünür (Blog → Yorumlar). Bildirim merkezinde "Blog: onay bekleyen yorum" açıksa yeni yorumda (haber yorumları dahil) e-posta gelir.
 - Yorum ilk kez yayımlandığında yazan müşteriye **"Yorumun yayımlandı"** e-postası gider (bir kez; gizleyip yeniden yayımlamak ikinci e-posta göndermez). Müşteri e-postaları kapalıysa ya da kişi tüm bildirimleri durdurduysa gitmez.
 - **Blog bülteni (isteğe bağlı):** üye, Hesabım'da ya da yazıların altındaki kutuyu **kendisi işaretlerse** yeni yazı yayımlandığında e-posta alır. Kutu işaretsiz gelir, onay tarihi kaydedilir. Yazı yalnızca **ilk yayımlandığında** bir kez duyurulur; düzenlemek ya da taslağa alıp yeniden yayımlamak tekrar göndermez. Her e-postada `/bulten/` durdurma bağlantısı ve e-posta uygulamalarının "abonelikten çık" düğmesi için tek tıkla iptal başlığı (`List-Unsubscribe-Post`) var. E-postalar saatlik e-posta sınırına tabidir; abone sayısı sınırı aşarsa fazlası o saat gönderilmez (bildirim geçmişinde "atlandı" görünür). E-postalarda slogan kullanılmaz.
 - Hesap silinince o müşterinin yorumları, beğenileri ve bülten onayı da silinir.
 - Blog yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
 
+### Kurozen News&Blog (v0.36)
+
+`kurozen.tr/blog/` haberleri ve blog yazılarını tek sayfada toplar: sayfa başlığı **Kurozen News&Blog**, menüde ve footer'da
+**News&Blog**. Üç sekme var: **Tümü** (en yeni haber ya da yazı büyük kartta, altında Son Haberler ve Blog Yazıları),
+**Haberler** (konu seçimiyle) ve **Blog** (kategori seçimiyle). Seçilen sekme ve konu adreste durur
+(`/blog/?tur=haberler&etiket=ekran-karti`), geri tuşu çalışır. Eski `kurozen.tr/haberler/` adresi 301 ile
+`/blog/?tur=haberler`'e yönlenir (konu korunur); tek tek haber (`/haberler/<adres>/`) ve yazı (`/blog/<adres>/`) adresleri
+değişmedi.
+
+- **Beğen / Beğenmedim ve yorum:** haberlerde ve yazılarda hesabıyla giriş yapan üye **Beğen** ya da **Beğenmedim**'e basar;
+  ikisinden biri seçilir, aynısına yeniden basınca geri alınır. Sayfada yalnızca beğeni sayısı görünür, beğenmeme sayısını
+  yalnızca panel gösterir. Yorumlar onaydan sonra görünür; haber yorumları da **Blog → Yorumlar**'da "Haber" etiketiyle
+  onaylanır. Yorum ilk yayımlandığında yazana bir kez "Yorumun yayımlandı" e-postası gider (haberde "Habere Git" düğmesiyle).
+  Giriş yapmamış ziyaretçi sayıları ve yorumları görür, tepki ya da yorum için giriş bağlantısı çıkar. Hesap silinince
+  tepkileri ve yorumları da silinir.
+- **Haber görseli:** zamanlanmış görev, haberin konusu olan ürün için **yalnızca üreticinin kendi sitesindeki** resmi görseli
+  ekleyebilir (`POST news/image?slug=&credit=&source=`, gövdede görsel, gönderim anahtarıyla). Sunucu kaynağı şu üretici alan
+  adları ve alt alan adlarıyla sınırlar: nvidia.com, amd.com, intel.com, samsung.com, asus.com, msi.com, gigabyte.com,
+  asrock.com, corsair.com, kingston.com, crucial.com, micron.com, westerndigital.com, sandisk.com, seagate.com, lg.com,
+  dell.com, hp.com, lenovo.com, acer.com, razer.com, logitech.com, logitechg.com, steelseries.com, hyperx.com, nzxt.com,
+  lian-li.com, bequiet.com, arctic.de, coolermaster.com, thermaltake.com, sapphiretech.com, xfxforce.com, zotac.com, pny.com,
+  sony.com, playstation.com, xbox.com, microsoft.com, nintendo.com, apple.com, qualcomm.com, mediatek.com, benq.com, aoc.com,
+  viewsonic.com. Kaynak `https://` olmalı; görsel JPEG, PNG ya da WebP, en az 600 px genişlikte olmalı ve sitenin fotoğraf
+  boyutlandırmasından geçer. Haber sitelerinin görselleri kabul edilmez. Görsel kartta ve haber sayfasında "Görsel: Marka"
+  notuyla, paylaşım önizlemesinde de kullanılır; görsel yoksa kapak eskisi gibi çizilir. Yeni görsel eskisinin yerine geçer.
+- **Panel:** KurozenNews listesinde her haberin beğeni, beğenmeme ve yorum sayısı, görselin markası ve kaynak bağlantısı.
+  **Görseli Kaldır** (onay ister) görseli sunucudan siler; haber çizilmiş kapakla kalır. Haber silinince görseli, tepkileri
+  ve yorumları da silinir.
+- Veritabanı değişikliği gerektirmez (mevcut kayıt ve fotoğraf tablolarını kullanır). Sunucu sürümünde çalışır; GitHub
+  Pages demosunda menüde görünmez.
+
 ### KurozenNews (v0.35)
 
-`kurozen.tr/haberler/` adresinde, menüde **Daha Fazla → KurozenNews** ve footer'da (panelde Müşteriler grubunda, kısayol `G H`): bilgisayar parçası ve donanım
+Haberler News&Blog sayfasının **Haberler** sekmesinde (panelde Müşteriler grubunda, kısayol `G H`): bilgisayar parçası ve donanım
 markalarından günün haberleri. Haberleri her gün çalışan bir **zamanlanmış Claude görevi** yazar: o günün haberlerini
 araştırır, 3–5 tanesini kendi cümleleriyle Türkçe yazar ve **gönderim anahtarıyla** siteye yollar (`news/ingest`).
 
@@ -592,10 +623,10 @@ araştırır, 3–5 tanesini kendi cümleleriyle Türkçe yazar ve **gönderim a
   Kurala uymayan haber nedeniyle atlanır, diğerleri eklenir. Panelde son gönderimin zamanı ve sayıları görünür.
 - **Haber sayfası:** özet, metin, "Bu Ne Demek?" (Kurozen yorumu), kaynak bağlantıları ve "Kaynaklardaki bilgilerden yapay
   zekâ yardımıyla Türkçe özetlendi; ayrıntı için kaynağa bak." notu. Haber sitelerinin görselleri telifli olduğu için
-  kullanılmaz; kapak sayfada çizilir (siyah zemin, soluk kartal, konu ve marka).
+  kullanılmaz; kapak ya üreticinin resmi görselidir (yukarıda) ya da sayfada çizilir (siyah zemin, soluk kartal, konu ve marka).
 - `kurozen.tr/haberler/<adres>/` başlık, açıklama ve `NewsArticle` yapısal verisiyle açılır, yayındaki haberler site
   haritasına girer. Panelden **Gizle** ya da **Sil**: gizlenen haberin adresi 404 verir.
-- Haberlerde yorum, beğeni ya da e-posta bülteni yok; blog bülteni haber için gitmez.
+- Haberler için e-posta bülteni yok; blog bülteni haber için gitmez.
 - Zamanlanmış görev Claude hesabında çalışır ve hesabın kullanım hakkından yer. Görev durdurulursa yeni haber gelmez,
   eskiler sitede kalır. Sitede yalnızca sunucu sürümünde çalışır; GitHub Pages demosunda gizlidir.
 
