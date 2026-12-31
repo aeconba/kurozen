@@ -280,9 +280,88 @@ function share_post_page(string $staticFile, string $slug): never
     exit;
 }
 
+/* ------------------------------ KurozenNews ------------------------------ */
+
+function share_news(string $slug): ?array
+{
+    if (!preg_match('/^[a-z0-9-]{1,80}$/', $slug)) {
+        return null;
+    }
+    $stmt = db()->prepare("SELECT data FROM records WHERE kind = 'news' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.slug')) = ? LIMIT 1");
+    $stmt->execute([$slug]);
+    $news = json_decode((string) ($stmt->fetchColumn() ?: ''), true);
+    return is_array($news) && ($news['status'] ?? '') === 'yayinda' ? $news : null;
+}
+
+/** /haberler/<slug>/: the static news page with the item's own title, description and NewsArticle data. */
+function share_news_page(string $staticFile, string $slug): never
+{
+    $html = is_file($staticFile) ? (string) file_get_contents($staticFile) : '';
+    if ($html === '') {
+        http_response_code(404);
+        exit;
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    try {
+        $news = share_news($slug);
+    } catch (Throwable) {
+        $news = null;
+    }
+    if ($news === null) {
+        http_response_code(404);
+        header('Cache-Control: no-store');
+        echo share_head($html, '<title>Haber bulunamadı · Kurozen Gear</title><meta name="robots" content="noindex"/>');
+        exit;
+    }
+    header('Cache-Control: public, max-age=300');
+    $title = share_text($news['title'] ?? '', 140);
+    $description = share_text($news['summary'] ?? '', 200);
+    $url = SITE_URL . '/haberler/' . $news['slug'] . '/';
+    $image = SITE_URL . '/og-image.png';
+    $published = (string) ($news['publishedAt'] ?? '');
+    $modified = (string) ($news['updatedAt'] ?? $published);
+    $meta = [
+        ['name', 'description', $description],
+        ['property', 'og:type', 'article'],
+        ['property', 'og:title', $title],
+        ['property', 'og:description', $description],
+        ['property', 'og:url', $url],
+        ['property', 'og:site_name', 'Kurozen Gear'],
+        ['property', 'og:locale', 'tr_TR'],
+        ['property', 'og:image', $image],
+        ['property', 'article:published_time', $published],
+        ['property', 'article:modified_time', $modified],
+        ['name', 'twitter:card', 'summary_large_image'],
+        ['name', 'twitter:title', $title],
+        ['name', 'twitter:description', $description],
+        ['name', 'twitter:image', $image],
+    ];
+    $tags = '<title>' . share_attr("$title · Kurozen Gear") . '</title><link rel="canonical" href="' . share_attr($url) . '"/>';
+    foreach ($meta as [$key, $name, $content]) {
+        $tags .= '<meta ' . $key . '="' . $name . '" content="' . share_attr($content) . '"/>';
+    }
+    $schema = [
+        '@context' => 'https://schema.org',
+        '@type' => 'NewsArticle',
+        'headline' => $title,
+        'description' => $description,
+        'image' => $image,
+        'datePublished' => $published,
+        'dateModified' => $modified,
+        'mainEntityOfPage' => $url,
+        'author' => ['@type' => 'Organization', 'name' => 'Kurozen Gear', 'url' => SITE_URL . '/'],
+        'publisher' => ['@type' => 'Organization', 'name' => 'Kurozen Gear', 'logo' => ['@type' => 'ImageObject', 'url' => SITE_URL . '/icon-512.png']],
+    ];
+    $tags .= '<script type="application/ld+json">'
+        . json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)
+        . '</script>';
+    echo share_head($html, $tags);
+    exit;
+}
+
 /* -------------------------------- Sitemap -------------------------------- */
 
-/** sitemap.xml: the static pages from the built file plus every published listing. */
+/** sitemap.xml: the static pages from the built file plus every published listing, blog post and news item. */
 function share_sitemap(string $staticFile): never
 {
     $static = is_file($staticFile) ? (string) file_get_contents($staticFile) : '';
@@ -318,6 +397,21 @@ function share_sitemap(string $staticFile): never
         $entries .= '<url><loc>' . share_attr(SITE_URL . '/blog/' . $post['slug'] . '/') . '</loc>'
             . (preg_match('/^\d{4}-\d{2}-\d{2}$/', $modified) ? "<lastmod>$modified</lastmod>" : '')
             . '<changefreq>monthly</changefreq><priority>0.7</priority></url>';
+    }
+    try {
+        $newsRows = db()->query("SELECT data FROM records WHERE kind = 'news' AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.status')) = 'yayinda'")->fetchAll();
+    } catch (Throwable) {
+        $newsRows = [];
+    }
+    foreach ($newsRows as $row) {
+        $news = json_decode((string) $row['data'], true);
+        if (!is_array($news) || !preg_match('/^[a-z0-9-]{1,80}$/', (string) ($news['slug'] ?? ''))) {
+            continue;
+        }
+        $modified = substr((string) ($news['updatedAt'] ?? ''), 0, 10);
+        $entries .= '<url><loc>' . share_attr(SITE_URL . '/haberler/' . $news['slug'] . '/') . '</loc>'
+            . (preg_match('/^\d{4}-\d{2}-\d{2}$/', $modified) ? "<lastmod>$modified</lastmod>" : '')
+            . '<changefreq>monthly</changefreq><priority>0.6</priority></url>';
     }
     if ($static !== '' && str_contains($static, '</urlset>')) {
         echo str_replace('</urlset>', $entries . '</urlset>', $static);

@@ -32,6 +32,7 @@ require __DIR__ . '/lib/security.php';
 require __DIR__ . '/lib/blog.php';
 require __DIR__ . '/lib/wizard.php';
 require __DIR__ . '/lib/questions.php';
+require __DIR__ . '/lib/news.php';
 
 $routes = [
     'GET' => [
@@ -50,6 +51,9 @@ $routes = [
         'wizard/catalog' => 'wizard_catalog',
         'wizard/builds' => 'wizard_builds',
         'blog/post' => 'blog_post',
+        'news/list' => 'news_list',
+        'news/post' => 'news_post',
+        'admin/news' => 'admin_news',
         'questions/list' => 'questions_list',
         'questions/mine' => 'questions_mine',
         'admin/questions' => 'admin_questions',
@@ -135,6 +139,11 @@ $routes = [
         'blog/unsubscribe' => 'blog_unsubscribe',
         'blog/unsubscribe-oneclick' => 'blog_unsubscribe_oneclick',
         'admin/post' => 'admin_post_save',
+        'news/ingest' => 'news_ingest',
+        'news/ping' => 'news_ping',
+        'admin/news-status' => 'admin_news_status',
+        'admin/news-delete' => 'admin_news_delete',
+        'admin/news-key' => 'admin_news_key',
         'admin/post-delete' => 'admin_post_delete',
         'admin/blog-comment' => 'admin_blog_comment',
         'admin/issue' => 'admin_issue_save',

@@ -23,6 +23,9 @@ ErrorDocument 404 /404.html
   # Blog yazısı: /blog/<adres>/ adresi yazının başlığı, açıklaması ve kapağıyla açılır.
   RewriteCond %{REQUEST_URI} !^/blog/yazi/?$
   RewriteRule ^blog/([a-z0-9-]{1,80})/?$ /api/share.php?page=post&slug=$1 [L]
+  # KurozenNews haberi: /haberler/<adres>/ adresi haberin başlığı ve açıklamasıyla açılır.
+  RewriteCond %{REQUEST_URI} !^/haberler/yazi/?$
+  RewriteRule ^haberler/([a-z0-9-]{1,80})/?$ /api/share.php?page=news&slug=$1 [L]
 </IfModule>
 
 <IfModule mod_headers.c>
